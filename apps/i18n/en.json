@@ -107,6 +107,8 @@
   "t.couldNot": "Could not end it",
   "t.startingUp": "Reading",
   "s.title": "Settings",
+  "s.side.hide": "Collapse the sidebar (Ctrl B)",
+  "s.side.show": "Expand the sidebar (Ctrl B)",
   "s.general": "General",
   "s.lang": "Language",
   "s.lang.note": "For the bar, its panels and the programs that come with it",

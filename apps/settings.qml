@@ -124,14 +124,22 @@ ShellRoot {
       anchors.fill: parent
       focus: true
       Keys.onEscapePressed: Qt.quit()
+      Keys.onPressed: function(e) { if (e.key === Qt.Key_B && e.modifiers === Qt.ControlModifier) { root.turn(); e.accepted = true } }
+      // The sidebar folds into a rail of icons. Everything follows one spring: 0 is open, 1 is folded.
+      readonly property bool folded: Look.prefs.rail === true
+      readonly property real split: 230 - 154 * fold.value
+      readonly property real tile: 206 - 162 * fold.value
+      readonly property real words: Math.max(0, 1 - fold.value * 2.2)
+      function turn() { Look.choose("rail", !folded) }
+      Spring { id: fold; target: root.folded ? 1 : 0; frequency: 22; damping: 0.9; rest: 0.0008 }
 
       TopBar { window: win; middle: 22 }
-      Mark { x: 22; y: 50; width: 24 }
-      Label { x: 58; y: 46; height: 32; text: app.t("title"); font.pixelSize: 16; font.weight: Font.DemiBold }
-      Rectangle { x: 12; y: 98 + mark.value; width: 206; height: 40; radius: 12; color: Look.fillHover; Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 3; height: 18; radius: 1.5; color: Look.accent } }
+      Mark { x: 22 + 4 * fold.value; y: 50; width: 24 }
+      Label { x: 58; y: 46; height: 32; opacity: root.words; visible: opacity > 0; text: app.t("title"); font.pixelSize: 16; font.weight: Font.DemiBold }
+      Rectangle { x: 12 + 4 * fold.value; y: 98 + mark.value; width: root.tile; height: 40; radius: 12; color: Look.fillHover; Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 3; height: 18; radius: 1.5; color: Look.accent } }
       Spring { id: mark; frequency: 24; damping: 0.76; rest: 0.05 }
       Column {
-        x: 12; y: 98; width: 206; spacing: 2
+        x: 12 + 4 * fold.value; y: 98; width: root.tile; spacing: 2
         Repeater {
           model: [["look", "󰸌"], ["themes", "󰏘"], ["bar", "󰘮"], ["files", "󰉖"], ["agents", "󰚩"], ["keys", "󰥻"], ["about", "󰋽"]]
           Press {
@@ -141,19 +149,32 @@ ShellRoot {
             readonly property bool here: app.page === modelData[0]
             onHereChanged: if (here) mark.target = index * 42
             Component.onCompleted: if (here) mark.jump(mark.target = index * 42)
-            width: 206; height: 40; radius: 12
+            width: root.tile; height: 40; radius: 12
             onClicked: app.page = modelData[0]
             Glyph { x: 12; width: 20; height: parent.height; text: tab.modelData[1]; font.pixelSize: 17; color: app.page === tab.modelData[0] ? Look.accent : Look.dim }
-            Label { x: 44; height: parent.height; text: app.t(tab.modelData[0]) }
+            Label { x: 44; height: parent.height; opacity: root.words; visible: opacity > 0; text: app.t(tab.modelData[0]) }
+            Tip { visible: tab.hovered && root.folded; x: tab.width + 8; y: (tab.height - height) / 2; text: app.t(tab.modelData[0]) }
           }
         }
       }
-      Rectangle { x: 230; width: 1; height: parent.height; color: Look.line }
-      Label { x: 256; y: 18; height: 32; text: app.t(app.page); font.family: Look.display; font.pixelSize: 20 }
+      Rectangle { x: root.split; width: 1; height: parent.height; color: Look.line }
+      // Open, the button stands on the line of the window's own buttons; folded, beside the name of the page.
+      Press {
+        id: folder
+        x: root.split - 42 + 54 * fold.value; y: 6 + 12 * fold.value; width: 32; height: 32; radius: 9
+        onClicked: { root.turn(); root.forceActiveFocus() }
+        Rectangle {
+          anchors.centerIn: parent; width: 18; height: 14; radius: 4; color: "transparent"; border.width: 1.4; border.color: folder.hovered ? Look.text : Look.dim
+          Rectangle { x: 6; y: 1.4; width: 1.4; height: parent.height - 2.8; color: parent.border.color }
+          Rectangle { x: 2.6; y: 2.6; width: 2.4; height: parent.height - 5.2; radius: 1; color: parent.border.color; opacity: 0.55 * (1 - fold.value) }
+        }
+        Tip { visible: folder.hovered; x: 0; y: folder.height + 6; text: app.t(root.folded ? "side.show" : "side.hide") }
+      }
+      Label { x: root.split + 26 + 26 * fold.value; y: 18; height: 32; text: app.t(app.page); font.family: Look.display; font.pixelSize: 20 }
 
       Flickable {
         id: scroll
-        x: 252; y: 60; width: parent.width - x - 20; height: parent.height - y; clip: true; boundsBehavior: Flickable.StopAtBounds
+        x: root.split + 22; y: 60; width: parent.width - x - 20; height: parent.height - y; clip: true; boundsBehavior: Flickable.StopAtBounds
         contentHeight: pages.children.length ? pages.height + 20 : 0
         C.ScrollBar.vertical: C.ScrollBar { policy: C.ScrollBar.AsNeeded }
         Item {

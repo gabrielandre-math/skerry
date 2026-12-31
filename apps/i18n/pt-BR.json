@@ -107,6 +107,8 @@
   "t.couldNot": "Não foi possível encerrar",
   "t.startingUp": "Lendo",
   "s.title": "Ajustes",
+  "s.side.hide": "Recolher a barra lateral (Ctrl B)",
+  "s.side.show": "Abrir a barra lateral (Ctrl B)",
   "s.general": "Geral",
   "s.lang": "Idioma",
   "s.lang.note": "Na barra, nos painéis e nos programas que vêm com ela",
