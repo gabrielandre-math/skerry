@@ -1,0 +1,22 @@
+[package]
+name = "skerry-wallpapers-engine"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+description = "The engine of the Skerry wallpaper manager: it starts, answers in one JSON line each time and leaves."
+license = "MIT"
+repository = "https://github.com/gabrielandre-math/skerry"
+publish = false
+
+[dependencies]
+serde_json = { version = "1", features = ["preserve_order"] }
+ureq = { version = "3", default-features = false, features = ["rustls"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "bmp", "gif"] }
+libc = "0.2"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+strip = true
+panic = "abort"
