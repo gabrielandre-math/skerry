@@ -69,6 +69,8 @@ Files has tabs, previews, search and undo. Task Manager has an overview, process
 
 Nine dark and two light. A theme changes the windows, the terminal, the editor and the wallpaper together, as every Omarchy theme does.
 
+They all come with the installer. Each one is also a theme by itself, with its videos, and works on Omarchy without the rest: [Aurora](https://github.com/gabrielandre-math/omarchy-skerry-aurora-theme), [Dawn](https://github.com/gabrielandre-math/omarchy-skerry-dawn-theme), [Dusk](https://github.com/gabrielandre-math/omarchy-skerry-dusk-theme), [Ember](https://github.com/gabrielandre-math/omarchy-skerry-ember-theme), [Forest](https://github.com/gabrielandre-math/omarchy-skerry-forest-theme), [Graphite](https://github.com/gabrielandre-math/omarchy-skerry-graphite-theme), [Lagoon](https://github.com/gabrielandre-math/omarchy-skerry-lagoon-theme), [Nebula](https://github.com/gabrielandre-math/omarchy-skerry-nebula-theme), [Night](https://github.com/gabrielandre-math/omarchy-skerry-night-theme), [Sakura](https://github.com/gabrielandre-math/omarchy-skerry-sakura-theme) and [Tahoe](https://github.com/gabrielandre-math/omarchy-skerry-tahoe-theme).
+
 ![Every theme](docs/images/themes.webp)
 
 ![Going from one theme to another](docs/images/theme-moving.webp)

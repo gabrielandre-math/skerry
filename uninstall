@@ -97,8 +97,8 @@ main() {
   if [[ -x $share/$name-core && $(xdg-mime query default inode/directory 2>/dev/null) == "$name-files.desktop" ]]; then "$command" files folio >/dev/null 2>&1; fi
   now=$(cat "$HOME/.local/state/omarchy/current/theme.name" 2>/dev/null)
   theme=$(cat "$kept/theme" 2>/dev/null)
-  if [[ $now == "$name"-* ]]; then
-    [[ $theme != "$name"-* && -n $theme && ( -d $omarchy/themes/$theme || -d $config/omarchy/themes/$theme ) ]] || theme=tokyo-night
+  if [[ $now == "$name"-* && ! -e $config/omarchy/themes/$now/.git ]]; then
+    [[ -n $theme && ( $theme != "$name"-* || -e $config/omarchy/themes/$theme/.git ) && ( -d $omarchy/themes/$theme || -d $config/omarchy/themes/$theme ) ]] || theme=tokyo-night
     say "Back to the theme $theme"
     omarchy-theme-set "$theme" >/dev/null 2>&1 || warn "The theme did not change. Choose one with omarchy theme set."
   fi
@@ -163,10 +163,10 @@ END
   for d in "$plugins/$id-display" "$plugins/$id-notices" "$share" "$config/omarchy/icons/$name" "$cache"; do aside "$d"; done
   # Files of yours inside a theme of ours go along with it, and you are told.
   mine=$(while IFS= read -r at; do
-    [[ $at =~ ^\.config/omarchy/themes/$name-[a-z]+$ && -d $HOME/$at ]] && (cd && find "$at" -type f)
+    [[ $at =~ ^\.config/omarchy/themes/$name-[a-z]+$ && -d $HOME/$at && ! -e $HOME/$at/.git ]] && (cd && find "$at" -type f)
   done < <(cat "$kept/folders" 2>/dev/null) | grep -vxF -f <(cat "$kept/ours" "$kept/made" 2>/dev/null))
-  # The themes that we brought. One of yours with a similar name is not in the list.
-  while IFS= read -r at; do [[ $at =~ ^\.config/omarchy/themes/$name-[a-z]+$ ]] && { aside "$HOME/$at"; aside "$HOME/.local/state/omarchy/theme-backgrounds/${at##*/}"; }; done < <(cat "$kept/folders" 2>/dev/null)
+  # The themes that we brought. One of yours with a similar name is not in the list, and one installed by itself since then stays.
+  while IFS= read -r at; do [[ $at =~ ^\.config/omarchy/themes/$name-[a-z]+$ && ! -e $HOME/$at/.git ]] && { aside "$HOME/$at"; aside "$HOME/.local/state/omarchy/theme-backgrounds/${at##*/}"; }; done < <(cat "$kept/folders" 2>/dev/null)
   cloned=; if [[ -f $kept/cloned ]]; then cloned=y; else aside "$plugins/$id"; fi
   if [[ -n $pictures || $added == 0 ]]; then
     while IFS= read -r -d '' f; do aside "$f"; done < <(find "$config/omarchy/backgrounds" -type l -lname "$library/*" -print0 2>/dev/null)

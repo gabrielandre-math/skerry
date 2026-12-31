@@ -204,7 +204,10 @@ if wants apps; then
 fi
 
 if wants themes; then
-  for d in "$here"/themes/*/; do d=${d%/}; mirror "$d" "$config/omarchy/themes/${d##*/}"; done
+  for d in "$here"/themes/*/; do
+    d=${d%/}; to=$config/omarchy/themes/${d##*/}
+    [[ -e $to/.git ]] || mirror "$d" "$to" # one that you installed by itself stays as it is
+  done
   place "$here/themes/videos.json" "$share/themes/videos.json"
   say "themes"
 fi
