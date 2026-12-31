@@ -1,0 +1,212 @@
+#!/bin/bash
+# Takes Skerry out and gives back what was here before. What you changed since then in your own files stays.
+# Nothing is deleted: all that was added goes to the trash, in one folder.
+here=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+. "$here/setup/lib.sh" || exit 1
+
+# The files that others write in too. They are given back line by line, never taken away whole.
+shared=(.config/hypr/hyprland.lua .config/omarchy/shell.toml .config/omarchy/shell.json .config/gtk-3.0/gtk.css .config/gtk-4.0/gtk.css)
+is_shared() { [[ " ${shared[*]} " == *" $1 "* ]]; }
+
+# Puts one thing aside. Only what is inside the home folder, two levels down or more, and has a plain path.
+aside() {
+  local at=${1#"$HOME"/}
+  [[ -e $1 || -L $1 ]] || return 0
+  if [[ $1 != "$HOME"/?*/?* || $at == *..* ]]; then warn "Left alone: $1"; return 1; fi
+  mkdir -p "$gone/$(dirname "$at")" && mv -- "$1" "$gone/$at"
+}
+
+# Gives back the copy when what is left without our part says the same. Otherwise leaves what is left: you changed it.
+back() { # file, what is left of it, how to compare (lines or json)
+  local before=$kept/before/${1#"$HOME"/} same=
+  if [[ -f $before ]]; then
+    case $3 in
+      json) same_json "$2" "$before" && same=y ;;
+      *) cmp -s <(grep -v '^$' "$2") <(grep -v '^$' "$before") && same=y ;;
+    esac
+    if [[ -z $same ]]; then
+      cat "$2" >"$1"; stay+=("$1")
+    elif [[ -L $1 ]]; then
+      cat "$before" >"$1"
+    else
+      cp -p "$before" "$1"
+    fi
+  elif grep -q '[^[:space:]]' "$2"; then
+    cat "$2" >"$1"; stay+=("$1")
+  else
+    aside "$1"
+  fi
+}
+
+# The bar as you had it, with whatever else you changed since: widgets, plugins and the other settings of the file.
+your_bar() {
+  jq --slurpfile base "$own/without.json" --slurpfile first "$own/with.json" --arg id "$id" '
+    def ours: (if type == "object" then .id // "" else . end) | . == $id or startswith($id + "-");
+    . as $now | $base[0] as $b
+    | ([$b, $first[0] | .bar.layout[]?[]?.id]) as $known
+    | ([$b.plugins[]?.id]) as $had
+    | reduce (.bar.layout | to_entries[]) as $s ($b;
+        [$s.value[]? | select((ours | not) and (.id | IN($known[]) | not))] as $new
+        | if ($new | length) > 0 then .bar.layout[$s.key] = ((.bar.layout[$s.key] // []) + $new) else . end)
+    | [$now.plugins[]? | select((ours | not) and (.id | IN($had[]) | not))] as $new
+    | if ($new | length) > 0 then .plugins = ((.plugins // []) + $new) else . end
+    | . + ($now | del(.bar, .dock, .plugins, .disabledPlugins, .cloneSourceRestores))' "$1"
+}
+
+main() {
+  local yes= settings= pictures= f at d theme now mine=
+  while (($#)); do
+    case $1 in
+      --yes | -y) yes=y ;;
+      --keep-settings) settings=y ;;
+      --all) pictures=y ;;
+      *)
+        echo "usage: skerry uninstall [--yes] [--keep-settings] [--all]"
+        echo "  --keep-settings  leaves your settings for the next time"
+        echo "  --all            takes also the pictures and videos that you added in Wallpapers"
+        [[ $1 == -h || $1 == --help ]]; exit ;;
+    esac
+    shift
+  done
+  ((EUID)) || die "Run it as yourself, not as root."
+  [[ -d $kept ]] || die "$title is not installed here."
+  library=$HOME/.local/share/$name-wallpapers
+  added=0; [[ -s $library/library.json ]] && added=$(jq '.items | length' "$library/library.json" 2>/dev/null || echo 0)
+
+  head_ "Removing $title"
+  say "Your files go back to what they were. What was added goes to the trash."
+  if ((added)) && [[ -z $pictures ]]; then
+    say "You added $added pictures or videos in Wallpapers. They stay in $(short "$library")."
+    [[ -z $yes ]] && ask "Take them too?" n && pictures=y
+  fi
+  ask "Remove $title?" || die "Nothing was changed."
+
+  gone=$HOME/.local/share/$name-removed
+  [[ -e $gone ]] && gone=$gone-$(date +%Y%m%d-%H%M%S)
+  mkdir -p "$gone"
+  rest=$gone/rest
+  stay=()
+
+  # ---- 1. while the programs are still here
+  if running; then
+    for f in files tasks settings wallpapers; do
+      hyprctl clients -j | jq -r --arg c "$name-$f" '.[] | select(.class == $c) | .address' | while read -r at; do hyprctl dispatch "hl.dsp.window.close({ window = \"address:$at\" })" >/dev/null; done
+    done
+  fi
+  "$command" accent theme >/dev/null 2>&1
+  if [[ -x $share/$name-core && $(xdg-mime query default inode/directory 2>/dev/null) == "$name-files.desktop" ]]; then "$command" files folio >/dev/null 2>&1; fi
+  now=$(cat "$HOME/.local/state/omarchy/current/theme.name" 2>/dev/null)
+  theme=$(cat "$kept/theme" 2>/dev/null)
+  if [[ $now == "$name"-* ]]; then
+    [[ $theme != "$name"-* && -n $theme && ( -d $omarchy/themes/$theme || -d $config/omarchy/themes/$theme ) ]] || theme=tokyo-night
+    say "Back to the theme $theme"
+    omarchy-theme-set "$theme" >/dev/null 2>&1 || warn "The theme did not change. Choose one with omarchy theme set."
+  fi
+  [[ $(omarchy-icons-current 2>/dev/null) == "$name" ]] && omarchy-icons-set original >/dev/null 2>&1
+
+  # ---- 2. files that others write in too
+  for at in "${shared[@]}"; do
+    f=$HOME/$at
+    [[ $at == *.json || ! -f $f ]] && continue
+    [[ -f $kept/before/$at ]] || grep -qxF -- "$at" "$kept/made" 2>/dev/null || continue
+    without "$f" >"$rest"; back "$f" "$rest" lines
+  done
+  f=$config/omarchy/shell.json
+  if [[ -s $own/without.json && -f $f ]]; then
+    if [[ $("$command" status 2>/dev/null) == on ]]; then
+      { your_bar "$f" >"$rest" 2>/dev/null && [[ -s $rest ]]; } || cp "$own/without.json" "$rest"
+    else
+      cp "$f" "$rest"
+    fi
+    # There was no file: Omarchy was reading its own.
+    [[ ! -f $kept/before/.config/omarchy/shell.json ]] && same_json "$rest" "$omarchy/config/omarchy/shell.json" && : >"$rest"
+    back "$f" "$rest" json
+  fi
+  # The program that opens folders, if Files was chosen: the line about folders comes from the copy.
+  f=$config/mimeapps.list
+  if [[ -f $state/mimeapps-before && -f $f ]]; then
+    was=$(grep -m1 '^inode/directory=' "$state/mimeapps-before")
+    awk -v was="$was" '/^inode\/directory=/ { if (was != "" && !n++) print was; next } { print }' "$f" >"$rest"
+    if cmp -s <(grep -v '^$' "$rest") <(grep -v '^$' "$state/mimeapps-before"); then
+      if [[ -s $state/mimeapps-before ]]; then cp -p "$state/mimeapps-before" "$f"; else aside "$f"; fi
+    else
+      cat "$rest" >"$f"
+    fi
+  fi
+  # The letters, if `skerry font` changed them: the lines about the typeface come from the copy.
+  letters=$state/fonts-before
+  if [[ -d $letters ]]; then
+    while IFS='|' read -r copy at line; do
+      f=$config/$at
+      [[ -f $letters/$copy && -f $f ]] || continue
+      awk -v like="$line" 'NR == FNR { if ($0 ~ like) was[++n] = $0; next } $0 ~ like && ++m <= n { print was[m]; next } { print }' "$letters/$copy" "$f" >"$rest"
+      if cmp -s "$rest" "$letters/$copy"; then cp -p "$letters/$copy" "$f"; else cat "$rest" >"$f"; stay+=("$f"); fi
+    done <<'END'
+fontconfig--fonts.conf|fontconfig/fonts.conf|<string>
+qtengine--config.json|qtengine/config.json|"family":
+kitty--kitty.conf|kitty/kitty.conf|^font_family
+foot--foot.ini|foot/foot.ini|^font=
+END
+    while read -r at now; do gsettings set org.gnome.desktop.interface "$at" "${now//\'/}" 2>/dev/null; done <"$letters/gsettings"
+  fi
+
+  # ---- 3. what was added: the list was written as each one came in
+  [[ -f $kept/owed ]] && systemctl --user disable --now owed.service >/dev/null 2>&1
+  while IFS= read -r at; do
+    [[ -n $at ]] && ! is_shared "$at" && aside "$HOME/$at"
+  done < <(cat "$kept/made" 2>/dev/null)
+  # A file of yours that had the same name as one of ours.
+  while IFS= read -r -d '' f; do
+    at=${f#"$kept/before/"}
+    is_shared "$at" || { aside "$HOME/$at"; cp -p "$f" "$HOME/$at"; }
+  done < <(find "$kept/before" -type f -print0 2>/dev/null)
+  for d in "$plugins/$id-display" "$plugins/$id-notices" "$share" "$config/omarchy/icons/$name" "$cache"; do aside "$d"; done
+  # Files of yours inside a theme of ours go along with it, and you are told.
+  mine=$(while IFS= read -r at; do
+    [[ $at =~ ^\.config/omarchy/themes/$name-[a-z]+$ && -d $HOME/$at ]] && (cd && find "$at" -type f)
+  done < <(cat "$kept/folders" 2>/dev/null) | grep -vxF -f <(cat "$kept/ours" "$kept/made" 2>/dev/null))
+  # The themes that we brought. One of yours with a similar name is not in the list.
+  while IFS= read -r at; do [[ $at =~ ^\.config/omarchy/themes/$name-[a-z]+$ ]] && { aside "$HOME/$at"; aside "$HOME/.local/state/omarchy/theme-backgrounds/${at##*/}"; }; done < <(cat "$kept/folders" 2>/dev/null)
+  cloned=; if [[ -f $kept/cloned ]]; then cloned=y; else aside "$plugins/$id"; fi
+  if [[ -n $pictures || $added == 0 ]]; then
+    while IFS= read -r -d '' f; do aside "$f"; done < <(find "$config/omarchy/backgrounds" -type l -lname "$library/*" -print0 2>/dev/null)
+    aside "$library"
+  fi
+  packages=$(sort -u "$kept/packages" 2>/dev/null | tr '\n' ' ')
+  folders=$(tac "$kept/folders" 2>/dev/null)
+  if [[ -n $settings && -f $own/settings.json ]]; then
+    cp "$own/settings.json" "$gone/settings.json"
+    aside "$own"; aside "$state"
+    mkdir -p "$own" && cp "$gone/settings.json" "$own/settings.json"
+  else
+    aside "$own"; aside "$state"
+  fi
+  # Folders that were made for us go only if they are empty.
+  while IFS= read -r at; do [[ -n $at ]] && rmdir -- "$HOME/$at" 2>/dev/null; done <<<"$folders"
+  f=$HOME/.local/share/applications
+  has update-desktop-database && [[ -f $f/mimeinfo.cache ]] && update-desktop-database -q "$f" 2>/dev/null
+
+  size=$(du -sh "$gone" | cut -f1)
+  if gio trash -- "$gone" 2>/dev/null; then where="the trash"; else where=$(short "$gone"); fi
+
+  # ---- 4. show it
+  if running; then
+    systemctl --user daemon-reload 2>/dev/null
+    systemctl --user try-restart omarchy-crash-watch.service 2>/dev/null
+    omarchy-shell -q shell rescanPlugins
+    has omarchy-theme-refresh && omarchy-theme-refresh >/dev/null 2>&1
+    hyprctl reload >/dev/null
+    has omarchy-restart-shell && omarchy-restart-shell >/dev/null 2>&1
+  fi
+
+  head_ "Done"
+  say "What was added is in $where, $size."
+  [[ -n $mine ]] && say "Files of yours were inside our themes, and are there too: $(sed 's|.*/||' <<<"$mine" | tr '\n' ' ')"
+  for f in "${stay[@]}"; do say "$(short "$f") had changes of yours. They stayed, and only our lines went."; done
+  [[ -n $cloned ]] && say "The clone is still a plugin of Omarchy. To take it out: omarchy plugin remove $id"
+  [[ -n $packages ]] && say "These packages came with the installer and stay, because other programs may use them: $packages"
+  ((added)) && [[ -z $pictures ]] && say "Your pictures and videos are in $(short "$library")."
+  return 0
+}
+# Read whole before it starts, because it moves the folder it may be running from.
+main "$@"; exit

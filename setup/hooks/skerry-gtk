@@ -1,0 +1,4 @@
+#!/bin/bash
+# The accent of GTK programs follows the theme that has just come in.
+core=$HOME/.local/share/skerry/skerry-core
+[[ -x $core ]] && exec "$core" gtk

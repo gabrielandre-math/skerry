@@ -1,0 +1,331 @@
+#!/bin/bash
+# Installs Skerry for the person who runs it. Asks before it changes anything, keeps a copy of what was there, and can be run again.
+here=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+. "$here/setup/lib.sh" || exit 1
+
+usage() {
+  cat <<END
+usage: ./install [--parts bar,motion,apps,themes,gtk,video,crashes] [--yes] [--no-packages] [--videos] [--theme NAME] [--dry-run]
+
+  --parts        what to install. The bar always comes. Without this, it asks
+  --yes          takes the usual answer to every question
+  --no-packages  installs nothing with pacman
+  --videos       downloads the video wallpapers of the themes too. Without this, it asks
+  --theme NAME   turns this theme on at the end, such as skerry-night
+  --dry-run      says what it would do, and leaves
+END
+}
+all=(bar motion apps themes gtk video crashes)
+usual=(bar motion apps themes gtk)
+yes= parts= packages=y theme= dry= videos=
+while (($#)); do
+  case $1 in
+    --yes | -y) yes=y ;;
+    --parts) parts=${2:-}; shift ;;
+    --no-packages) packages= ;;
+    --videos) videos=y ;;
+    --theme) theme=${2:-}; shift ;;
+    --dry-run) dry=y ;;
+    -h | --help) usage; exit ;;
+    *) usage >&2; exit 2 ;;
+  esac
+  shift
+done
+wants() { [[ " ${chosen[*]} " == *" $1 "* ]]; }
+
+# ---- 1. is this the place
+((EUID)) || die "Run it as yourself, not as root. It only changes your own files."
+[[ -d $omarchy/shell ]] || die "This is made for Omarchy (https://omarchy.org), and it was not found here."
+for tool in jq awk hyprctl quickshell; do has "$tool" || die "$tool is missing. It comes with Omarchy: run omarchy-update and try again."; done
+version=$(version_of omarchy)
+[[ -n $version ]] && older "${version%%-*}" 4.6 && die "Omarchy $version is too old. Update it to 4.6 or newer with omarchy-update."
+version=$(version_of hyprland)
+[[ -n $version ]] && older "${version%%-*}" 0.57 && die "Hyprland $version is too old. Update it to 0.57 or newer with omarchy-update."
+lua=$config/hypr/hyprland.lua shell=$config/omarchy/shell.json
+[[ -f $lua ]] || die "$(short "$lua") is missing. Omarchy 4 is set up with Lua files, and this adds two lines to that one."
+[[ -f $shell ]] || shell=$omarchy/config/omarchy/shell.json
+jq -e '.bar.layout | type == "object"' "$shell" >/dev/null 2>&1 || die "$(short "$shell") is not in the form that Omarchy writes. Nothing was changed."
+again=; [[ -f $kept/parts ]] && again=y
+
+head_ "$title$([[ -n $again ]] && echo ", again")"
+say "Omarchy $(version_of omarchy), Hyprland $(version_of hyprland)"
+
+# ---- 2. what to install
+if [[ -n $parts ]]; then
+  IFS=, read -ra chosen <<<"$parts"
+  for p in "${chosen[@]}"; do [[ " ${all[*]} " == *" $p "* ]] || die "There is no part called $p. They are: ${all[*]}"; done
+elif [[ -n $again ]]; then
+  mapfile -t chosen <"$kept/parts"
+  say "Parts already here: ${chosen[*]}"
+  if [[ -z $yes ]] && ask "Choose the parts again?" n; then chosen=(); fi
+elif [[ -n $yes ]]; then
+  chosen=("${usual[@]}")
+fi
+if ((${#chosen[@]} == 0)); then
+  words=(
+    "bar      the dock, the information group and the panels"
+    "motion   springs, shadow, light on the border, buttons on the left of the title bar"
+    "apps     Settings, Files, Task Manager and Wallpapers"
+    "themes   eleven themes with their pictures"
+    "gtk      GTK programs in the colors of the theme"
+    "video    video wallpaper, with the player owe"
+    "crashes  opens again a program that crashed, and says so"
+  )
+  if has gum && [[ -t 0 ]]; then
+    mapfile -t chosen < <(printf '%s\n' "${words[@]}" | gum choose --no-limit --header "What do you want? Space marks, Enter goes on" --selected "$(IFS=,; echo "${words[*]:0:5}")" | cut -d' ' -f1)
+    ((${#chosen[@]})) || die "Nothing was chosen. Nothing was changed."
+  else
+    for w in "${words[@]:1}"; do
+      p=${w%% *}
+      ask "Install $p: $(sed 's/^[a-z]* *//' <<<"$w")?" "$([[ " ${usual[*]} " == *" $p "* ]] && echo y || echo n)" && chosen+=("$p")
+    done
+  fi
+fi
+wants bar || chosen=(bar "${chosen[@]}")
+
+# ---- 3. the two programs, in Rust
+cargo=$(command -v cargo || { [[ -x $HOME/.cargo/bin/cargo ]] && echo "$HOME/.cargo/bin/cargo"; })
+rust=
+if [[ -n $dry ]]; then
+  rust=$cargo
+elif [[ -n $cargo ]]; then
+  rust=y
+else
+  head_ "Rust"
+  say "The meters, Files, Settings and the wallpapers use two small programs, written in Rust and compiled here."
+  say "Rust is not installed. The package \"rust\" is in the Arch repository: about 100 MB to download."
+  if [[ -n $packages && -z $yes ]] && ask "Install it with omarchy-pkg-add rust?"; then
+    omarchy-pkg-add rust && cargo=$(command -v cargo) && rust=y
+  fi
+fi
+if [[ -z $rust ]]; then
+  chosen=($(printf '%s\n' "${chosen[@]}" | grep -vxE "apps|video|crashes|gtk"))
+  warn "Without Rust only these parts can be installed: ${chosen[*]}."
+  say "The meters stay empty. To have the rest later: omarchy-pkg-add rust, and run ./install again."
+fi
+
+# ---- 4. what will change, before it does
+takes=(); while IFS='|' read -r keys what; do
+  pattern=$(sed 's/ + / *[+] */g' <<<"$keys")
+  grep -qiE "^[^-]*bind[a-z]*\( *\"$pattern\"" "$config/hypr/bindings.lua" 2>/dev/null && takes+=("$keys ($what)")
+done <<'END'
+SUPER + D|Start
+SUPER + N|day panel
+SUPER + P|quick settings
+SUPER + R|search
+SUPER + CTRL + V|clipboard
+SUPER + M|minimize
+SUPER + E|Files
+CTRL + SHIFT + Escape|Task Manager
+ALT + TAB|switch window
+ALT + SHIFT + TAB|switch window backwards
+END
+head_ "What changes"
+say "Parts: ${chosen[*]}"
+say "Files of yours that get lines of ours, with a copy kept first:"
+say "  $(short "$lua")  one line, or two"
+say "  $(short "$config/omarchy/shell.json")  the layout of the bar"
+say "  $(short "$config/omarchy/shell.toml")  the height of the bar$(wants motion && echo ", and glass in the menus")"
+wants gtk && say "  $(short "$config")/gtk-3.0/gtk.css and gtk-4.0/gtk.css  two lines at the top"
+say "The rest goes to folders of its own: $(short "$own"), $(short "$share"), $(short "$state") and $(short "$plugins/$id")"
+[[ -n $rust ]] && say "Rust downloads the libraries listed in core/Cargo.lock$(wants video || wants apps && echo " and engine/Cargo.lock") from crates.io."
+say "The weather in the day panel comes from wttr.in, for the place set in Omarchy."
+wants crashes && say "Repair of crashes by an agent stays off. Settings, Agents turns it on and says what is sent."
+say "To undo everything: skerry uninstall"
+[[ -n $dry ]] && exit
+echo
+ask "Install?" || die "Nothing was changed."
+
+# ---- 5. compile first: if this fails, nothing of yours was touched
+build() { # folder, program
+  say "Compiling $1..."
+  (cd "$here/$1" && CARGO_TARGET_DIR="$cache/build" nice "$cargo" build --release --locked --quiet) || die "$1 did not compile. Nothing of yours was changed."
+}
+if [[ -n $rust ]]; then
+  build core
+  wants apps && build engine
+fi
+
+# ---- 6. our own folders
+head_ "Installing"
+mkdir -p "$kept"
+[[ -f $kept/theme ]] || cat "$HOME/.local/state/omarchy/current/theme.name" >"$kept/theme" 2>/dev/null
+target=$plugins/$id
+if [[ $here == "$(readlink -f "$target")" ]]; then
+  touch "$kept/cloned" # it came with `omarchy plugin add`, which also updates it
+else
+  mkdir -p "$cache/plugin" && mirror "$here/plugin" "$cache/plugin/plugin" && cp "$here/manifest.json" "$here/LICENSE" "$cache/plugin/"
+  mirror "$cache/plugin" "$target"
+fi
+mirror "$here/extras/display" "$plugins/$id-display"
+mirror "$here/extras/notices" "$plugins/$id-notices"
+
+folder "$share"; folder "$bin"
+if [[ -n $rust ]]; then
+  place "$cache/build/release/$name-core" "$share/$name-core"
+  link "$share/$name-core" "$command"
+else
+  place "$here/setup/command-without-core" "$share/command-without-core"
+  link "$share/command-without-core" "$command"
+fi
+for f in uninstall doctor; do place "$here/$f" "$share/$f"; done
+mirror "$here/setup" "$share/setup"
+place "$here/CREDITS.md" "$share/CREDITS.md"
+say "bar"
+
+folder "$own"
+hypr=(start layers keys windows bindings paper snap colors)
+wants motion && hypr+=(look border buttons)
+for f in "${hypr[@]}"; do place "$here/hypr/$f.lua" "$own/$f.lua"; done
+if ((${#takes[@]})) && [[ ! -f $own/keys-kept ]]; then
+  say "Combinations that you have bound yourself: $(printf '%s, ' "${takes[@]}" | sed 's/, $//')"
+  if ask "Leave them as they are?"; then printf '%s\n' "${takes[@]% (*}"; else printf ''; fi | write "$own/keys-kept"
+fi
+wants motion && say "motion"
+
+if wants apps; then
+  while IFS= read -r -d '' f; do
+    folder "$share/$(dirname "$f")"; cmp -s "$here/apps/$f" "$share/$f" || cp "$here/apps/$f" "$share/$f"
+  done < <(cd "$here/apps" && find . -type f -not -path './launchers/*' -not -path './bin/*' -printf '%P\0')
+  ln -sfn "$target/plugin" "$share/Kit"
+  ln -sfn "$omarchy/shell/Commons" "$share/Commons"
+  ln -sfn "$omarchy/shell/Ui" "$share/Ui"
+  place "$cache/build/release/$name-wallpapers-engine" "$share/$name-wallpapers-engine"
+  place "$here/apps/bin/open-window" "$share/open-window"
+  for f in files tasks settings wallpapers; do
+    link "$share/open-window" "$bin/$name-$f"
+    place "$here/apps/launchers/$name-$f.svg" "$HOME/.local/share/icons/hicolor/scalable/apps/$name-$f.svg"
+    sed "s|@HOME@|${HOME//|/\\|}|" "$here/apps/launchers/$name-$f.desktop" | write "$HOME/.local/share/applications/$name-$f.desktop"
+  done
+  mirror "$here/icons/$name" "$config/omarchy/icons/$name"
+  for f in mimeinfo.cache intent.cache; do keep "$HOME/.local/share/applications/$f"; done
+  has update-desktop-database && update-desktop-database -q "$HOME/.local/share/applications" 2>/dev/null
+  say "apps"
+fi
+
+if wants themes; then
+  for d in "$here"/themes/*/; do d=${d%/}; mirror "$d" "$config/omarchy/themes/${d##*/}"; done
+  place "$here/themes/videos.json" "$share/themes/videos.json"
+  say "themes"
+fi
+
+if wants gtk; then
+  for v in 3 4; do
+    place "$here/themed/$name-gtk$v.css.tpl" "$config/omarchy/themed/$name-gtk$v.css.tpl"
+    css=$config/gtk-$v.0/gtk.css
+    keep "$css"
+    # The colors of the theme first: what the person wrote comes after and wins.
+    { printf '%s\n' "/* $name: colors of the theme */" "@import url(\"../../.local/state/omarchy/current/theme/$name-gtk$v.css\");" "@import url(\"../omarchy/$name/gtk$v-accent.css\");" "/* end $name */"
+      [[ -f $css ]] && without "$css"; } | write "$css"
+  done
+  place "$here/setup/hooks/$name-gtk" "$config/omarchy/hooks/theme-set.d/20-$name-gtk"
+  "$share/$name-core" gtk >/dev/null 2>&1
+  say "gtk"
+fi
+place "$here/setup/hooks/$name-check" "$config/omarchy/hooks/post-update.d/$name-check"
+
+if wants crashes; then
+  place "$here/setup/services/crash-watch.conf" "$config/systemd/user/omarchy-crash-watch.service.d/$name.conf"
+  say "crashes"
+fi
+
+# ---- 7. packages, all from the repositories that Omarchy already uses
+want=()
+fc-list ":family=Inter" file 2>/dev/null | grep -q . || want+=(inter-font)
+if wants video; then
+  has owe || want+=(owe)
+  has ffmpeg || want+=(ffmpeg)
+fi
+if wants motion && [[ ! -e /usr/lib/hyprland/plugins/hyprbars.so ]] && ! hyprctl plugin list 2>/dev/null | grep -q hyprbars; then
+  pacman -Si omarchy-hyprland-titlebars >/dev/null 2>&1 && ! pacman -Q omarchy-hyprland-titlebars >/dev/null 2>&1 && want+=(omarchy-hyprland-titlebars)
+fi
+if ((${#want[@]})); then
+  head_ "Packages"
+  for p in "${want[@]}"; do
+    case $p in
+      inter-font) say "inter-font: the typeface of the bar. Without it, the one of Omarchy is used" ;;
+      owe) say "owe: plays the video wallpaper" ;;
+      ffmpeg) say "ffmpeg: makes a lighter copy of a video for this computer" ;;
+      omarchy-hyprland-titlebars) say "omarchy-hyprland-titlebars: close, minimize and zoom on the title bar" ;;
+    esac
+  done
+  if [[ -n $packages ]] && has omarchy-pkg-add && ask "Install them with omarchy-pkg-add? It asks for your password" "$([[ -t 0 ]] && echo y || echo n)"; then
+    omarchy-pkg-add "${want[@]}" && printf '%s\n' "${want[@]}" >>"$kept/packages"
+  else
+    say "Left out. Later: omarchy-pkg-add ${want[*]}"
+  fi
+fi
+if wants video && has owed; then
+  place "$here/setup/services/owed.conf" "$config/systemd/user/owed.service.d/$name.conf"
+  hook=$config/omarchy/hooks/theme-set.d/10-owe-sync
+  [[ -e $hook || ! -f /usr/share/owe/10-owe-sync ]] || place /usr/share/owe/10-owe-sync "$hook"
+  if ! systemctl --user is-enabled --quiet owed.service 2>/dev/null; then
+    keep "$config/systemd/user/graphical-session.target.wants/owed.service"
+    systemctl --user enable owed.service >/dev/null 2>&1 && touch "$kept/owed"
+  fi
+  say "video"
+fi
+if wants video && wants themes && jq -e '.videos | length > 0' "$here/themes/videos.json" >/dev/null 2>&1; then
+  "$here/setup/get-videos" ${videos:+--yes} $([[ -n $yes && -z $videos ]] && echo --list)
+fi
+
+# ---- 8. turn it on
+keep "$lua"
+first="pcall(dofile, os.getenv(\"HOME\") .. \"/.config/omarchy/$name/buttons.lua\") -- $name"
+last="pcall(dofile, os.getenv(\"HOME\") .. \"/.config/omarchy/$name/start.lua\") -- $name"
+wants motion || first=
+without "$lua" | awk -v first="$first" -v last="$last" '
+  { line[NR] = $0; if (!at && $0 !~ /^[ \t]*--/ && $0 ~ /require\(.default\.hypr\.omarchy.\)/) at = NR }
+  END {
+    if (first != "" && !at) print first
+    for (i = 1; i <= NR; i++) { if (first != "" && i == at) print first; print line[i] }
+    print last
+  }' | write "$lua"
+
+was_on=; [[ -x $command && -n $again && $("$command" status 2>/dev/null) == on ]] && was_on=y
+keep "$config/omarchy/shell.toml"
+{ [[ -f $config/omarchy/shell.toml ]] && without "$config/omarchy/shell.toml"
+  wants motion && cat "$here/setup/glass.toml"; } | write "$config/omarchy/shell.toml"
+keep "$config/omarchy/shell.json"
+keep "$HOME/.local/state/omarchy/$name.json"
+[[ -z $again ]] && plain_bar "$shell" | write "$own/without.json"
+[[ -s $own/with.json ]] || our_bar "$shell" | write "$own/with.json"
+jq empty "$own/with.json" "$own/without.json" 2>/dev/null || die "The layout of the bar could not be written. Run skerry uninstall to go back."
+printf '%s\n' "${chosen[@]}" >"$kept/parts"
+printf '%s\n' "0.1.0" >"$kept/version"
+if [[ -z $again || -n $was_on ]]; then
+  write "$config/omarchy/shell.json" <"$own/with.json"
+  "$command" height >/dev/null 2>&1
+fi
+
+if running; then
+  systemctl --user daemon-reload 2>/dev/null
+  wants crashes && systemctl --user try-restart omarchy-crash-watch.service 2>/dev/null
+  wants video && has owed && systemctl --user restart owed.service 2>/dev/null
+  wants gtk && { has omarchy-theme-refresh && omarchy-theme-refresh >/dev/null 2>&1; }
+  if [[ -n $theme && -d $config/omarchy/themes/$theme ]]; then omarchy-theme-set "$theme" >/dev/null 2>&1; fi
+  if [[ -n $again ]]; then "$command" refresh; else omarchy-shell -q shell rescanPlugins; fi
+  hyprctl reload >/dev/null
+  errors=$(hyprctl configerrors 2>/dev/null | grep -i "$name")
+  [[ -n $errors ]] && warn "Hyprland found something wrong: $errors"
+  [[ -n $rust ]] && "$command" level >/dev/null 2>&1
+else
+  say "There is no Hyprland session here. It starts the next time you log in."
+fi
+
+# ---- 9. this computer
+if [[ -n $rust ]]; then
+  head_ "This computer"
+  "$share/$name-core" machine | jq -r --slurpfile w <(cat "$here/apps/i18n/en.json") '
+    ($w[0]) as $t |
+    "  Graphics: " + (([.cards[]? | .name + (if .main then "" else " (resting)" end)] | join(", ")) as $c | if $c == "" then "none found, the processor draws" else $c end),
+    "  Video wallpaper: " + (if .decode == "none" then "the graphics card does not read video here" else "read by the graphics card (" + .decode + ")" end),
+    "  Level: " + $t["s.power." + .level] + ", " + $t["s.power." + .level + ".note"],
+    (.advice[]? | "  Advice: " + ($t["s.advice." + .id + "." + .state] // .id) + (if .command then ". " + (.command[-1]) else "" end))' 2>/dev/null
+fi
+
+head_ "Done"
+say "The Super key opens Start. A right click on the bar or on the desktop shows the rest."
+wants apps && say "Settings: skerry-settings"
+wants themes && say "Themes: omarchy theme set $title Night, or the page Themes in Settings"
+say "Back to the bar of Omarchy: skerry off. Out completely: skerry uninstall"

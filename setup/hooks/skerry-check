@@ -1,0 +1,4 @@
+#!/bin/bash
+# After an update of Omarchy: the bar stays only if it came up. Otherwise Omarchy's own bar comes back.
+command=$HOME/.local/bin/skerry
+[[ -x $command ]] && "$command" check

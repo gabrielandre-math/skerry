@@ -1,0 +1,33 @@
+#!/bin/bash
+# `skerry` for a computer without Rust: turns the bar on and off and moves windows. The complete command is core/.
+own=$HOME/.config/omarchy/skerry shell=$(readlink -f "$HOME/.config/omarchy/shell.json") toml=$(readlink -f "$HOME/.config/omarchy/shell.toml") # a link stays a link
+on() { jq -e --arg id "io.github.gabrielandre-math.skerry" 'any(.bar.layout[]?[]?; .id == $id)' "$shell" >/dev/null 2>&1; }
+height() { # with or without
+  local tall text
+  text=$([[ -f $toml ]] && awk '/^# skerry:/ { inside = 1 } !inside { print } /^# end skerry$/ { inside = 0 }' "$toml")
+  tall=$(jq -r '((if .tiles == false then 38 else 54 end) * ([[(.dock // 1), 0.8] | max, 1.6] | min) + 8) | round' "$own/settings.json" 2>/dev/null)
+  { [[ -n $text ]] && printf '%s\n' "$text"
+    if [[ $1 == with ]]; then printf '%s\n' "# skerry: height of the bar, with no background from side to side" "[bar]" "size-horizontal = ${tall:-62}" "size-vertical = ${tall:-62}" "background-alpha = 0" "# end skerry"; fi
+  } >"$toml.new" && mv "$toml.new" "$toml"
+}
+swap() { # with or without
+  local now; now=$(on && echo with || echo without)
+  [[ $now == "$1" ]] && { echo "skerry: nothing to change"; return; }
+  [[ -s $own/$1.json ]] || { echo "skerry: $own/$1.json is missing" >&2; return 1; }
+  cp "$shell" "$own/$now.json" && height "$1" && cp "$own/$1.json" "$shell.new" && mv "$shell.new" "$shell"
+  omarchy-shell -q shell rescanPlugins; hyprctl reload >/dev/null
+}
+window() { [[ $1 =~ ^(0x)?[0-9a-f]+$ ]] || exit 2; }
+case ${1:-} in
+  on) swap with ;; off) swap without ;; toggle) if on; then swap without; else swap with; fi ;;
+  status) if on; then echo on; else echo off; fi ;;
+  height) on && height with ;;
+  minimize) [[ -z ${2:-} ]] || window "$2"; hyprctl dispatch "skerry_windows.minimize(\"${2:-}\")" ;;
+  icon) window "${2:-}"; [[ ${3:-} =~ ^[A-Za-z0-9-]*$ ]] && hyprctl dispatch "skerry_windows.icon(\"$2\", \"${3:-}\")" ;;
+  bring) window "${2:-}"; hyprctl dispatch "skerry_windows.bring(\"$2\")" ;;
+  paper) case ${2:-} in copy | swap | rest | alive) ;; *) omarchy-theme-bg-next ;; esac ;;
+  open-files) omarchy-launch-files ;;
+  doctor | uninstall) exec "$HOME/.local/share/skerry/$1" "${@:2}" ;;
+  level | accent | colors | check | refresh) ;;
+  *) echo "usage: skerry on | off | toggle | status | minimize | doctor | uninstall. The rest needs Rust: run ./install again after omarchy-pkg-add rust"; exit 2 ;;
+esac

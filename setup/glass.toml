@@ -1,0 +1,63 @@
+# skerry cards: Omarchy's menus and notices as sheets of the same glass, in the colors of the theme
+[menu]
+background = "background"
+background-alpha = 0.72
+border = "#ffffffff foreground #ffffffb0 115deg"
+border-alpha = 0.46
+border-width = 1
+scrim = "background"
+scrim-alpha = 0.36
+selected-background = "accent"
+selected-background-alpha = 0.15
+selected-border = "foreground"
+selected-border-alpha = 0.32
+selected-border-width = 1
+
+[popups]
+background = "background"
+background-alpha = 0.72
+border = "#ffffffff foreground #ffffffb0 115deg"
+border-alpha = 0.46
+border-width = 1
+
+[notifications]
+background = "background"
+background-alpha = 0.88
+border = "#ffffffff foreground #ffffffb0 115deg"
+border-alpha = 0.46
+border-width = 1
+
+[tooltip]
+background = "background"
+background-alpha = 0.80
+border = "#ffffffff foreground #ffffffb0 115deg"
+border-alpha = 0.36
+
+[polkit]
+background = "background"
+background-alpha = 0.76
+border = "#ffffffff foreground #ffffffb0 115deg"
+border-alpha = 0.46
+scrim-alpha = 0.4
+
+[lock]
+background = "background"
+background-alpha = 0.5
+border = "foreground"
+border-active = "foreground"
+border-alpha = 0.26
+border-width = 1
+placeholder = "foreground"
+
+[controls]
+normal-border-alpha = 0.16
+hover-cursor-color = "accent"
+hover-cursor-fill-alpha = 0.16
+hover-cursor-border-alpha = 0
+focus-color = "accent"
+focus-fill-alpha = 0.16
+focus-border = "accent"
+focus-border-alpha = 0.5
+selected-color = "accent"
+selected-fill-alpha = 0.22
+# end skerry cards

@@ -1,0 +1,59 @@
+#!/bin/bash
+# Downloads the video wallpapers of the themes. Says what, from where and how much before it starts, and checks each file.
+# usage: get-videos [--yes] [--list] [--from FOLDER] [THEME...]
+here=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+. "$here/lib.sh" || exit 1
+list=$here/../themes/videos.json; [[ -f $list ]] || list=$here/videos.json
+yes= only= from= themes=()
+while (($#)); do
+  case $1 in
+    --yes | -y) yes=y ;;
+    --list) only=y ;;
+    --from) from=${2:-}; shift ;; # a folder where you already have the files
+    -*) sed -n '2,3s/^# //p' "$0"; exit 2 ;;
+    *) themes+=("$1") ;;
+  esac
+  shift
+done
+[[ -d $kept ]] || die "$title is not installed here. Run ./install first."
+from=${from:-$(jq -r .from "$list")}
+[[ $from == https://* || -d $from ]] || die "Only an https address or a folder: $from"
+
+mapfile -t rows < <(jq -r --args '.videos[] | select($ARGS.positional == [] or (.theme | IN($ARGS.positional[]))) | [.file, .theme, .name, .bytes, .sha256, .author, .license] | join("\u001f")' "${themes[@]}" <"$list")
+todo=() total=0
+for row in "${rows[@]}"; do
+  IFS=$'\x1f' read -r file theme at bytes sum _ <<<"$row"
+  to=$config/omarchy/themes/$theme/backgrounds/loops/$at.mp4
+  [[ -d $config/omarchy/themes/$theme ]] || continue
+  [[ -f $to && $(stat -c %s "$to") == "$bytes" ]] && continue
+  todo+=("$row"); total=$((total + bytes))
+done
+head_ "Video wallpapers"
+((${#todo[@]})) || { say "All of them are here."; exit; }
+say "${#todo[@]} video$( ((${#todo[@]} > 1)) && echo s), $((total / 1000000)) MB, from $from"
+for row in "${todo[@]}"; do
+  IFS=$'\x1f' read -r file theme at bytes _ author license <<<"$row"
+  say "  $file  $((bytes / 1000000)) MB  $author, $license"
+done
+if [[ -n $only ]]; then say "Not downloaded. To have them: $(short "$here/get-videos")"; exit; fi
+ask "Download them?" || { say "Left out. The themes use the pictures."; exit; }
+
+mkdir -p "$cache/videos"
+missed=0
+for row in "${todo[@]}"; do
+  IFS=$'\x1f' read -r file theme at bytes sum _ <<<"$row"
+  part=$cache/videos/$file
+  if [[ $from == https://* ]]; then
+    curl --proto '=https' --fail --location --silent --show-error --continue-at - --max-filesize "$bytes" --output "$part" "$from$file" || { warn "$file did not come. The theme uses the picture."; missed=1; continue; }
+  else
+    cp -- "$from/$file" "$part" 2>/dev/null || { warn "$file is not in $from"; missed=1; continue; }
+  fi
+  if [[ $(sha256sum "$part" | cut -d' ' -f1) != "$sum" ]]; then
+    : >"$part"; warn "$file is not the file it should be, and was not used."; missed=1; continue
+  fi
+  to=$config/omarchy/themes/$theme/backgrounds/loops/$at.mp4
+  keep "$to"; folder "$(dirname "$to")"
+  mv -f -- "$part" "$to" && say "$file"
+done
+((missed)) || say "Done. Choose a theme, or open Wallpapers."
+exit $missed

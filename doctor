@@ -1,0 +1,76 @@
+#!/bin/bash
+# Says how Skerry is on this computer, what is missing and how to get it. Changes nothing and sends nothing.
+here=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
+. "$here/setup/lib.sh" || exit 1
+bad=0
+good() { printf '  %s%-10s%s %s\n' "$green" ok "$plain" "$1"; }
+miss() { printf '  %s%-10s%s %s\n' "$yellow" "${2:-missing}" "$plain" "$1"; }
+wrong() { printf '  %s%-10s%s %s\n' "$red" wrong "$plain" "$1"; bad=1; }
+
+head_ "$title $(cat "$kept/version" 2>/dev/null)"
+say "Omarchy $(version_of omarchy), Hyprland $(version_of hyprland), Quickshell $(version_of quickshell), Linux $(uname -r)"
+if [[ ! -f $kept/parts ]]; then say "Not installed. Run ./install from the clone."; exit 1; fi
+say "Parts: $(paste -sd' ' "$kept/parts")"
+status=$("$command" status 2>/dev/null)
+say "The bar is ${status:-not answering}"
+
+head_ "Files"
+lua=$config/hypr/hyprland.lua
+grep -q "$name/start.lua.*-- $name\$" "$lua" 2>/dev/null && good "$(short "$lua") loads it" || wrong "$(short "$lua") does not load $name/start.lua. Run ./install again"
+for f in start layers keys windows bindings paper snap colors $(part motion && echo look border buttons); do [[ -s $own/$f.lua ]] || wrong "$(short "$own/$f.lua") is not there"; done
+for f in "$plugins/$id" "$plugins/$id-display" "$plugins/$id-notices"; do
+  if [[ -f $f/manifest.json ]]; then good "plugin ${f##*/}"; else wrong "the plugin ${f##*/} is not there"; fi
+done
+new=$(jq -r .version "$plugins/$id/manifest.json" 2>/dev/null)
+[[ -n $new && $new != "$(cat "$kept/version" 2>/dev/null)" ]] && miss "The plugin is at version $new. Run $(short "$plugins/$id")/install to bring the rest along" old
+if [[ -x $share/$name-core ]]; then good "$name-core"; else miss "$name-core: the meters, Files and Settings need it. omarchy-pkg-add rust, and run ./install again"; fi
+if part apps; then
+  [[ -x $share/$name-wallpapers-engine ]] && good "$name-wallpapers-engine" || wrong "$name-wallpapers-engine is not there. Run ./install again"
+  for f in Kit Commons Ui; do [[ -d $share/$f/ ]] || wrong "$(short "$share/$f") leads nowhere. Run ./install again"; done
+  [[ ":$PATH:" == *":$bin:"* ]] || miss "$(short "$bin") is not in your PATH: the command $name only works with the whole path" note
+fi
+
+head_ "Tools"
+while IFS='|' read -r tool package what; do
+  has "$tool" || miss "$tool: $what. omarchy-pkg-add $package"
+done <<'END'
+jq|jq|the settings
+magick|imagemagick|the colors taken from the wallpaper
+inotifywait|inotify-tools|the pinned apps and the clipboard history as they change
+wl-copy|wl-clipboard|the clipboard panel
+wtype|wtype|pasting from the clipboard panel
+brightnessctl|brightnessctl|the brightness of a laptop
+xdg-mime|xdg-utils|the program that opens each kind of file
+curl|curl|the weather in the day panel
+pw-play|pipewire-audio|the sounds
+gdbus|glib2|the notifications
+END
+part video && ! has owe && miss "owe: the video wallpaper. omarchy-pkg-add owe"
+fc-list ":family=Inter" file 2>/dev/null | grep -q . || miss "Inter: the typeface of the bar. omarchy-pkg-add inter-font"
+for t in jq magick inotifywait wl-copy; do has $t || t=; [[ -z $t ]] && break; done; [[ -n $t ]] && good "what the bar needs is here"
+
+if running; then
+  head_ "Session"
+  errors=$(hyprctl configerrors 2>/dev/null | grep -i "$name"); if [[ -z $errors ]]; then good "Hyprland took every file"; else wrong "$errors"; fi
+  if [[ $status == on ]]; then
+    health=$(timeout 5 omarchy-shell "$name" health 2>/dev/null)
+    [[ $health == *apps*side* ]] && good "the bar answers" || wrong "the bar does not answer. omarchy-restart-shell, and skerry off if it goes on"
+    timeout 5 busctl --user status org.freedesktop.Notifications >/dev/null 2>&1 && good "notifications" || wrong "nobody shows the notifications"
+  fi
+  part motion && { hyprctl plugin list 2>/dev/null | grep -q hyprbars || miss "the title bar buttons: omarchy-pkg-add omarchy-hyprland-titlebars"; }
+fi
+
+if [[ -x $share/$name-core ]]; then
+  head_ "This computer"
+  texts=$share/i18n/en.json; [[ -f $texts ]] || texts=/dev/null
+  "$share/$name-core" machine 2>/dev/null | jq -r --slurpfile w <(cat "$texts"; echo '{}') '
+    ($w[0]) as $t
+    | (.cards[]? | "  " + .name + ", " + .kind + ", driver " + (.driver // "none") + (if .memory then ", " + ((.memory / 1024 * 10 | round) / 10 | tostring) + " GB" else "" end) + (if .asleep then ", resting" else "" end)),
+      (if (.cards | length) == 0 then "  No graphics card was found: the processor draws" else empty end),
+      "  Video read by: " + (if .decode == "none" then "the processor" else .decode end),
+      "  Memory " + ((.memory / 1024 | round) | tostring) + " GB, " + (.cores | tostring) + " cores" + (if .virtual then ", a virtual machine" else "" end) + (if .battery then ", on a laptop" else "" end),
+      "  Level " + .level + ", the best for it is " + .best,
+      (.advice[]? | "  Advice: " + ($t["s.advice." + .id + "." + .state] // (.id + " " + .state)) + (if .command then ". " + (.command[-1]) else "" end))'
+fi
+echo
+exit $bad
