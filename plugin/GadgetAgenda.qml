@@ -4,7 +4,7 @@ import "."
 // What is marked for today and the next days: what was written in the calendar here, and what the assistant brought from the one of the person.
 Item {
   id: gadget
-  readonly property string panel: "home"
+  readonly property string panel: "calendar"
   readonly property var list: {
     var at = Qt.formatTime(Store.now, "HH:mm")
     var mine = Store.events.filter(function(e) { return e.day > Store.today || e.day === Store.today && (!e.time || e.time >= at) }).sort(function(a, b) { return a.day + (a.time || "") < b.day + (b.time || "") ? -1 : 1 }).map(function(e) { return { when: e.day === Store.today ? e.time || Store.t("g.agenda.today") : Store.locale.toString(new Date(e.day + "T12:00"), "ddd d") + (e.time ? ", " + e.time : ""), title: e.title, own: true } })

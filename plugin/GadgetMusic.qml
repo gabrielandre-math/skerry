@@ -5,7 +5,7 @@ Item {
   implicitHeight: 86
   // On the desktop it is there only while something plays or is paused.
   property bool preview: false
-  readonly property string panel: "home"
+  readonly property string panel: "music"
   readonly property bool shown: !!Store.player
   Rectangle { x: 14; y: 14; width: 58; height: 58; radius: 14; color: Look.fillHover; Glyph { anchors.fill: parent; text: "󰝚"; font.pixelSize: 24; color: Look.dim } RoundImage { anchors.fill: parent; radius: 14; source: Store.player ? Store.player.trackArtUrl || "" : "" } }
   Marquee { x: 86; y: 21; width: parent.width - 86 - 128; text: Store.player ? Store.player.trackTitle || "" : ""; size: 13; weight: Font.DemiBold; walking: false }

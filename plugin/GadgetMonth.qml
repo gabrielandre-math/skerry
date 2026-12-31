@@ -3,7 +3,7 @@ import "."
 
 Item {
   implicitHeight: 158
-  readonly property string panel: "home"
+  readonly property string panel: "calendar"
   Column {
     id: month
     x: 14; y: 13; width: parent.width - 28

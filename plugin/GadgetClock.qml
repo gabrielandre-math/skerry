@@ -4,7 +4,7 @@ import "."
 Item {
   id: gadget
   implicitHeight: 158
-  readonly property string panel: "home"
+  readonly property string panel: "clock"
   component Hand: Rectangle {
     property real turn: 0
     property real long: 40

@@ -61,7 +61,7 @@ Text, pictures, links and colors, with search. Pin what you use every day.
 
 ### The desktop
 
-Right click on the empty desktop to add a gadget, make a folder, change the wallpaper or put things in order. There are fifteen gadgets: two clocks, month, weather, music, to do, notes, a timer, appointments, temperature, load, network, health, photos and the assistant. Hold one to move it.
+Right click on the empty desktop to add a gadget, make a folder, change the wallpaper or put things in order. There are fifteen gadgets: two clocks, month, weather, music, to do, notes, a timer, appointments, temperature, load, network, health, photos and the assistant. Hold one to move it. Click one to see more of the same thing: the song with its cover, the month with what is marked, the hour in other cities.
 
 ![Gadgets on the left and files on the right of the desktop](docs/images/gadgets.webp)
 
@@ -70,6 +70,8 @@ What is in your Desktop folder shows there. Drag files, draw a box around severa
 | | |
 |---|---|
 | ![The menu of the desktop](docs/images/desk-menu.webp)<br>Right click on the desktop | ![The gadgets to choose from](docs/images/gallery.webp)<br>Adding a gadget |
+
+![The music gadget open, with the cover and the controls](docs/images/gadget-open.webp)
 
 ### Files and Task Manager
 

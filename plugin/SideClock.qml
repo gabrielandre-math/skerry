@@ -8,6 +8,9 @@ import "Parse.js" as Parse
 SideIsland {
   id: root
   property bool panelOpen: false
+  // Each gadget of the desktop opens only what is its own.
+  property string single: ""
+  readonly property var singles: ({ music: "MusicPanel.qml", calendar: "CalendarPanel.qml", clock: "ClockPanel.qml" })
   readonly property string mode: Store.timer ? "timer" : Store.listener ? "mic" : Store.player ? "music" : Store.nextEvent && soon ? "event" : ""
   readonly property bool soon: {
     if (!Store.nextEvent) return false
@@ -27,8 +30,16 @@ SideIsland {
   Connections {
     target: Store
     function onCaught() { root.gulp() }
-    function onNearing(what) { if (what === "home" && Hyprland.focusedMonitor && Hyprland.focusedMonitor.name === root.host.screenName) panel.warm() }
-    function onPanelRequested(which, screen) { if (which === "home" && screen === root.host.screenName) root.panelOpen = !root.panelOpen }
+    function onNearing(what) {
+      if (!Hyprland.focusedMonitor || Hyprland.focusedMonitor.name !== root.host.screenName) return
+      if (what === "home") panel.warm()
+      else for (var i = 0; i < alone.count; i++) if (alone.objectAt(i).modelData === what) alone.objectAt(i).warm()
+    }
+    function onPanelRequested(which, screen) {
+      if (screen !== root.host.screenName) return
+      if (which === "home") root.panelOpen = !root.panelOpen
+      else if (root.singles[which]) root.single = root.single === which ? "" : which
+    }
   }
 
   component Big: Roll { size: 20 }
@@ -79,4 +90,12 @@ SideIsland {
   }
 
   LazyPanel { id: panel; host: root.host; anchorItem: root.glass; open: root.panelOpen; source: "HomePanel.qml"; onDismissed: root.panelOpen = false }
+  Instantiator {
+    id: alone
+    model: Object.keys(root.singles)
+    delegate: LazyPanel {
+      required property string modelData
+      host: root.host; anchorItem: root.glass; open: root.single === modelData; source: root.singles[modelData]; onDismissed: if (root.single === modelData) root.single = ""
+    }
+  }
 }

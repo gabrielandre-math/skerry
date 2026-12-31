@@ -88,8 +88,16 @@ PanelWindow {
       org.gather()
       if (!org.wins.length) return
       if (!org.was) org.was = { mode: org.space ? Store.modeOf(org.space.id) : "floating", wins: org.wins.slice(), boxes: org.wins.map(org.place) }
+      // A layout the windows already have would look as if nothing had happened.
+      while (org.turn + 1 < org.turns.length && org.as(org.layouts.filter(function(l) { return l.id === org.turns[org.turn + 1] })[0].zones)) org.turn++
       if (org.turn + 1 < org.turns.length) org.use(org.turns[org.turn + 1]); else org.undo()
     }
+  }
+  // Whether the windows are laid out this way now, give or take what a program rounds its size to.
+  function as(zones) {
+    if (zones.length !== wins.length || wins.some(function(h) { return info(h).fullscreen > 0 })) return false
+    var order = deal(zones)
+    return wins.every(function(h, i) { var a = place(h), b = real(zones[order[i]]); return Math.abs(a.x - b.x) + Math.abs(a.y - b.y) < 12 && Math.abs(a.width - b.width) + Math.abs(a.height - b.height) < 24 })
   }
   function use(id) { turn = turns.indexOf(id); layout = id; apply(chosen.zones, dealt); fade.restart() }
   function undo() {
@@ -145,7 +153,7 @@ PanelWindow {
     { id: "side", zones: [[0, 0, 0.55, 1], [0.55, 0, 0.45, 0.5], [0.55, 0.5, 0.45, 0.5]] },
     { id: "thirds", zones: [[0, 0, 1 / 3, 1], [1 / 3, 0, 1 / 3, 1], [2 / 3, 0, 1 / 3, 1]] },
     { id: "quarters", zones: [[0, 0, 0.5, 0.5], [0.5, 0, 0.5, 0.5], [0, 0.5, 0.5, 0.5], [0.5, 0.5, 0.5, 0.5]] }
-  ]
+  ].concat(wins.length === 1 ? [{ id: "middle", zones: [[0.17, 0.06, 0.66, 0.88]] }] : [])
   property string layout: ""
   readonly property var chosen: layouts.filter(function(l) { return l.id === org.layout })[0] || null
   // Zones on the real screen, the same way skerry/snap.lua counts them.
@@ -180,14 +188,17 @@ PanelWindow {
     wins.forEach(function(h, i) { if (order[i] !== undefined) list.push([h, zones[order[i]]]) })
     if (!list.length) return
     var go = function() { send(list) }
-    if (space && space.id > 0 && Store.modeOf(space.id) !== "floating") { Store.arrange(space.id, "floating"); loose.go = go; loose.restart() } else go()
+    if (space && space.id > 0 && Store.modeOf(space.id) !== "floating") { loose.id = space.id; loose.go = go; loose.restart(); Store.arrange(space.id, "floating") } else go()
   }
   // Under the pictures the windows are put in place at once; in the open they glide there.
   function send(list) {
     var moves = list.map(function(m) { return "{\"0x" + m[0].address.replace(/^0x/, "") + "\"," + m[1].map(function(v) { return v.toFixed(7) }).join(",") + "}" })
     Hyprland.dispatch("skerry_snap.lay({" + moves.join(",") + "}" + (quick ? ", true" : "") + ")"); Hyprland.refreshToplevels()
   }
-  Timer { id: loose; property var go: null; interval: 420; onTriggered: if (go) go() }
+  // The windows can only take their places after they are loose, and a busy computer takes its time to say so.
+  Timer { id: loose; property var go: null; property int id: 0; interval: 2000; onTriggered: { var f = go; go = null; if (f) f() } }
+  Timer { id: untied; interval: 90; onTriggered: if (loose.running) { loose.stop(); loose.triggered() } }
+  Connections { target: Store; enabled: loose.running; function onModesChanged() { if (Store.modeOf(loose.id) === "floating") untied.restart() } }
   // The windows are already in place underneath when the pictures land on them.
   function lay(id) {
     if (!wins.length) { dismissed(); return }
@@ -195,7 +206,7 @@ PanelWindow {
     apply(chosen.zones, dealt)
     landing.restart()
   }
-  Timer { id: landing; interval: loose.running ? 480 : 70; onTriggered: org.dismissed() }
+  Timer { id: landing; interval: 70; onTriggered: if (loose.running) restart(); else org.dismissed() }
   function mode(to) { if (space) Store.arrange(space.id, to); dismissed() }
   function pick(i) { var h = wins[i]; if (h) { front = i; Hyprland.dispatch("hl.dsp.focus({ window = \"address:0x" + h.address.replace(/^0x/, "") + "\" })"); Hyprland.dispatch("hl.dsp.window.bring_to_top()") } dismissed() }
   property int front: -1

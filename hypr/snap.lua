@@ -54,7 +54,11 @@ local function snap(window, z, name, monitor)
   if not before[window.address] then
     before[window.address] = { x = window.at.x, y = window.at.y, w = window.size.x, h = window.size.y }
   end
-  if not window.floating then hl.dispatch(hl.dsp.window.float({ action = "on", window = window })) end
+  -- Floated from here, not on its own account: with the tag, tiling the workspace counts with it again.
+  if not window.floating then
+    hl.dispatch(hl.dsp.window.tag({ tag = "+skerry-loose", window = window }))
+    hl.dispatch(hl.dsp.window.float({ action = "on", window = window }))
+  end
   local x, y, w, h = place(monitor, z)
   before[window.address].zone = name or "other"
   local address, t = window.address, title(window)

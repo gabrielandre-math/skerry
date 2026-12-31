@@ -3,7 +3,7 @@ import "."
 
 Item {
   implicitHeight: 158
-  readonly property string panel: "home"
+  readonly property string panel: "clock"
   Column {
     x: 18; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 36; spacing: 4
     Label { width: parent.width; height: 14; text: Store.locale.dayName(Store.now.getDay(), Locale.LongFormat).toUpperCase(); font.pixelSize: 11; font.weight: Font.Bold; color: Look.crit }

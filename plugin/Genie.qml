@@ -35,7 +35,7 @@ PanelWindow {
   // Comes back from its icon to where it was; the window itself only at the end.
   function untuck(id, kept, go, from, side) {
     if (!idle) finish()
-    if (Style.reduceMotion || Look.prefs.calm || !kept) { go(); return }
+    if (Style.reduceMotion || Look.prefs.calm || !kept || !kept.box) { go(); return }
     address = id; box = kept.box; goal = from || aim(id); turned = from ? side : undefined; then = go; still = kept.still; way = 1
     phase = "back"; late.interval = 1500; late.restart(); rise.restart()
   }

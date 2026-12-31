@@ -155,6 +155,24 @@ skerry_windows = {
 
 dofile(os.getenv("HOME") .. "/.config/omarchy/skerry/snap.lua")
 
+-- Omarchy only tiles the windows it floated itself. The ones that opened floating, ours, and the ones that snapping floated go along;
+-- dialogs, pinned windows and the ones somebody floated on purpose still stay out.
+local arrange = o and o.workspace_mode
+if arrange then
+  o.workspace_mode = function(spec)
+    if spec.workspace and spec.mode ~= "floating" then
+      pcall(function()
+        for _, w in ipairs(hl.get_workspace_windows(tostring(spec.workspace))) do
+          local ours = o.has_tag(w, "skerry-loose") or o.has_tag(w, "omarchy-mode-opened") or tostring(w.class or ""):find("^skerry%-")
+          if w.floating and not w.pinned and ours then hl.dispatch(hl.dsp.window.tag({ tag = "+omarchy-mode-floated", window = w })) end
+          if ours then hl.dispatch(hl.dsp.window.tag({ tag = "-skerry-loose", window = w })) end
+        end
+      end)
+    end
+    return arrange(spec)
+  end
+end
+
 -- Colours of the screens count at once. They and the performance level are worked out again when a screen comes or goes.
 pcall(dofile, os.getenv("HOME") .. "/.config/omarchy/skerry/colors.lua")
 local function again() hl.dispatch(hl.dsp.exec_cmd(os.getenv("HOME") .. "/.local/bin/skerry level")) end

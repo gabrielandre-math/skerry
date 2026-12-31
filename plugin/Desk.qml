@@ -47,7 +47,8 @@ PanelWindow {
   Timer { id: looks; interval: 350; onTriggered: if (desk.crowd) Hyprland.refreshToplevels() }
   // Nobody tells when a window is dragged away.
   Timer { interval: 6000; repeat: true; running: desk.visible && desk.crowd > 0; onTriggered: Hyprland.refreshToplevels() }
-  function ask(panel, card) { Store.visit(panel, card, screenName, pushed.x + all.x + card.x + card.width) }
+  // The panel comes out past the whole column, so that it does not lie over the card beside a small one.
+  function ask(panel, card) { Store.visit(panel, card, screenName, pushed.x + all.x + (Math.floor(Math.max(0, card.x) / (broad + gap)) + 1) * (broad + gap) - gap) }
 
   // ---- where each one lies: down a column, the small ones two by two, and on to the next column when the screen ends
   readonly property var list: draft || Gadgets.list
