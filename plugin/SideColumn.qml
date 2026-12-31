@@ -49,7 +49,7 @@ Item {
     anchors { top: win.edge !== "bottom"; bottom: win.edge !== "top"; left: win.edge !== "right"; right: win.edge !== "left" }
     // Room for the card that slides out of a pill.
     implicitWidth: 470
-    implicitHeight: 520
+    implicitHeight: Math.min(tall - 40, 760)
     exclusionMode: ExclusionMode.Normal
     readonly property real depth: edge === "top" ? Store.band : (flat ? Look.islandHeight : Look.sideWidth) + Look.sideMargin
     exclusiveZone: Look.prefs.hide ? 0 : depth

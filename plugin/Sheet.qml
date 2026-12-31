@@ -169,11 +169,32 @@ PanelWindow {
       layer.enabled: sheet.moving && !Style.reduceMotion
       layer.smooth: true; layer.mipmap: true
       layer.effect: MultiEffect { autoPaddingEnabled: false; blurEnabled: true; blurMax: 40; blur: Math.max(0, Math.min(1, (1 - sheet.t) * 1.15)) }
-      Item {
-        id: holder
+      // Loose blocks that do not fit on a low screen scroll.
+      Rectangle {
+        id: veil
+        visible: false; layer.enabled: scroll.interactive
+        width: scroll.width; height: scroll.height
+        gradient: Gradient {
+          GradientStop { position: 0; color: scroll.atYBeginning ? "white" : "transparent" }
+          GradientStop { position: 0.08; color: "white" }
+          GradientStop { position: 0.9; color: "white" }
+          GradientStop { position: 1; color: scroll.atYEnd ? "white" : "transparent" }
+        }
+      }
+      Flickable {
+        id: scroll
+        layer.enabled: interactive
+        layer.effect: MultiEffect { maskEnabled: true; maskSource: veil; maskThresholdMin: 0.5; maskSpreadAtMin: 1 }
         x: picture.room; y: picture.room
-        width: sheet.panelWidth
-        height: sheet.to.height
+        width: sheet.panelWidth; height: sheet.to.height
+        contentWidth: width; contentHeight: holder.height
+        interactive: contentHeight > height + 0.5; clip: interactive
+        boundsBehavior: Flickable.StopAtBounds
+        Item {
+          id: holder
+          width: sheet.panelWidth
+          height: sheet.loose ? Math.max(sheet.to.height, sheet.panelHeight) : sheet.to.height
+        }
       }
     }
   }

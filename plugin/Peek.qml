@@ -18,6 +18,9 @@ Item {
   property bool open: false
   readonly property alias card: pane
   readonly property bool showing: grow.value > 0.02
+  // The tallest a card can be here; a taller one scrolls.
+  readonly property real most: flat ? (edge === "top" ? room.height - spot.y - spot.height : spot.y) - gap - 12 : room.height - 16
+  readonly property real tall: Math.min(body.height, most)
 
   function offer(item, on) {
     if (on) { leaving.stop(); if (open) pill = item; else { waiting.item = item; waiting.restart() } }
@@ -32,12 +35,12 @@ Item {
 
   Spring { id: grow; target: peek.open ? 1 : 0; frequency: peek.open ? 19 : 28; damping: peek.open ? 0.74 : 0.95 }
   readonly property real goalX: flat ? Math.max(8, Math.min(room.width - body.width - 8, spot.x + spot.width / 2 - body.width / 2)) : edge === "right" ? spot.x - gap - body.width : spot.x + spot.width + gap
-  readonly property real goalY: flat ? (edge === "top" ? spot.y + spot.height + gap : spot.y - gap - body.height) : Math.max(8, Math.min(room.height - body.height - 8, spot.y + spot.height / 2 - body.height / 2))
+  readonly property real goalY: flat ? (edge === "top" ? spot.y + spot.height + gap : spot.y - gap - tall) : Math.max(8, Math.min(room.height - tall - 8, spot.y + spot.height / 2 - tall / 2))
   component Glide: Spring { frequency: 22; damping: 0.84; rest: 0.05; onTargetChanged: if (body.snap) jump(target) }
   Glide { id: glideX; target: peek.goalX }
   Glide { id: glideY; target: peek.goalY }
   Glide { id: glideW; target: body.width }
-  Glide { id: glideH; target: body.height }
+  Glide { id: glideH; target: peek.tall }
 
   Item {
     id: pane
@@ -58,6 +61,14 @@ Item {
     Soft {
       anchors.fill: parent; clip: true
       amount: 1 - grow.value; opacity: Math.max(0, Math.min(1, grow.value * 1.6 - 0.35))
+      Flickable {
+        id: roll
+        anchors.fill: parent
+        contentWidth: width; contentHeight: body.height
+        interactive: body.height > peek.most + 0.5
+        boundsBehavior: Flickable.StopAtBounds
+        // What just opened at the end comes into view.
+        onContentHeightChanged: contentY = interactive && !body.snap ? contentHeight - peek.most : 0
       Loader {
         id: body
         property bool snap: true
@@ -66,6 +77,7 @@ Item {
         width: item ? item.implicitWidth : 280; height: item ? item.implicitHeight : 120
         onItemChanged: if (item) { fade.restart(); Qt.callLater(function() { body.snap = false }) }
         NumberAnimation { id: fade; target: body; property: "opacity"; from: 0; to: 1; duration: 200 }
+      }
       }
     }
   }
