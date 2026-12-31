@@ -162,7 +162,9 @@ fn height(with: bool) -> Go {
     if new == old {
         return Ok(());
     }
-    let side = format!("{}/.shell.toml.{}", cfg(), std::process::id());
+    // A configuration kept elsewhere is a link here, and stays one.
+    let file = std::fs::canonicalize(&file).map_or(file, |p| p.to_string_lossy().into_owned());
+    let side = format!("{file}.{}", std::process::id());
     let done = std::fs::write(&side, new).and_then(|_| {
         std::fs::set_permissions(&side, std::os::unix::fs::PermissionsExt::from_mode(0o644))?;
         std::fs::rename(&side, real(&file))

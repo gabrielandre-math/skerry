@@ -1,22 +1,22 @@
 {
   "1-ic-348": {
-    "work": "Pan of star cluster IC 348",
-    "page": "https://esawebb.org/videos/weic2331a/",
-    "author": "NASA, ESA, CSA, STScI, and K. Luhman (Penn State University) and C. Alves de Oliveira (European Space Agency), N. Bartmann (ESA/Webb)",
+    "work": "Star Cluster IC 348 (NIRCam image)",
+    "page": "https://esawebb.org/images/weic2331a/",
+    "author": "NASA, ESA, CSA, STScI, and K. Luhman (Penn State University) and C. Alves de Oliveira (European Space Agency)",
     "license": "CC BY 4.0",
     "license_url": "https://creativecommons.org/licenses/by/4.0/"
   },
-  "2-chamaeleon": {
-    "work": "Pan of the Molecular Cloud Chameleon I",
-    "page": "https://esawebb.org/videos/weic2303a/",
-    "author": "ESA/Webb, NASA, CSA, STScI, M. K. McClure, F. Sun, Z. Smith, the Ice Age ERS team, N. Bartmann (ESA/Webb) and M. Zamani (ESA/Webb)",
+  "2-chamaeleon-dark-cloud": {
+    "work": "Webb’s View of the Molecular Cloud Chameleon I",
+    "page": "https://esawebb.org/images/weic2303a/",
+    "author": "NASA, ESA, CSA, and M. Zamani (ESA/Webb); Science: F. Sun (Steward Observatory), Z. Smith (Open University), and the Ice Age ERS Team.",
     "license": "CC BY 4.0",
     "license_url": "https://creativecommons.org/licenses/by/4.0/"
   },
-  "3-rho-ophiuchi": {
-    "work": "Pan of the Rho Ophiuchi cloud complex",
-    "page": "https://esawebb.org/videos/weic2316c/",
-    "author": "NASA, ESA, CSA, STScI, K. Pontoppidan (STScI), A. Pagan (STScI), N. Bartmann (ESA/Webb)",
+  "3-rho-ophiuchi-core": {
+    "work": "Rho Ophiuchi cloud complex",
+    "page": "https://esawebb.org/images/weic2316a/",
+    "author": "NASA, ESA, CSA, STScI, K. Pontoppidan (STScI), A. Pagan (STScI)",
     "license": "CC BY 4.0",
     "license_url": "https://creativecommons.org/licenses/by/4.0/"
   }

@@ -4,7 +4,7 @@ The source code of this project is covered by the `LICENSE` file. The media list
 
 ## Wallpapers
 
-The pictures in `themes/` are taken from these scenes. The videos are not in the repository: the installer offers them as a separate download. Every scene is an adaptation of the original footage. Changes made: trimmed to a short segment, cropped to 16:9, scaled to 3200x1800, color adjusted, intermediate frames generated (some scenes also play at half speed), ends blended so that it loops, and sound removed. The authors do not endorse this project.
+The pictures in `themes/` are taken from these scenes. The videos are not in the repository: the installer offers them as a separate download. Every scene is an adaptation of the original footage. Changes made: trimmed to a short segment, stabilized where the camera shook, cropped to 16:9, scaled to 3200x1800, color adjusted, intermediate frames generated (some scenes also play at a different speed), ends blended so that it loops or the segment played forward and then backward, and sound removed. The nebula scenes are still photographs with a slow, closed camera path added. The authors do not endorse this project.
 
 ### [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 
@@ -13,21 +13,25 @@ The pictures in `themes/` are taken from these scenes. The videos are not in the
 | `yosemite-falls` | tahoe | [Yosemite Upper Falls high flow Yosemite CA 2023-07-13 14-42-17 1](https://commons.wikimedia.org/wiki/File:Yosemite_Upper_Falls_high_flow_Yosemite_CA_2023-07-13_14-42-17_1.webm) | G. Edward Johnson, via Wikimedia Commons |
 | `bridalveil-falls` | tahoe | [Bridalveil Falls from Valley View Yosemite CA 2023-07-13 18-05-30 1](https://commons.wikimedia.org/wiki/File:Bridalveil_Falls_from_Valley_View_Yosemite_CA_2023-07-13_18-05-30_1.webm) | G. Edward Johnson, via Wikimedia Commons |
 | `clouds-over-hof` | tahoe | [Zeitraffer – Wolken über Hof (Saale) kommen und gehen 20240523](https://commons.wikimedia.org/wiki/File:Zeitraffer_%E2%80%93_Wolken_%C3%BCber_Hof_(Saale)_kommen_und_gehen_20240523.webm) | PantheraLeo1359531, via Wikimedia Commons |
-| `sunrise-over-augustusburg` | dawn | [Sonnenaufgang über Augustusburg 20261206 ako](https://commons.wikimedia.org/wiki/File:Sonnenaufgang_%C3%BCber_Augustusburg_20261206_ako.webm) | Ansgar Koreng, via Wikimedia Commons |
+| `village-of-augustusburg` | dawn | [Sonnenaufgang über Augustusburg 20261206 ako](https://commons.wikimedia.org/wiki/File:Sonnenaufgang_%C3%BCber_Augustusburg_20261206_ako.webm) | Ansgar Koreng, via Wikimedia Commons |
+| `lilac-dawn-over-augustusburg` | dawn | [Sonnenaufgang über Augustusburg 20261206 ako](https://commons.wikimedia.org/wiki/File:Sonnenaufgang_%C3%BCber_Augustusburg_20261206_ako.webm) | Ansgar Koreng, via Wikimedia Commons |
 | `sunset-over-alma` | dusk | [Technicolour sunset over ALMA](https://www.eso.org/public/videos/bt_alma3/) | ESO/B. Tafreshi (twanight.org) |
-| `sunset-at-untreusee` | dusk | [Sonnenuntergang am Untreusee 20250918 LQ](https://commons.wikimedia.org/wiki/File:Sonnenuntergang_am_Untreusee_20250918_LQ.webm) | PantheraLeo1359531, via Wikimedia Commons |
-| `sunset-at-paranal` | ember | [Sunset at Paranal Observatory](https://www.eso.org/public/videos/pao-sunsetclouds/) | ESO/B. Tafreshi |
+| `sunset-at-paranal` | dusk | [Sunset at Paranal Observatory](https://www.eso.org/public/videos/pao-sunsetclouds/) | ESO/B. Tafreshi |
+| `embers-over-augustusburg` | ember | [Sonnenaufgang über Augustusburg 20261206 ako](https://commons.wikimedia.org/wiki/File:Sonnenaufgang_%C3%BCber_Augustusburg_20261206_ako.webm) | Ansgar Koreng, via Wikimedia Commons |
 | `dark-hollow-falls` | forest | [Dark Hollow upper falls Shenandoah NP VA 2024-10-11 08-33-31 1](https://commons.wikimedia.org/wiki/File:Dark_Hollow_upper_falls_Shenandoah_NP_VA_2024-10-11_08-33-31_1.webm) | G. Edward Johnson, via Wikimedia Commons |
 | `raymondskill-falls` | forest | [Lower Raymondskill Falls PA 2025-09-25 12-24-23 1](https://commons.wikimedia.org/wiki/File:Lower_Raymondskill_Falls_PA_2025-09-25_12-24-23_1.webm) | G. Edward Johnson, via Wikimedia Commons |
 | `forest-near-hof` | forest | [Zeitraffer im Wald bei Hof 20241116](https://commons.wikimedia.org/wiki/File:Zeitraffer_im_Wald_bei_Hof_20241116.webm) | PantheraLeo1359531, via Wikimedia Commons |
 | `snow-in-rehberge` | graphite | [Landschaftsschutzgebiet Volkspark Rehberge lub 2026-01-03 snowing](https://commons.wikimedia.org/wiki/File:Landschaftsschutzgebiet_Volkspark_Rehberge_lub_2026-01-03_snowing.webm) | Lukas Beck, via Wikimedia Commons |
 | `snow-in-karow` | graphite | [Berlin Karow lub 2025-01-10 Snowfall](https://commons.wikimedia.org/wiki/File:Berlin_Karow_lub_2025-01-10_Snowfall.webm) | Lukas Beck, via Wikimedia Commons |
-| `ic-348` | nebula | [Pan of star cluster IC 348](https://esawebb.org/videos/weic2331a/) | NASA, ESA, CSA, STScI, and K. Luhman (Penn State University) and C. Alves de Oliveira (European Space Agency), N. Bartmann (ESA/Webb) |
-| `chamaeleon` | nebula | [Pan of the Molecular Cloud Chameleon I](https://esawebb.org/videos/weic2303a/) | ESA/Webb, NASA, CSA, STScI, M. K. McClure, F. Sun, Z. Smith, the Ice Age ERS team, N. Bartmann (ESA/Webb) and M. Zamani (ESA/Webb) |
-| `rho-ophiuchi` | nebula | [Pan of the Rho Ophiuchi cloud complex](https://esawebb.org/videos/weic2316c/) | NASA, ESA, CSA, STScI, K. Pontoppidan (STScI), A. Pagan (STScI), N. Bartmann (ESA/Webb) |
+| `ic-348` | nebula | [Star Cluster IC 348 (NIRCam image)](https://esawebb.org/images/weic2331a/) | NASA, ESA, CSA, STScI, and K. Luhman (Penn State University) and C. Alves de Oliveira (European Space Agency) |
+| `chamaeleon-dark-cloud` | nebula | [Webb’s View of the Molecular Cloud Chameleon I](https://esawebb.org/images/weic2303a/) | NASA, ESA, CSA, and M. Zamani (ESA/Webb); Science: F. Sun (Steward Observatory), Z. Smith (Open University), and the Ice Age ERS Team. |
+| `rho-ophiuchi-core` | nebula | [Rho Ophiuchi cloud complex](https://esawebb.org/images/weic2316a/) | NASA, ESA, CSA, STScI, K. Pontoppidan (STScI), A. Pagan (STScI) |
 | `night-over-paranal` | night | [Night sky beauty over Paranal](https://www.eso.org/public/videos/uhd_bt_paranal_04/) | ESO/B. Tafreshi |
-| `cherry-blossoms` | sakura | [Cherry Blossoms Tidal Basin Washington DC 2024-03-24 18-13-40 1](https://commons.wikimedia.org/wiki/File:Cherry_Blossoms_Tidal_Basin_Washington_DC_2024-03-24_18-13-40_1.webm) | G. Edward Johnson, via Wikimedia Commons |
-| `sharpless-29` | sakura | [Panning across the VST’s view of Sharpless 29](https://www.eso.org/public/videos/eso1740c/) | ESO |
+| `sharpless-29` | sakura | [Stellar Nursery Blooms into View](https://www.eso.org/public/images/eso1740a/) | ESO |
+| `sunrise-over-augustusburg` | in the pictures of `docs/` | [Sonnenaufgang über Augustusburg 20261206 ako](https://commons.wikimedia.org/wiki/File:Sonnenaufgang_%C3%BCber_Augustusburg_20261206_ako.webm) | Ansgar Koreng, via Wikimedia Commons |
+| `dusk-over-alma` | in the pictures of `docs/` | [Technicolour sunset over ALMA](https://www.eso.org/public/videos/bt_alma3/) | ESO/B. Tafreshi (twanight.org) |
+| `sunset-at-untreusee` | in the pictures of `docs/` | [Sonnenuntergang am Untreusee 20250918 LQ](https://commons.wikimedia.org/wiki/File:Sonnenuntergang_am_Untreusee_20250918_LQ.webm) | PantheraLeo1359531, via Wikimedia Commons |
+| `chamaeleon-pan` | in the pictures of `docs/` | [Pan of the Molecular Cloud Chameleon I](https://esawebb.org/videos/weic2303a/) | ESA/Webb, NASA, CSA, STScI, M. K. McClure, F. Sun, Z. Smith, the Ice Age ERS team, N. Bartmann (ESA/Webb) and M. Zamani (ESA/Webb) |
 
 ### [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
 

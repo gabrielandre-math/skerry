@@ -133,6 +133,7 @@ pub fn out(cmd: &[&str]) -> String {
 /// Writes beside and renames, so nobody ever reads half a file. A link stays a link: what changes is the file it leads to.
 pub fn save(path: &Path, text: &[u8], ending: &str) -> std::io::Result<()> {
     let path = &path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+    let path = &path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
     let mut side = path.as_os_str().to_owned();
     side.push(ending);
     let side = PathBuf::from(side);
