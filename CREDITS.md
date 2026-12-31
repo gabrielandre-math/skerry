@@ -62,6 +62,10 @@ Adaptations below are shared under the same license, CC BY-SA 4.0.
 
 The interface sounds are synthesized by `plugin/sounds/make.py`. No recordings or samples are used.
 
+## Logos of the services
+
+The files in `plugin/brands` come from two collections released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/): [SVG Logos](https://github.com/gilbarbara/logos), by Gil Barbara, and [Simple Icons](https://github.com/simple-icons/simple-icons).
+
 ## Trademarks
 
 Product names and logos shown by the interface belong to their respective owners. This project is not affiliated with any of them.

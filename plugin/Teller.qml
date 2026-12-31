@@ -151,7 +151,10 @@ Item {
         Component.onCompleted: if (found) one = found
         x: teller.pad + off * window.width; width: window.width - teller.pad * 2; height: window.height
         visible: Math.abs(off) < 0.98; opacity: 1 - Math.min(1, Math.abs(off)) * 0.7
-        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: if (slide.modelData === "pc") Store.run("uwsm-app -- $HOME/.local/bin/skerry-tasks overview"); else if (slide.modelData === "event" ) Store.run("hyprctl dispatch 'hl.dsp.event(\"skerry:panel:home\")'"); else if (slide.found) teller.pick(slide.found); else teller.wanted() }
+        MouseArea { anchors { fill: parent; leftMargin: -teller.pad; rightMargin: -teller.pad } cursorShape: Qt.PointingHandCursor; onClicked: if (slide.modelData === "pc") Store.run("uwsm-app -- $HOME/.local/bin/skerry-tasks overview"); else if (slide.modelData === "event" ) Store.run("hyprctl dispatch 'hl.dsp.event(\"skerry:panel:home\")'"); else if (slide.found) teller.pick(slide.found); else teller.wanted()
+          // Pulled sideways by hand. In here, because what takes the press first keeps it from whoever is around.
+          DragHandler { target: null; yAxis.enabled: false; enabled: teller.count > 1; dragThreshold: 12; property real far: 0; onActiveTranslationChanged: if (active) far = activeTranslation.x; onActiveChanged: { if (!active && Math.abs(far) > 36) teller.go(far < 0 ? 1 : -1); far = 0 } }
+        }
 
         // What it says
         Loader {
@@ -169,7 +172,7 @@ Item {
                 Label { id: word; x: 29; height: parent.height; font.pixelSize: 11; font.weight: Font.DemiBold; font.features: ({ tnum: 1 }) } }
               Repeater { model: teller.kinds; Tag { required property var modelData; service: modelData.id; text: modelData.n; onTo: teller.show("thing " + Services.keyOf(modelData.first)) } }
               Tag { visible: !!teller.next; mark: "event"; text: teller.next ? teller.next.time : ""; onTo: teller.show("event") }
-              Tag { visible: pc.score >= 0; mark: "cpu"; ink: pc.found ? Look.warn : Look.accent; text: Math.round(Store.cpuTemp) + "°"; onTo: teller.show("pc") }
+              Tag { visible: pc.score >= 0 && Store.cpuTemp > 0; mark: "cpu"; ink: pc.found ? Look.warn : Look.accent; text: Math.round(Store.cpuTemp) + "°"; onTo: teller.show("pc") }
             }
           }
         }
@@ -215,12 +218,7 @@ Item {
       }
     }
   }
-  // Pulled sideways, or with the wheel, by hand.
-  DragHandler {
-    id: pull
-    target: null; xAxis.enabled: true; yAxis.enabled: false; enabled: teller.wide && teller.count > 1; dragThreshold: 12
-    onActiveChanged: if (!active) { var d = activeTranslation.x; if (Math.abs(d) > 36) teller.go(d < 0 ? 1 : -1) }
-  }
+  // One after the other with the wheel too.
   WheelHandler {
     acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
     enabled: teller.wide && teller.count > 1

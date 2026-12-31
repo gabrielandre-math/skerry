@@ -29,9 +29,9 @@ Stage {
   property string words: ""
   property string picture: ""
   property var files: []
-  FileView { id: listed; path: Services.kept + "team/files.txt"; printErrors: false; preload: false; blockLoading: true }
-  FileView { id: attached; path: Services.kept + "team/attached.txt"; printErrors: false; blockLoading: true }
-  FileView { id: material; path: Services.kept + "team/selection.txt"; printErrors: false; preload: false; blockLoading: true }
+  FileView { id: listed; path: Services.kept + "team/files.txt"; printErrors: false; preload: false; blockLoading: true; blockAllReads: true }
+  FileView { id: attached; path: Services.kept + "team/attached.txt"; printErrors: false; blockLoading: true; blockAllReads: true }
+  FileView { id: material; path: Services.kept + "team/selection.txt"; printErrors: false; preload: false; blockLoading: true; blockAllReads: true }
   function bring(what) {
     words = ""; picture = ""; files = []
     if (what === "text") { material.reload(); words = material.text().trim() } else if (what === "image") picture = Services.kept + "team/screen.png"; else if (what === "files") { listed.reload(); files = listed.text().split("\n").filter(Boolean) }
