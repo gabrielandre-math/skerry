@@ -16,10 +16,14 @@ ShellRoot {
   function t(k) { return strings.t("t." + k) }
 
   Renew { keep: ({ page: app.page }); busy: killer.running; onRestored: function(k) { app.page = k.page } }
-  property string page: Quickshell.env("SKERRY_PAGE") || "overview"
-  readonly property var pages: [["overview", "󰕮"], ["processes", "󰕲"], ["performance", "󰄪"], ["cooling", "󰈐"], ["crashes", "󰀦"]]
+  property string page: "overview"
+  // "agents:text" opens a page with something for it to start with.
+  property string extra: ""
+  function go(where) { var w = where.split(":"); if (!pages.some(function(p) { return p[0] === w[0] })) return; page = w[0]; extra = ""; extra = w.slice(1).join(":") }
+  Component.onCompleted: go(Quickshell.env("SKERRY_PAGE") || "overview")
+  readonly property var pages: [["overview", "󰕮"], ["processes", "󰕲"], ["performance", "󰄪"], ["cooling", "󰈐"], ["crashes", "󰀦"], ["agents", "󰚩"]]
   readonly property int at: pages.findIndex(function(p) { return p[0] === page })
-  IpcHandler { target: "tasks"; function go(name: string): void { if (app.pages.some(function(p) { return p[0] === name })) app.page = name } }
+  IpcHandler { target: "tasks"; function go(name: string): void { app.go(name) } }
   property var now: null
   property var past: ({})
   readonly property int span: 41
@@ -285,6 +289,18 @@ ShellRoot {
         on: app.page === "crashes"
         x: 77; y: 67; width: parent.width - 77; height: parent.height - y
         Crashes { anchors.fill: parent; app: app; on: parent.on }
+      }
+
+      Turn {
+        on: app.page === "agents"
+        x: 77; y: 67; width: parent.width - 77; height: parent.height - y
+        Team {
+          id: crew
+          anchors.fill: parent; app: app; on: parent.on
+          readonly property string extra: app.extra
+          onExtraChanged: if (extra) start(extra)
+          Component.onCompleted: if (extra) start(extra)
+        }
       }
 
       // ---- processes

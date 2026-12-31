@@ -10,7 +10,7 @@
 | `themes` | Eleven themes with their pictures | yes |
 | `gtk` | GTK programs in the colors of the theme | yes |
 | `video` | Video wallpaper, played by `owe` | no |
-| `crashes` | Opens a program again after a crash, and says so | no |
+| `crashes` | Opens a program again after a crash, and says so. Tells you about memory, processor, disk, services and temperature | no |
 
 `./install` asks which ones you want. `./install --parts bar,apps` answers in advance. The bar works alone.
 
@@ -39,9 +39,19 @@ Everything else goes to folders of its own. Key combinations that you have bound
 | Weather | wttr.in | While the day panel shows it |
 | Search for wallpapers | The sources listed in Wallpapers | When you search |
 
-## Crashes and your Omarchy agent
+## Crashes, notices and your agents
 
-The part `crashes` opens a program again and shows a notification. Repair by your Omarchy agent is a separate switch, off until you turn it on in Settings, Agents. That page says what the agent receives. It goes to the company behind the agent you choose.
+The part `crashes` opens a program again and shows a notification. The same small program tells you when memory, processor, disk, services or temperature stay out of the ordinary.
+
+Agents are separate. None works on its own until you tick a job for it in Settings, Agents. That page says what an account receives. It goes to the company behind that account. What you ask with `SUPER` `U` works without the part `crashes`.
+
+To use a second account of the same agent, choose "Add another account" on that page. The agent's own program opens in a terminal to sign you in, and the account you were using stays in use.
+
+| Where | What is there |
+|---|---|
+| `~/.local/state/skerry/team` | What you asked, the answers, and the copies made before a change |
+| `~/.local/state/skerry/sentinel` | The last notices, and the ones you silenced |
+| `~/.local/share/skerry/agents.json` | Which agents can work on their own, and how each one is called |
 
 ## Updating
 

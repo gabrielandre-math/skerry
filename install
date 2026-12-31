@@ -69,7 +69,7 @@ if ((${#chosen[@]} == 0)); then
     "themes   eleven themes with their pictures"
     "gtk      GTK programs in the colors of the theme"
     "video    video wallpaper, with the player owe"
-    "crashes  opens again a program that crashed, and says so"
+    "crashes  opens again a program that crashed, and tells you about memory, processor, disk and services"
   )
   if has gum && [[ -t 0 ]]; then
     marked=("${words[@]:0:5}"); marked=("${marked[@]//,/\\,}") # gum takes a list with commas
@@ -118,6 +118,9 @@ SUPER + CTRL + V|clipboard
 SUPER + M|minimize
 SUPER + E|Files
 CTRL + SHIFT + Escape|Task Manager
+SUPER + U|ask an agent
+SUPER + SHIFT + U|ask about the selected text
+SUPER + ALT + U|ask about a piece of the screen
 ALT + TAB|switch window
 ALT + SHIFT + TAB|switch window backwards
 END
@@ -131,7 +134,7 @@ wants gtk && say "  $(short "$config")/gtk-3.0/gtk.css and gtk-4.0/gtk.css  two 
 say "The rest goes to folders of its own: $(short "$own"), $(short "$share"), $(short "$state") and $(short "$plugins/$id")"
 [[ -n $rust ]] && say "Rust downloads the libraries listed in core/Cargo.lock$(wants video || wants apps && echo " and engine/Cargo.lock") from crates.io."
 say "The weather in the day panel comes from wttr.in, for the place set in Omarchy."
-wants crashes && say "Repair of crashes by an agent stays off. Settings, Agents turns it on and says what is sent."
+wants crashes && say "No agent works on its own. Settings, Agents is where you pick what each one takes care of, and says what is sent."
 say "To undo everything: skerry uninstall"
 [[ -n $dry ]] && exit
 echo
@@ -193,6 +196,7 @@ if wants apps; then
   ln -sfn "$omarchy/shell/Ui" "$share/Ui"
   place "$cache/build/release/$name-wallpapers-engine" "$share/$name-wallpapers-engine"
   place "$here/apps/bin/open-window" "$share/open-window"
+  place "$here/apps/bin/ask" "$bin/$name-ask"
   for f in files tasks settings wallpapers; do
     link "$share/open-window" "$bin/$name-$f"
     place "$here/apps/launchers/$name-$f.svg" "$HOME/.local/share/icons/hicolor/scalable/apps/$name-$f.svg"

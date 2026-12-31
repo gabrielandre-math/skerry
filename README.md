@@ -59,7 +59,7 @@ Text, pictures, links and colors, with search. Pin what you use every day.
 
 ### Files and Task Manager
 
-Files has tabs, previews, search and undo. Task Manager has an overview, processes, graphs, cooling, and a page for crashes.
+Files has tabs, previews, search and undo. Task Manager has an overview, processes, graphs, cooling, a page for crashes and one for your agents.
 
 | | |
 |---|---|
@@ -93,9 +93,42 @@ Each theme has its own scenes, filmed by people who allow them to be shared. Add
 
 ### Crashes
 
-When a program closes by itself, Skerry says which one and why, and opens it again. If you want, your Omarchy agent can look for the cause and repair what is safe. This is off until you choose an agent. A repair that changed files has an Undo. It needs the `crashes` part of the installer.
+When a program closes by itself, Skerry says which one and why, and opens it again. If you want, one of your agents can look for the cause and repair what is safe. This is off until you choose it. A repair that changed files has an Undo. It needs the `crashes` part of the installer.
 
 ![The page that lists the crashes](docs/images/crashes.webp)
+
+### A team of agents
+
+Omarchy can hold accounts of several coding agents, and more than one account of the same agent. Skerry lets you share the work between them. In Settings, each account gets the jobs you tick: crashes, services, settings files, what an update left out of place, memory, processor, disk, temperature, starting up. An account can also be kept for you. It then does nothing until you call it.
+
+![Three accounts in Settings, each with its jobs](docs/images/agents-settings.webp)
+
+`SUPER` `U` opens the place to ask. Ask for a change on the desktop, or send the text you selected, or a piece of the screen. Each account has its own queue, so two can work at the same time.
+
+![Requests and what came of them](docs/images/agents.webp)
+
+- Nothing starts by itself until you tick it.
+- An agent can change a few settings folders, and they are copied first. If the check afterwards finds something worse, everything goes back. What changed has an Undo.
+- It can run a short list of Omarchy's own commands, such as the theme, the font and the bar. When a step needs your password, you see the command and decide.
+- Tidying Downloads is a proposal. Files only move after you say yes, and they can go back.
+- Jobs that start by themselves stop when an account has used 80% of its limit, and there are at most eight in a day.
+- Each agent's own program does the signing in. Skerry never sees a password or a token, and never hands a job to another account because a limit ended.
+
+[apps/agents.json](apps/agents.json) says which agents can work like this and how each one is called.
+
+### Notices about the computer
+
+A small program looks at the computer every 15 seconds. It calls no agent, and speaks only when something stays out of the ordinary:
+
+- Memory is running short, or a program keeps growing. What has been out of sight for ten minutes goes to swap first.
+- Something out of sight has been using the processor for minutes. A button keeps it on one core until its window is back.
+- The disk is filling up, or losing space fast.
+- A service stopped and did not come back. A button starts it again.
+- The processor is hot with little to do, or the pump stopped.
+- There is a mistake in the Hyprland settings you have just saved.
+- The computer took much longer to start, or an update left something out of place.
+
+If you gave that subject to an account, it looks into it first and the notice brings the cause. Each kind has a switch, and each notice has a "Don't tell me again". It takes 11 MB of memory. This also comes with the `crashes` part.
 
 ### Settings
 
@@ -132,6 +165,9 @@ When something is missing, such as a package or video decoding, Settings says wh
 | `SUPER` `M` | Minimize the window |
 | `SUPER` `E` | Files |
 | `CTRL` `SHIFT` `ESC` | Task Manager |
+| `SUPER` `U` | Ask an agent |
+| `SUPER` `SHIFT` `U` | Ask about the selected text |
+| `SUPER` `ALT` `U` | Ask about a piece of the screen |
 | `ALT` `TAB` | Switch windows |
 | `F3` | Tidy up the windows, again for the next layout |
 | `SHIFT` `F3` | See all windows |
@@ -163,7 +199,7 @@ The installer shows what will change and asks before it starts. To only read the
 ./install --dry-run
 ```
 
-You choose the parts: the bar, the motion of the windows, the apps, the themes, GTK colors, video wallpaper, and crashes. The last two are not marked at first. The videos are a separate download, and you see the size before it begins.
+You choose the parts: the bar, the motion of the windows, the apps, the themes, GTK colors, video wallpaper, and crashes with the notices. The last two are not marked at first. The videos are a separate download, and you see the size before it begins.
 
 Two small programs are compiled on your computer, so it needs Rust. If it is not there, the installer offers to install it. Without Rust you still get the bar and the themes, with empty meters.
 
@@ -216,7 +252,7 @@ These are the things that use the network:
 - A web search from Start opens your browser, when you choose that line.
 - Wallpapers searches Wikimedia Commons, NASA, Pexels or Pixabay when you ask it to. The last two need a key of your own.
 - The installer downloads Rust libraries, and the videos if you want them.
-- If you turn on crash repair, the agent you chose receives the crash, its stack and the system log around it. Settings shows the whole list before you turn it on.
+- If you use agents, the account that does a job receives what you asked and the facts about it: names of programs, windows and files, parts of the system log and, for a crash, its stack. It goes to the company behind that account. While it works, an agent can read files of yours to find the cause. It is told to leave passwords, keys, browser profiles and messages alone. Settings says this on the page where you choose.
 
 ## Limits
 

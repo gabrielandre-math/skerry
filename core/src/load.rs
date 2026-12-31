@@ -167,7 +167,7 @@ fn hwmons() -> Vec<String> {
 }
 
 /// Sensor files once: the package and the one of each thread.
-fn sensors(cores: usize) -> (Option<String>, Vec<Option<String>>) {
+pub fn sensors(cores: usize) -> (Option<String>, Vec<Option<String>>) {
     for d in hwmons() {
         if !["coretemp", "k10temp", "zenpower"].contains(&read(&format!("{d}/name")).trim()) {
             continue;
@@ -191,9 +191,9 @@ fn degrees(path: Option<&str>) -> i64 {
 }
 
 /// The sensors of this computer that have a plain meaning, and every fan that turns or has turned.
-struct Cooling { temps: Vec<(&'static str, String)>, fans: Vec<(String, String, bool)> }
+pub struct Cooling { temps: Vec<(&'static str, String)>, pub fans: Vec<(String, String, bool)> }
 
-fn cooling_files() -> Cooling {
+pub fn cooling_files() -> Cooling {
     let mut c = Cooling { temps: Vec::new(), fans: Vec::new() };
     for d in hwmons() {
         let kind = read(&format!("{d}/name"));
@@ -241,7 +241,7 @@ fn cooling(c: &mut Cooling, out: &mut Vec<u8>) {
     out.extend(b"]}");
 }
 
-fn statvfs(at: &str) -> Option<(u64, u64)> {
+pub fn statvfs(at: &str) -> Option<(u64, u64)> {
     let c = std::ffi::CString::new(at).ok()?;
     let mut v: libc::statvfs = unsafe { std::mem::zeroed() };
     (unsafe { libc::statvfs(c.as_ptr(), &mut v) } == 0).then(|| (v.f_blocks * v.f_frsize, v.f_bavail * v.f_frsize))

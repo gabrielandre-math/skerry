@@ -1,5 +1,6 @@
 // The mechanic on call: when a program crashes, gathers the facts, has the coding agent look for the cause inside a
-// fence, checks the result, and puts everything back if it got worse.
+// fence, checks the result, and puts everything back if it got worse. The fence serves every other task of the team.
+use crate::team::{self, Member};
 use crate::guard::{self, words};
 use crate::util::{capture, home, hypr, out, read, save, which};
 use serde_json::{Value, json};
@@ -23,38 +24,27 @@ const SECRET: [&str; 7] = ["Login Data", "Cookies", "cookies.sqlite", "key4.db",
 fn base() -> PathBuf {
     PathBuf::from(home()).join(".local/state/skerry/repairs")
 }
-fn now() -> i64 {
+pub(crate) fn now() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64)
 }
-fn text(v: &Value, k: &str) -> String {
+pub(crate) fn text(v: &Value, k: &str) -> String {
     v[k].as_str().unwrap_or("").trim().to_string()
 }
-fn load(p: &Path) -> Value {
+pub(crate) fn load(p: &Path) -> Value {
     std::fs::read(p).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or(Value::Null)
 }
-fn prefs() -> Value {
+pub(crate) fn prefs() -> Value {
     load(&PathBuf::from(home()).join(".config/omarchy/skerry/settings.json"))
 }
 
-/// The agents that can work alone and how each is called: data, beside the windows.
-fn book() -> Value {
-    load(&PathBuf::from(home()).join(".local/share/skerry/agents.json"))["repair"].take()
-}
-
-/// Who repairs: nobody, until the person chooses one in Settings. "main" follows Omarchy's own choice.
-pub fn agent() -> Option<String> {
-    let chosen = text(&prefs(), "repairAgent");
-    let id = match chosen.as_str() {
-        "" | "off" => return None,
-        "main" => out(&["omarchy-default-agent"]),
-        _ => chosen,
-    };
-    (book()[&id].is_object() && which(&id)).then_some(id)
+/// Who repairs: whoever was picked in Settings. Without being asked, only someone who works alone.
+pub(crate) fn agent(by_hand: bool) -> Option<Member> {
+    if by_hand { team::who("crashes") } else { team::alone("crashes") }
 }
 
 /// Puts a crash in the queue. `job` has pid, comm, exe, signal, title, place and at.
 pub fn ask(job: &Value, by_hand: bool) -> bool {
-    if agent().is_none() {
+    if agent(by_hand).is_none() {
         return false;
     }
     let done = load(&base().join("done.json"));
@@ -68,10 +58,12 @@ pub fn ask(job: &Value, by_hand: bool) -> bool {
     let queue = base().join("queue");
     let _ = std::fs::create_dir_all(&queue);
     let file = queue.join(format!("{}-{}.json", now(), text(job, "pid")));
+    let mut job = job.clone();
+    job["hand"] = json!(by_hand);
     if save(&file, job.to_string().as_bytes(), ".new").is_err() {
         return false;
     }
-    guard::note(&text(job, "pid"), json!({ "state": "queued", "at": now() }));
+    guard::note(&text(&job, "pid"), json!({ "state": "queued", "at": now() }));
     start()
 }
 
@@ -132,7 +124,7 @@ fn queue() {
 }
 
 /// Waits, at most ten minutes, while programs are fighting for memory.
-fn calm() {
+pub(crate) fn calm() {
     for _ in 0..60 {
         let busy = read("/proc/pressure/memory").lines().find(|l| l.starts_with("full")).and_then(|l| l.split("avg10=").nth(1)?.split(' ').next()?.parse::<f64>().ok()).unwrap_or(0.0);
         if busy < 5.0 {
@@ -142,10 +134,10 @@ fn calm() {
     }
 }
 
-fn cut(s: &str, most: usize) -> String {
+pub(crate) fn cut(s: &str, most: usize) -> String {
     if s.chars().count() <= most { s.to_string() } else { s.chars().take(most).collect::<String>() + "\n[...]" }
 }
-fn last_lines(s: &str, n: usize) -> String {
+pub(crate) fn last_lines(s: &str, n: usize) -> String {
     let all: Vec<&str> = s.lines().collect();
     all[all.len().saturating_sub(n)..].join("\n")
 }
@@ -208,10 +200,15 @@ fn dossier(job: &Value, dir: &Path) -> String {
     o
 }
 
+/// The settings of the desktop, which every task that changes something may write to.
+pub(crate) fn common() -> Vec<PathBuf> {
+    let h = PathBuf::from(home());
+    ROOTS.iter().map(|r| h.join(r)).filter(|p| p.is_dir()).collect()
+}
 /// Folders open to this repair: the common ones and the program's own, unless there are secrets in it.
 fn roots(job: &Value) -> Vec<PathBuf> {
     let h = PathBuf::from(home());
-    let mut all: Vec<PathBuf> = ROOTS.iter().map(|r| h.join(r)).filter(|p| p.is_dir()).collect();
+    let mut all = common();
     let name = text(job, "exe").rsplit('/').next().unwrap_or("").to_string();
     if !name.is_empty() {
         for near in [h.join(".config").join(&name), h.join(".cache").join(&name)] {
@@ -254,7 +251,7 @@ fn tidy(dir: &Path) {
         let _ = std::fs::remove_dir_all(old);
     }
 }
-fn copy(dir: &Path, all: &[PathBuf]) -> bool {
+pub(crate) fn copy(dir: &Path, all: &[PathBuf]) -> bool {
     all.iter().all(|r| {
         let to = before(dir, r);
         to.parent().is_some_and(|p| std::fs::create_dir_all(p).is_ok()) && capture(Command::new("cp").args(["-a", "--reflink=auto", "--"]).arg(r).arg(&to), Duration::from_secs(300)).is_some_and(|x| x.0)
@@ -291,63 +288,116 @@ Answer in {lang}, in plain words for someone who is not a programmer, without me
 
 const SHAPE: &str = r#"{"type":"object","additionalProperties":false,"required":["cause","did","certainty","files","command","why","details"],"properties":{"cause":{"type":"string"},"did":{"type":"string"},"certainty":{"type":"string","enum":["proven","likely","unknown"]},"files":{"type":"array","items":{"type":"string"}},"command":{"type":"string"},"why":{"type":"string"},"details":{"type":"string"}}}"#;
 
+/// One at a time touches the settings, whoever they are: the others wait here until the file is let go of.
+pub(crate) fn hold() -> Option<std::fs::File> {
+    use std::os::fd::AsRawFd;
+    let f = std::fs::File::create(PathBuf::from(home()).join(".local/state/skerry/writing.lock")).ok()?;
+    (unsafe { libc::flock(f.as_raw_fd(), libc::LOCK_EX) } == 0).then_some(f)
+}
+/// Whether some task is changing the settings right now.
+pub(crate) fn held() -> bool {
+    use std::os::fd::AsRawFd;
+    std::fs::File::create(PathBuf::from(home()).join(".local/state/skerry/writing.lock")).is_ok_and(|f| unsafe { libc::flock(f.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0)
+}
+
+/// How a task is to be done: the shape of the answer, how much is allowed ("write" changes files, "look" sees the system and
+/// the web, "glance" only searches the web, "read" has nothing but what it was given), and what to look at.
+pub(crate) struct Way<'a> { pub shape: &'a str, pub mode: &'a str, pub picture: Option<PathBuf>, pub limit: Duration, pub step: &'a (dyn Fn(&str) + Sync) }
+
+/// What the agent is at, from one line of its log.
+fn step_of(line: &str) -> Option<&'static str> {
+    let e: Value = serde_json::from_str(line).ok()?;
+    let listed = match e["item"]["type"].as_str().unwrap_or("") { "command_execution" => Some("look"), "file_change" => Some("change"), "web_search" => Some("web"), "reasoning" => Some("think"), "agent_message" => Some("write"), _ => None };
+    listed.or_else(|| e["message"]["content"].as_array()?.iter().rev().find_map(|c| match (c["type"].as_str()?, c["name"].as_str().unwrap_or("")) {
+        ("tool_use", "Edit" | "Write") => Some("change"),
+        ("tool_use", "WebSearch" | "WebFetch") => Some("web"),
+        ("tool_use", "StructuredOutput") => Some("write"),
+        ("tool_use", _) => Some("look"),
+        ("thinking", _) => Some("think"),
+        _ => None,
+    }))
+}
+
 /// Runs the agent and gives back its answer and the files its own log says it changed.
-fn work(id: &str, dir: &Path, desk: &Path, all: &[PathBuf], ask: &str) -> Option<(Value, BTreeSet<PathBuf>)> {
+pub(crate) fn work(who: &Member, dir: &Path, desk: &Path, all: &[PathBuf], ask: &str, way: &Way) -> Option<(Value, BTreeSet<PathBuf>)> {
     let shape = dir.join("shape.json");
-    std::fs::write(&shape, SHAPE).ok()?;
-    let answer = dir.join("answer.json");
-    let began = SystemTime::now();
-    let how = book()[id].take();
-    let words = |k: &str| -> Vec<String> { how[k].as_array().into_iter().flatten().filter_map(Value::as_str).map(String::from).collect() };
-    let mut c = Command::new(id);
+    std::fs::write(&shape, way.shape).ok()?;
+    let (answer, log) = (dir.join("answer.json"), dir.join("log.jsonl"));
+    let how = &team::book()["work"][&who.provider];
+    let mut c = Command::new(&who.provider);
+    who.dress(&mut c);
     c.current_dir(desk);
-    for w in words("run") {
-        c.arg(match w.as_str() {
-            "{shape}" => shape.to_string_lossy().into_owned(),
-            "{shape text}" => SHAPE.to_string(),
-            "{answer}" => answer.to_string_lossy().into_owned(),
-            "{desk}" => desk.to_string_lossy().into_owned(),
-            _ => w,
-        });
-    }
+    let add = |c: &mut Command, list: &Value| for w in list.as_array().into_iter().flatten().filter_map(Value::as_str) {
+        match w {
+            "{shape}" => c.arg(&shape),
+            "{shape text}" => c.arg(way.shape),
+            "{answer}" => c.arg(&answer),
+            "{desk}" => c.arg(desk),
+            "{picture}" => c.arg(way.picture.as_deref().unwrap_or(desk)),
+            _ => c.arg(w),
+        };
+    };
+    add(&mut c, &how["run"]);
+    add(&mut c, &how["modes"][way.mode]);
+    if way.picture.is_some() { add(&mut c, &how["picture"]); }
+    add(&mut c, &how["then"]);
     // Its own settings stay out (tools and permissions meant for a person at the keyboard), except the ones named here.
     if let Some(file) = how["settings"]["file"].as_str() {
-        let conf = read(&format!("{}/{file}", home()));
+        let conf = read(&who.settings().join(file).to_string_lossy());
         let own = |k: &str| conf.lines().take_while(|l| !l.starts_with('[')).find_map(|l| Some(l.strip_prefix(k)?.trim_start().strip_prefix('=')?.trim().trim_matches('"').to_string()));
         for s in how["settings"]["keep"].as_array().into_iter().flatten() {
-            if let Some(v) = own(&text(s, "key")).or_else(|| s["else"].as_str().map(String::from)) {
-                c.args([text(s, "flag"), v]);
-            }
+            if let Some(v) = own(&text(s, "key")).or_else(|| s["else"].as_str().map(String::from)) { c.args([text(s, "flag"), v]); }
         }
     }
     for r in all {
         c.arg("--add-dir").arg(r);
     }
-    c.args(words("last")).arg(ask);
-    let (_, said, err) = capture(&mut c, Duration::from_secs(3000))?;
-    let _ = std::fs::write(dir.join("log.jsonl"), &said);
-    if !err.is_empty() { let _ = std::fs::write(dir.join("log.err"), &err); }
-    let mut touched = BTreeSet::new();
-    let v = if how["answer"] == "file" {
-        for e in String::from_utf8_lossy(&said).lines().filter_map(|l| serde_json::from_str::<Value>(l).ok()) {
-            for ch in e["item"]["changes"].as_array().into_iter().flatten() {
-                if let Some(p) = ch["path"].as_str() { touched.insert(full(p, desk)); }
-            }
+    c.arg("--").arg(ask);
+    // Straight to a file, so that what was done is known even when the work is cut short.
+    c.stdin(std::process::Stdio::null()).stdout(std::fs::File::create(&log).ok()?).stderr(std::fs::File::create(dir.join("log.err")).ok()?);
+    let mut child = c.spawn().ok()?;
+    let end = std::time::Instant::now() + way.limit;
+    let (mut seen, mut at) = (0usize, "");
+    loop {
+        match child.try_wait() {
+            Ok(Some(_)) => break,
+            Ok(None) if std::time::Instant::now() < end => std::thread::sleep(Duration::from_millis(700)),
+            _ => { let _ = child.kill(); let _ = child.wait(); return None; }
         }
-        load(&answer)
-    } else {
-        let whole: Value = serde_json::from_slice(&said).unwrap_or(Value::Null);
-        if whole["structured_output"].is_object() { whole["structured_output"].clone() } else { serde_json::from_str(whole["result"].as_str().unwrap_or("")).unwrap_or(Value::Null) }
+        let size = std::fs::metadata(&log).map_or(0, |m| m.len() as usize);
+        if size > seen {
+            let now = read(&log.to_string_lossy()).get(seen..).and_then(|t| t.lines().filter_map(step_of).last());
+            seen = size;
+            if let Some(s) = now.filter(|s| *s != at) { at = s; (way.step)(s); }
+        }
+    }
+    let v = if how["answer"] == "file" { load(&answer) } else {
+        let last = read(&log.to_string_lossy()).lines().rev().filter_map(|l| serde_json::from_str::<Value>(l).ok()).find(|e| e["type"] == "result").unwrap_or(Value::Null);
+        if last["structured_output"].is_object() { last["structured_output"].clone() } else { serde_json::from_str(last["result"].as_str().unwrap_or("")).unwrap_or(Value::Null) }
     };
-    for f in v["files"].as_array().into_iter().flatten().filter_map(Value::as_str) {
-        touched.insert(full(f, desk));
+    let mut files = touched(dir, desk, all);
+    files.extend(v["files"].as_array().into_iter().flatten().filter_map(Value::as_str).map(|f| full(f, desk)));
+    v.is_object().then_some((v, files))
+}
+
+/// The files that the log of a task says it changed.
+pub(crate) fn touched(dir: &Path, desk: &Path, all: &[PathBuf]) -> BTreeSet<PathBuf> {
+    let said = read(&dir.join("log.jsonl").to_string_lossy());
+    let mut files = BTreeSet::new();
+    for e in said.lines().filter_map(|l| serde_json::from_str::<Value>(l).ok()) {
+        for ch in e["item"]["changes"].as_array().into_iter().flatten() {
+            if let Some(p) = ch["path"].as_str() { files.insert(full(p, desk)); }
+        }
+        for t in e["message"]["content"].as_array().into_iter().flatten().filter(|t| t["name"] == "Edit" || t["name"] == "Write") {
+            if let Some(p) = t["input"]["file_path"].as_str() { files.insert(full(p, desk)); }
+        }
     }
     // What it changed through a command is not in the list of edits: whatever its log names counts too.
-    let log = String::from_utf8_lossy(&said).into_owned();
+    let began = std::fs::metadata(dir.join("shape.json")).and_then(|m| m.modified()).unwrap_or(SystemTime::now());
     for f in all.iter().flat_map(|r| newer(r, began)) {
-        if f.file_name().is_some_and(|n| log.contains(&*n.to_string_lossy())) { touched.insert(f); }
+        if f.file_name().is_some_and(|n| said.contains(&*n.to_string_lossy())) { files.insert(f); }
     }
-    v.is_object().then_some((v, touched))
+    files
 }
 /// Files under `dir` changed since `when`.
 fn newer(dir: &Path, when: SystemTime) -> Vec<PathBuf> {
@@ -365,7 +415,7 @@ fn full(p: &str, desk: &Path) -> PathBuf {
 }
 
 /// Of the files named, those inside the open folders that really differ from the copy.
-fn changed(dir: &Path, all: &[PathBuf], named: &BTreeSet<PathBuf>) -> Vec<PathBuf> {
+pub(crate) fn changed(dir: &Path, all: &[PathBuf], named: &BTreeSet<PathBuf>) -> Vec<PathBuf> {
     named.iter().filter(|p| !p.components().any(|c| c == std::path::Component::ParentDir)).filter(|p| {
         let Some(r) = all.iter().find(|r| p.starts_with(r)) else { return false };
         let old = before(dir, r).join(p.strip_prefix(r).unwrap_or(p));
@@ -374,7 +424,7 @@ fn changed(dir: &Path, all: &[PathBuf], named: &BTreeSet<PathBuf>) -> Vec<PathBu
 }
 
 /// Puts the files back as they were. One that did not exist goes to the repair's own folder.
-fn restore(dir: &Path, files: &[PathBuf]) -> bool {
+pub(crate) fn restore(dir: &Path, files: &[PathBuf]) -> bool {
     let mut good = true;
     for (i, f) in files.iter().enumerate() {
         let Ok(rel) = f.strip_prefix(home()) else { continue };
@@ -393,7 +443,7 @@ fn restore(dir: &Path, files: &[PathBuf]) -> bool {
 
 /// What Hyprland finds wrong with the configuration, read in a sealed box: `hyprctl configerrors` says nothing about
 /// mistakes in Lua. `old` are the files to be seen as they were. None when it cannot be told.
-fn mistakes(dir: &Path, old: &[(PathBuf, PathBuf)]) -> Option<BTreeSet<String>> {
+pub(crate) fn mistakes(dir: &Path, old: &[(PathBuf, PathBuf)]) -> Option<BTreeSet<String>> {
     if !which("bwrap") || !Path::new(&home()).join(".config/hypr/hyprland.lua").exists() {
         return None;
     }
@@ -415,21 +465,23 @@ fn mistakes(dir: &Path, old: &[(PathBuf, PathBuf)]) -> Option<BTreeSet<String>> 
     let (_, said, _) = capture(&mut c, Duration::from_secs(25))?;
     let said = String::from_utf8_lossy(&said).into_owned();
     let result = said.split_once("Config parsing result:")?.1;
+    // Plugins are not loaded in there, so whatever belongs to one is unknown to it and says nothing.
+    let foreign = |l: &str| l.contains("config key 'plugin.") || l.split_once("unknown field '").is_some_and(|f| f.1.contains(':'));
     // Line numbers move when a file changes, and a slow moment is nobody's mistake.
-    Some(result.lines().map(|l| l.trim().chars().filter(|c| !c.is_ascii_digit()).collect::<String>()).filter(|l| !l.is_empty() && l != "config ok" && !l.contains("timed out")).collect())
+    Some(result.lines().map(|l| l.trim().chars().filter(|c| !c.is_ascii_digit()).collect::<String>()).filter(|l| !l.is_empty() && l != "config ok" && !l.contains("timed out") && !foreign(l)).collect())
 }
 
-struct Health { shell: bool }
+pub(crate) struct Health { pub shell: bool }
 fn islands_ok() -> bool {
     let me = PathBuf::from(home()).join(".local/bin/skerry");
     !me.exists() || capture(Command::new(me).arg("check"), Duration::from_secs(20)).is_some_and(|r| r.0)
 }
-fn health() -> Health {
+pub(crate) fn health() -> Health {
     Health { shell: islands_ok() }
 }
 
 /// Makes the changes count and tells what got worse, if anything did.
-fn settle(dir: &Path, files: &[PathBuf], was: &Health) -> Result<(), String> {
+pub(crate) fn settle(dir: &Path, files: &[PathBuf], was: &Health) -> Result<(), String> {
     let h = home();
     let any = |part: &str| files.iter().any(|f| f.starts_with(format!("{h}/{part}")));
     for f in files {
@@ -469,7 +521,8 @@ fn tell(title: &str, body: &str, actions: &[Vec<String>], seconds: u32) {
 }
 
 fn repair(job: &Value) {
-    let Some(id) = agent() else { return };
+    let Some(who) = agent(job["hand"] == true) else { return };
+    let (id, by) = (who.provider.clone(), who.name.clone());
     let w = words();
     let (pid, title, at) = (text(job, "pid"), text(job, "title"), now());
     let safe: String = title.chars().map(|c| if c.is_ascii_alphanumeric() { c.to_ascii_lowercase() } else { '-' }).take(24).collect();
@@ -477,19 +530,20 @@ fn repair(job: &Value) {
     let dir = base().join(&name);
     let desk = dir.join("desk");
     let give_up = |why: &str| {
-        guard::note(&pid, json!({ "id": name, "state": "failed", "agent": id, "cause": why, "at": now() }));
+        guard::note(&pid, json!({ "id": name, "state": "failed", "agent": id, "name": by, "cause": why, "at": now() }));
         println!("repair {name}: {why}");
     };
     if std::fs::create_dir_all(&desk).is_err() { return give_up("folder"); }
     let _ = capture(Command::new("chmod").arg("700").arg(base()), Duration::from_secs(5));
-    guard::note(&pid, json!({ "id": name, "state": "working", "agent": id, "at": at }));
+    guard::note(&pid, json!({ "id": name, "state": "working", "agent": id, "name": by, "at": at }));
     let _ = std::fs::write(desk.join("dossier.txt"), dossier(job, &dir));
     let all = roots(job);
+    let _mine = hold();
     if !copy(&dir, &all) { return give_up("copy"); }
     tidy(&dir);
     let was = health();
     let lang = if w.get("g.code") == "pt_BR" { "Brazilian Portuguese" } else { "English" };
-    let answer = work(&id, &dir, &desk, &all, &request(&all, lang));
+    let answer = work(&who, &dir, &desk, &all, &request(&all, lang), &Way { shape: SHAPE, mode: "write", picture: None, limit: Duration::from_secs(3000), step: &|_| () });
     let mut done = load(&base().join("done.json"));
     if !done.is_object() { done = json!({}); }
     let key = mark(job);
@@ -506,7 +560,7 @@ fn repair(job: &Value) {
         println!("repair {name}: undone, {e}");
     }
     let paths: Vec<String> = files.iter().map(|f| f.to_string_lossy().into_owned()).collect();
-    let fix = json!({ "id": name, "state": state, "agent": id, "cause": text(&v, "cause"), "did": text(&v, "did"), "certainty": text(&v, "certainty"), "files": paths, "command": text(&v, "command"), "why": text(&v, "why"), "details": text(&v, "details"), "at": now() });
+    let fix = json!({ "id": name, "state": state, "agent": id, "name": by, "cause": text(&v, "cause"), "did": text(&v, "did"), "certainty": text(&v, "certainty"), "files": paths, "command": text(&v, "command"), "why": text(&v, "why"), "details": text(&v, "details"), "at": now() });
     let _ = save(&dir.join("report.json"), serde_json::to_string_pretty(&fix).unwrap_or_default().as_bytes(), ".new");
     guard::note(&pid, fix.clone());
     let see = vec![w.get("r.see").to_string(), format!("{}/.local/bin/skerry-tasks", home()), "crashes".into()];
@@ -573,7 +627,7 @@ pub fn run(args: &[String]) -> i32 {
         }
         ["undo", id] => undo(id),
         ["apply", id] => apply(id),
-        ["agent"] => { println!("{}", agent().unwrap_or_default()); 0 }
+        ["agent"] => { println!("{}", agent(false).map(|m| m.key).unwrap_or_default()); 0 }
         _ => { eprintln!("usage: repair queue | ask <pid> <comm> <exe> <signal> | undo <id> | apply <id> | agent"); 2 }
     }
 }

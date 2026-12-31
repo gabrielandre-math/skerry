@@ -12,6 +12,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 const CORE: &str = "fc2e22bc6ee647b6b90729ab34a250b1";
 const OOMD: &str = "d989611b15e44c9dbf31e3c81256e4ed";
 const OOM: &str = "fe6faa94e7774663a0da52717891d8ef";
+/// A unit that ended badly.
+const FAILED: &str = "d9b373ed55a64feb8242e02dbe79a49c";
 /// A second crash inside this window is not reopened.
 const LOOP: f64 = 600.0;
 /// Time a program gets to come back on its own.
@@ -19,14 +21,14 @@ const SETTLE: Duration = Duration::from_millis(2500);
 const CRASH_GLYPH: &str = "\u{f16a1}";
 const OOM_GLYPH: &str = "\u{f035b}";
 const COMMON: [&str; 6] = ["libc.so", "libstdc++", "ld-linux", "libgcc", "libpthread", "linux-vdso"];
-const FIELDS: [&str; 11] = ["MESSAGE_ID", "_UID", "USER_UNIT", "COREDUMP_UID", "COREDUMP_PID", "COREDUMP_COMM", "COREDUMP_EXE", "COREDUMP_SIGNAL_NAME", "COREDUMP_ENVIRON", "COREDUMP_USER_UNIT", "COREDUMP_CMDLINE"];
+const FIELDS: [&str; 13] = ["MESSAGE_ID", "_UID", "USER_UNIT", "UNIT", "UNIT_RESULT", "COREDUMP_UID", "COREDUMP_PID", "COREDUMP_COMM", "COREDUMP_EXE", "COREDUMP_SIGNAL_NAME", "COREDUMP_ENVIRON", "COREDUMP_USER_UNIT", "COREDUMP_CMDLINE"];
 
 #[derive(Default)]
 struct State { reopened: HashMap<String, f64>, notes: HashMap<String, String> }
 static STATE: Mutex<Option<State>> = Mutex::new(None);
 static LAST_OOM: Mutex<f64> = Mutex::new(0.0);
 
-type Entry = HashMap<String, String>;
+pub type Entry = HashMap<String, String>;
 type Action = Vec<String>;
 
 fn now() -> f64 {
@@ -102,30 +104,36 @@ fn history() -> PathBuf {
     PathBuf::from(home()).join(".local/state/skerry/crashes.json")
 }
 pub fn list_of() -> Vec<Value> {
-    std::fs::read(history()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+    list_at(&history())
+}
+pub fn list_at(path: &Path) -> Vec<Value> {
+    std::fs::read(path).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
 }
 
 /// Changes the history. Repairs write to it from another process, so there is a lock.
 fn edit(change: impl FnOnce(&mut Vec<Value>)) {
+    edit_at(&history(), change);
+}
+/// The same for any list kept in a file.
+pub fn edit_at(path: &Path, change: impl FnOnce(&mut Vec<Value>)) {
     use std::os::fd::AsRawFd;
     use std::os::unix::fs::OpenOptionsExt;
-    let path = history();
     let _ = std::fs::create_dir_all(path.parent().unwrap_or(Path::new("/")));
     let lock = std::fs::OpenOptions::new().write(true).create(true).truncate(false).mode(0o600).open(path.with_extension("lock"));
     if let Ok(l) = &lock {
         unsafe { libc::flock(l.as_raw_fd(), libc::LOCK_EX) };
     }
-    let mut past = list_of();
+    let mut past = list_at(path);
     change(&mut past);
     let side = path.with_extension("json.new");
     let _ = std::fs::remove_file(&side);
     let kept = (|| {
         let mut f = std::fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(&side)?;
         std::io::Write::write_all(&mut f, Value::Array(past).to_string().as_bytes())?;
-        std::fs::rename(&side, &path)
+        std::fs::rename(&side, path)
     })();
     if let Err(x) = kept {
-        println!("could not handle a crash: {x}");
+        println!("could not keep a list: {x}");
     }
 }
 
@@ -230,7 +238,7 @@ fn ident(unit: &str) -> Option<&str> {
 }
 
 /// The desktop entry behind a unit, as (id, path).
-fn app_of(unit: &str) -> (Option<String>, Option<PathBuf>) {
+pub(crate) fn app_of(unit: &str) -> (Option<String>, Option<PathBuf>) {
     let none = (None, None);
     let Some(ident) = ident(unit) else { return none };
     let ident = unescape(ident);
@@ -243,7 +251,7 @@ fn app_of(unit: &str) -> (Option<String>, Option<PathBuf>) {
     (Some(ident), path)
 }
 
-fn name_of(w: &Words, path: &Path, fallback: &str) -> String {
+pub(crate) fn name_of(w: &Words, path: &Path, fallback: &str) -> String {
     let lang = Some(w.get("g.code")).filter(|s| !s.is_empty()).unwrap_or("en");
     let own = format!("Name[{lang}]=");
     let (mut name, mut inside) = (String::new(), false);
@@ -310,7 +318,7 @@ fn crashed(e: &Entry) {
     }
     let or = |s: &str, d: &str| if s.is_empty() { d.to_string() } else { s.to_string() };
     let mut look: Vec<Action> = Vec::new();
-    if digits(pid) && !ours(e) && crate::repair::agent().is_some() {
+    if digits(pid) && !ours(e) && crate::repair::agent(true).is_some() {
         let me = crate::util::me().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
         look.push(vec![w.get("r.ask").into(), me, "repair".into(), "ask".into(), pid.into(), or(comm, name), or(exe, "unknown"), or(get("COREDUMP_SIGNAL_NAME"), "unknown")]);
     }
@@ -379,6 +387,9 @@ fn starved(e: &Entry) {
 }
 
 fn take(e: Entry) -> Option<std::thread::JoinHandle<()>> {
+    if e.get("MESSAGE_ID").is_some_and(|m| m == FAILED) {
+        return Some(std::thread::spawn(move || crate::sentinel::fell(&e)));
+    }
     let uid = unsafe { libc::getuid() }.to_string();
     let get = |k: &str| e.get(k).map_or("", String::as_str);
     let who = if get("COREDUMP_UID").is_empty() { get("_UID") } else { get("COREDUMP_UID") };
@@ -467,7 +478,9 @@ pub fn run(args: &[String]) -> i32 {
     let _ = std::fs::create_dir_all(seen.parent().unwrap_or(Path::new("/")));
     let _ = crate::util::save(&seen, started.to_string().as_bytes(), ".new");
     crate::repair::resume();
-    let Some(j) = Journal::open(&[CORE, OOMD, OOM], from) else {
+    crate::team::resume();
+    std::thread::spawn(crate::sentinel::watch);
+    let Some(j) = Journal::open(&[CORE, OOMD, OOM, FAILED], from) else {
         eprintln!("guard: the system journal did not open");
         return 1;
     };

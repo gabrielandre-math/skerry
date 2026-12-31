@@ -21,6 +21,13 @@ bind("SUPER + CTRL + V", "Clipboard", tell("panel:clips"))
 bind("SUPER + M", "Minimize window", command .. " minimize")
 if io.open(command .. "-files") then bind("SUPER + E", "Files", command .. " open-files") end
 if io.open(command .. "-tasks") then bind("CTRL + SHIFT + Escape", "Task manager", "uwsm-app -- " .. command .. "-tasks") end
+-- Asking the agents: from nothing, about the selected text, about a piece of the screen.
+if io.open(command .. "-ask") then
+  local ask = "uwsm-app -- " .. command .. "-ask"
+  bind("SUPER + U", "Ask an agent", ask)
+  bind("SUPER + SHIFT + U", "Ask about the selected text", ask .. " text")
+  bind("SUPER + ALT + U", "Ask about a piece of the screen", ask .. " screen")
+end
 
 -- Alt+Tab with the windows live: holding shows them, letting Alt go picks the one chosen.
 if not kept["ALT+TAB"] then

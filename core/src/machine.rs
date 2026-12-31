@@ -292,7 +292,7 @@ impl Machine {
             say("font", "missing", install("inter-font"));
         }
         // The repair of crashes works with an agent, which reads the trace and works closed in.
-        if crate::repair::agent().is_some() {
+        if crate::repair::agent(true).is_some() {
             for (program, package) in [("gdb", "gdb"), ("bwrap", "bubblewrap")] {
                 if !which(program) {
                     say(program, "missing", install(package));

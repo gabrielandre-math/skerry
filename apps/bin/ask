@@ -1,0 +1,14 @@
+#!/bin/bash
+# Opens the page where you ask the agents for something: empty, with the selected text (text), or with a piece of the
+# screen that you pick with the mouse (screen).
+kept=$HOME/.local/state/skerry/team
+case ${1:-} in
+  text)
+    mkdir -p "$kept" && chmod 700 "$kept"
+    (umask 077; timeout 2 wl-paste -p -n -t text/plain 2>/dev/null | head -c 60000 >"$kept/selection.txt")
+    [[ -s $kept/selection.txt ]] && exec "$HOME/.local/bin/skerry-tasks" agents:text ;;
+  screen)
+    "$HOME/.local/share/skerry/skerry-core" team screen >/dev/null || exit 0
+    exec "$HOME/.local/bin/skerry-tasks" agents:image ;;
+esac
+exec "$HOME/.local/bin/skerry-tasks" agents

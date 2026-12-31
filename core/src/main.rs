@@ -4,6 +4,7 @@ mod shapes;
 mod load;
 mod colors;
 mod end;
+mod team;
 mod gtk;
 mod guard;
 mod command;
@@ -13,6 +14,7 @@ mod nvml;
 mod files;
 mod preview;
 mod repair;
+mod sentinel;
 mod sound;
 mod util;
 
@@ -39,8 +41,10 @@ fn main() {
         Some("skerry") => command::run(rest),
         Some("guard") => guard::run(rest),
         Some("repair") => repair::run(rest),
+        Some("team") => team::run(rest),
+        Some("sentinel") => sentinel::run(rest),
         _ => {
-            eprintln!("usage: skerry-core load | end [--force] pid:start... | files <action> ... | colors auto|exact|monitor | accent <picture> [light] | shapes <icon>... | guard | repair ... | preview ... | gtk | machine | lighten <video> <picture> | skerry ...");
+            eprintln!("usage: skerry-core load | end [--force] pid:start... | files <action> ... | colors auto|exact|monitor | accent <picture> [light] | shapes <icon>... | guard | team ... | sentinel ... | repair ... | preview ... | gtk | machine | lighten <video> <picture> | skerry ...");
             2
         }
     };

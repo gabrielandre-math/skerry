@@ -329,7 +329,7 @@ ShellRoot {
           spacing: 6
           Head { text: app.t("keys") }
           Repeater {
-            model: [["k.start", "SUPER + D"], ["k.day", "SUPER + N"], ["k.quick", "SUPER + P"], ["k.files", "SUPER + E"], ["k.tasks", "CTRL + SHIFT + ESC"], ["k.clips", "SUPER + CTRL + V"], ["k.search", "SUPER + R"], ["k.windows", "ALT + TAB"], ["k.org", "F3"], ["k.see", "SHIFT + F3"], ["k.snap", "CTRL + ALT + ←→↑↓"], ["k.min", "SUPER + M"], ["k.menu", "SUPER + SPACE"]]
+            model: [["k.start", "SUPER + D"], ["k.day", "SUPER + N"], ["k.quick", "SUPER + P"], ["k.files", "SUPER + E"], ["k.tasks", "CTRL + SHIFT + ESC"], ["k.clips", "SUPER + CTRL + V"], ["k.search", "SUPER + R"], ["k.ask", "SUPER + U"], ["k.askText", "SUPER + SHIFT + U"], ["k.askScreen", "SUPER + ALT + U"], ["k.windows", "ALT + TAB"], ["k.org", "F3"], ["k.see", "SHIFT + F3"], ["k.snap", "CTRL + ALT + ←→↑↓"], ["k.min", "SUPER + M"], ["k.menu", "SUPER + SPACE"]]
             Card {
               id: key
               required property var modelData

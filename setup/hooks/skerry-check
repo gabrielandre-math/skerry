@@ -2,3 +2,7 @@
 # After an update of Omarchy: the bar stays only if it came up. Otherwise Omarchy's own bar comes back.
 command=$HOME/.local/bin/skerry
 [[ -x $command ]] && "$command" check
+# Then services, settings and the bar are looked at, out of the way of the update.
+core=$HOME/.local/share/skerry/skerry-core
+[[ -x $core ]] && setsid -f "$core" team updated >/dev/null 2>&1
+exit 0

@@ -1,6 +1,6 @@
 {
   "agents": [
-    {"id": "claude", "name": "Claude Code", "art": "claude", "login": "claude", "several": true},
+    {"id": "claude", "name": "Claude Code", "art": "claude", "login": "claude", "several": true, "short": "Claude"},
     {"id": "codex", "name": "Codex", "art": "codex", "login": "codex", "several": true},
     {"id": "grok", "name": "Grok", "art": "grok", "login": "grok", "several": true},
     {"id": "agy", "name": "Antigravity", "art": "agy", "login": "agy"},
@@ -8,35 +8,70 @@
     {"id": "cursor-agent", "name": "Cursor", "art": "cursor", "login": "cursor"},
     {"id": "kimi", "name": "Kimi", "art": "kimi", "login": "kimi", "join": "omarchy-install-ai-cli kimi && kimi login && { omarchy-agent-launcher kimi || true; } && { omarchy-agent-usage-update --force kimi || true; } && { [[ -n $(omarchy-default-agent) ]] || omarchy-default-agent --select kimi; }"},
     {"id": "muse", "name": "Muse Code", "art": "muse", "login": "muse"},
-    {"id": "opencode", "name": "OpenCode", "mark": "\ue902", "login": "opencode"},
-    {"id": "pi", "name": "Pi", "mark": "\ue901"},
-    {"id": "omp", "name": "Oh My Pi", "mark": "\ue903"},
-    {"id": "ori", "name": "Ori", "mark": "\ue909"},
+    {"id": "opencode", "name": "OpenCode", "mark": "", "login": "opencode"},
+    {"id": "pi", "name": "Pi", "mark": ""},
+    {"id": "omp", "name": "Oh My Pi", "mark": ""},
+    {"id": "ori", "name": "Ori", "mark": ""},
     {"id": "qwen", "name": "Qwen Code", "art": "qwen"},
-    {"id": "crush", "name": "Crush", "mark": "\ue91e"},
+    {"id": "crush", "name": "Crush", "mark": ""},
     {"id": "hermes", "name": "Hermes", "art": "hermes", "install": "omarchy-install-ai-hermes"},
-    {"id": "openclaw", "name": "OpenClaw", "mark": "\ue90c", "install": "omarchy-install-ai-openclaw"},
+    {"id": "openclaw", "name": "OpenClaw", "mark": "", "install": "omarchy-install-ai-openclaw"},
     {"id": "dsh", "name": "DeepSeek Harness", "art": "deepseek"},
     {"id": "mcode", "name": "MiniMax Code", "art": "minimax"},
-    {"id": "kilo", "name": "Kilo", "mark": "\ue917"},
-    {"id": "amp", "name": "Amp", "mark": "\ue919"},
+    {"id": "kilo", "name": "Kilo", "mark": ""},
+    {"id": "amp", "name": "Amp", "mark": ""},
     {"id": "devin", "name": "Devin", "art": "devin"},
-    {"id": "freebuff", "name": "Freebuff", "mark": "\ue916"}
+    {"id": "freebuff", "name": "Freebuff", "mark": ""}
   ],
-  "repair": {
+  "work": {
     "codex": {
+      "folder": ".codex",
+      "home": "CODEX_HOME",
+      "drop": [
+        "OPENAI_API_KEY",
+        "CODEX_API_KEY"
+      ],
       "run": [
         "exec",
         "--skip-git-repo-check",
         "--ignore-user-config",
         "--ignore-rules",
+        "--ephemeral",
         "--color",
         "never",
-        "--json",
-        "-s",
-        "workspace-write",
-        "--web-search",
-        "live",
+        "--json"
+      ],
+      "modes": {
+        "write": [
+          "-s",
+          "workspace-write",
+          "--web-search",
+          "live"
+        ],
+        "look": [
+          "-s",
+          "read-only",
+          "--web-search",
+          "live"
+        ],
+        "glance": [
+          "-s",
+          "read-only",
+          "--web-search",
+          "cached"
+        ],
+        "read": [
+          "-s",
+          "read-only",
+          "--web-search",
+          "disabled"
+        ]
+      },
+      "picture": [
+        "-i",
+        "{picture}"
+      ],
+      "then": [
         "--output-schema",
         "{shape}",
         "-o",
@@ -45,7 +80,7 @@
         "{desk}"
       ],
       "settings": {
-        "file": ".codex/config.toml",
+        "file": "config.toml",
         "keep": [
           {
             "key": "model",
@@ -58,28 +93,65 @@
           }
         ]
       },
-      "answer": "file",
-      "last": []
+      "answer": "file"
     },
     "claude": {
+      "folder": ".claude",
+      "home": "CLAUDE_CONFIG_DIR",
+      "drop": [
+        "ANTHROPIC_API_KEY",
+        "ANTHROPIC_AUTH_TOKEN",
+        "CLAUDE*"
+      ],
       "run": [
         "-p",
         "--output-format",
-        "json",
-        "--json-schema",
-        "{shape text}",
-        "--permission-mode",
-        "acceptEdits",
+        "stream-json",
+        "--verbose",
+        "--no-session-persistence",
+        "--setting-sources",
+        "",
         "--strict-mcp-config",
-        "--allowedTools",
-        "Read,Grep,Glob,Edit,Write,WebSearch,WebFetch,Bash(coredumpctl info:*),Bash(coredumpctl list:*),Bash(journalctl:*),Bash(pacman -Q:*),Bash(ls:*),Bash(stat:*),Bash(ldd:*),Bash(hyprctl configerrors),Bash(hyprctl version)",
-        "--disallowedTools",
-        "Read(~/.ssh/**),Read(~/.gnupg/**),Read(~/.aws/**),Read(~/.config/microsoft-edge/**),Read(~/.config/chromium/**),Read(~/.mozilla/**)"
+        "--json-schema",
+        "{shape text}"
       ],
-      "answer": "output",
-      "last": [
-        "--"
-      ]
+      "modes": {
+        "write": [
+          "--permission-mode",
+          "acceptEdits",
+          "--tools",
+          "Read,Grep,Glob,Edit,Write,Bash,WebSearch,WebFetch",
+          "--allowedTools",
+          "Read,Grep,Glob,Edit,Write,Bash(coredumpctl info:*),Bash(coredumpctl list:*),Bash(journalctl:*),Bash(pacman -Q:*),Bash(ls:*),Bash(stat:*),Bash(ldd:*),Bash(systemctl --user status:*),Bash(hyprctl configerrors),Bash(hyprctl version),WebSearch,WebFetch"
+        ],
+        "look": [
+          "--permission-mode",
+          "default",
+          "--tools",
+          "Read,Grep,Glob,WebSearch,WebFetch",
+          "--allowedTools",
+          "WebSearch,WebFetch"
+        ],
+        "glance": [
+          "--permission-mode",
+          "default",
+          "--tools",
+          "Read,Grep,Glob,WebSearch",
+          "--allowedTools",
+          "WebSearch"
+        ],
+        "read": [
+          "--permission-mode",
+          "default",
+          "--tools",
+          "Read,Grep,Glob"
+        ]
+      },
+      "then": [
+        "--disallowedTools",
+        "Read(~/.ssh/**),Read(~/.gnupg/**),Read(~/.aws/**),Read(~/.config/microsoft-edge/**),Read(~/.config/chromium/**),Read(~/.config/google-chrome/**),Read(~/.mozilla/**)"
+      ],
+      "answer": "output"
     }
   }
 }

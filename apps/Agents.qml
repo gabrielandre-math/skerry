@@ -4,8 +4,8 @@ import Quickshell.Io
 import Quickshell.Wayland
 import "Kit"
 
-// The coding agents Omarchy knows: which are signed in and how much is left, what each one is for, and how to
-// bring in another. Everything here goes through Omarchy's own commands and its own terminal.
+// The coding agents Omarchy knows, one card for each account: how much is left, what it takes care of, and how to
+// bring in another. Under them, what the system watches by itself. Everything here goes through Omarchy's own commands and its own terminal.
 Column {
   id: page
   spacing: 6
@@ -18,8 +18,8 @@ Column {
 
   // ---- every agent: what Omarchy calls it, its mark, and how it signs in
   // A mark is one of the agents panel's drawings, or a letter of the Omarchy font where the panel has none.
-  // The list is data, in agents.json.
-  readonly property var book: { try { return JSON.parse(bookFile.text()) } catch (e) { return { agents: [], repair: {} } } }
+  // The list is data, in agents.json, with how each one is called when it works alone.
+  readonly property var book: { try { return JSON.parse(bookFile.text()) } catch (e) { return { agents: [], work: {} } } }
   FileView { id: bookFile; path: Qt.resolvedUrl("agents.json").toString().replace("file://", ""); blockLoading: true; printErrors: false }
   readonly property var known: book.agents
   readonly property var local: ({ id: "local", name: t("local"), art: "local", installed: true, state: "on" })
@@ -45,11 +45,15 @@ Column {
       if (a.plan === "Prepaid") a.plan = t("prepaid")
       a.limits = page.windows(used ? used.limits : u.limits)
       a.stale = u.stale && a.limits.length && Date.now() - u.seen > 1800000 ? u.seen : 0
-      if (signed.length > 1) a.note = t("accounts").replace("%1", signed.length)
+      a.accounts = signed.map(function(x) {
+        var plan = x.plan === "Prepaid" ? t("prepaid") : x.plan
+        return Object.assign({}, a, { key: k.id + ":" + x.id, plan: plan, limits: page.windows(x.limits), stale: x.active ? a.stale : 0, again: x.primary ? ":primary" : x.id, inUse: x.active, title: x.label && x.label !== "Main" ? x.label : k.name, second: !x.primary })
+      })
     }
     return a
   })
   readonly property var linked: all.filter(function(a) { return a.installed && (a.state === "on" || a.state === "lapsed") })
+  readonly property var cards: linked.reduce(function(l, a) { return l.concat(a.accounts && a.accounts.length ? a.accounts : [Object.assign({ key: a.id, title: a.name, inUse: true, second: false }, a)]) }, [])
   readonly property var ready: linked.concat(all.filter(function(a) { return a.installed && linked.indexOf(a) < 0 }))
   readonly property var others: ready.slice(linked.length).concat(all.filter(function(a) { return !a.installed }))
 
@@ -70,7 +74,7 @@ Column {
           main: $main, usage: $usage,
           have: [$l[] | select(.[0] == "have") | .[1]],
           art: ([$l[] | select(.[0] == "art") | {(.[1]): .[2]}] | add // {}),
-          accounts: [$accounts[] | {provider, accounts: [.accounts[] | {id, plan, primary, active, signedIn, limits}]}]
+          accounts: [$accounts[] | {provider, accounts: [.accounts[] | {id, label, plan, primary, active, signedIn, limits}]}]
         }'`, "bash", page.kept].concat(page.known.map(function(k) { return k.id + ":" + (k.art || "") }))
     stdout: StdioCollector { onStreamFinished: { if (text === page.raw) return; try { var f = JSON.parse(text); page.raw = text; page.facts = f; page.main = f.main } catch (e) {} } }
   }
@@ -123,17 +127,30 @@ Column {
   function open(a) { Quickshell.execDetached(["omarchy-agent", "--agent", a.id, "--app-id=org.omarchy." + a.id]) }
   function lead(id) { if (id === main) return; main = id; Quickshell.execDetached(["omarchy-default-agent", "--select", id]) }
 
-  // ---- repairing
-  readonly property var able: Object.keys(book.repair)
-  readonly property var unable: ready.filter(function(a) { return able.indexOf(a.id) < 0 })
-  readonly property string chosen: String(Look.prefs.repairAgent || "off")
-  readonly property var fixer: chosen === "off" ? null : named(chosen === "main" ? main : chosen)
-  readonly property string trouble: {
-    if (!facts || chosen === "off") return ""
-    if (!fixer) return t("repair.nobody")
-    if (able.indexOf(fixer.id) < 0) return t("repair.cannot").replace("%1", fixer.name)
-    return fixer.installed && fixer.state === "on" ? "" : t("repair.out").replace("%1", fixer.name)
+  // ---- what each account takes care of. The same rules live in the helper, which is who obeys them.
+  readonly property var able: Object.keys(book.work)
+  readonly property var alone: ["crashes", "update", "config", "services", "memory", "cpu", "disk", "heat", "boot"]
+  readonly property var asked: ["ask", "screen", "text", "files"]
+  readonly property var watched: ["memory", "cpu", "disk", "services", "heat", "config", "update", "boot"]
+  function inUse(id) { var c = cards.find(function(c) { return c.id === id && c.inUse }); return c ? c.key : "" }
+  function owner(duty) {
+    var own = (Look.prefs.duties || {})[duty]
+    if (own) return own
+    if (duty === "crashes") { var r = Look.prefs.repairAgent || "off"; return r === "off" ? "off" : inUse(r === "main" ? main : r) }
+    return duty === "ask" ? inUse(main) : asked.indexOf(duty) >= 0 ? owner("ask") : "off"
   }
+  function assign(duty, key) { var d = Object.assign({}, Look.prefs.duties); d[duty] = owner(duty) === key ? "off" : key; Look.choose("duties", d) }
+  function called(key) { return (Look.prefs.onCall || []).indexOf(key) >= 0 }
+  function callOnly(key, only) { Look.choose("onCall", (Look.prefs.onCall || []).filter(function(k) { return k !== key }).concat(only ? [key] : [])) }
+  function watches(duty) { return (Look.prefs.watch || {})[duty] !== false }
+  function watch(duty, yes) { var w = Object.assign({}, Look.prefs.watch); w[duty] = yes; Look.choose("watch", w) }
+  // The account that looks into something, for the line under it.
+  function whoFor(duty) { var k = owner(duty), c = cards.find(function(c) { return c.key === k }); return c && !called(k) ? c : null }
+  // The notices come from the same service that opens programs again after a crash.
+  property bool guarded: true
+  FileView { path: page.home + "/.config/systemd/user/omarchy-crash-watch.service.d/skerry.conf"; printErrors: false; onLoaded: page.guarded = true; onLoadFailed: page.guarded = false }
+  property var hushed: []
+  FileView { path: page.kept + "/skerry/sentinel/muted.json"; watchChanges: true; printErrors: false; onFileChanged: reload(); onLoaded: { try { page.hushed = JSON.parse(text()) } catch (e) { page.hushed = [] } } }
   property var last: null
   FileView {
     path: page.kept + "/skerry/crashes.json"
@@ -179,6 +196,25 @@ Column {
       Label { text: pick.text; color: pick.on ? Look.text : Look.dim; anchors.verticalCenter: parent.verticalCenter }
     }
   }
+  component Tick: Press {
+    id: tick
+    property string text: ""
+    property bool on: false
+    height: 32; radius: 9; hover: Look.fillHover
+    Rectangle {
+      x: 6; anchors.verticalCenter: parent.verticalCenter; width: 17; height: 17; radius: 5; color: tick.on ? Look.accent : "transparent"; border.width: tick.on ? 0 : 1.5; border.color: Look.faint
+      Behavior on color { ColorAnimation { duration: 120 } }
+      Glyph { anchors.centerIn: parent; text: "󰄬"; font.pixelSize: 13; color: Look.accentText; scale: pop.value; Spring { id: pop; target: tick.on ? 1 : 0; frequency: 32; damping: 0.6 } }
+    }
+    Label { x: 31; width: parent.width - 34; elide: Text.ElideRight; height: parent.height; font.pixelSize: 12; color: tick.on ? Look.text : Look.dim; text: tick.text }
+  }
+  component Toggle: Press {
+    id: toggle
+    property bool on: false
+    width: 46; height: 28; radius: 14; base: on ? Look.accent : Look.fillHover; hover: on ? Look.accent : Look.fillHover
+    Rectangle { y: 4; width: 20; height: 20; radius: 10; x: knob.value; color: toggle.on ? Look.accentText : Look.text }
+    Spring { id: knob; target: toggle.on ? 22 : 4; frequency: 34; damping: 0.7; rest: 0.05 }
+  }
   component Board: Rectangle {
     default property alias body: inside.data
     width: parent ? parent.width : 0; height: inside.height + 28; radius: 12; color: Look.fill
@@ -197,12 +233,15 @@ Column {
     }
   }
   Repeater {
-    model: page.linked.length
+    model: page.cards.length
     Rectangle {
       id: card
       required property int index
-      readonly property var agent: page.linked[index] || page.known[0]
+      readonly property var agent: page.cards[index] || page.known[0]
+      readonly property string key: agent.key || ""
       readonly property bool waiting: page.busy === agent.id
+      readonly property bool works: page.able.indexOf(agent.id) >= 0 && agent.state === "on"
+      readonly property bool only: page.called(key)
       width: page.width; height: body.height + 28; radius: 12; color: Look.fill
       Logo { x: 16; y: 16; agent: card.agent }
       Button {
@@ -220,16 +259,17 @@ Column {
           spacing: 2; width: parent.width - 150
           Row {
             spacing: 9
-            Label { id: name; text: card.agent.name; font.pixelSize: 14; font.weight: Font.DemiBold }
+            Label { id: name; text: card.agent.title || card.agent.name; font.pixelSize: 14; font.weight: Font.DemiBold }
             Label { height: name.height; font.pixelSize: 12; color: Look.dim; text: card.agent.plan || "" }
           }
           Plain {
             width: parent.width; color: card.agent.state === "lapsed" ? Look.warn : Look.dim
             text: {
               if (card.agent.state === "lapsed") return page.t("lapsed")
-              var does = [], fixes = page.fixer && page.fixer.id === card.agent.id && page.able.indexOf(card.agent.id) >= 0
-              if (page.main === card.agent.id) does.push(page.t(fixes ? "does.both" : "does.main")); else if (fixes) does.push(page.t("does.repair")); else does.push(page.t("does.none"))
-              if (card.agent.note) does.push(card.agent.note)
+              var does = []
+              if (page.main === card.agent.id && card.agent.inUse) does.push(page.t("does.main"))
+              if (card.agent.second) does.push(card.agent.name)
+              if (!does.length) does.push(page.t("does.none"))
               return does.join(", ")
             }
           }
@@ -260,9 +300,40 @@ Column {
           }
           Plain { visible: card.agent.stale > 0; text: page.t("stale").replace("%1", page.moment(card.agent.stale)) }
         }
+        // What this account takes care of. Each thing belongs to one account: picking it here takes it from the other.
+        Column {
+          visible: card.works; width: parent.width; spacing: 10
+          Rectangle { width: parent.width; height: 1; color: Look.line }
+          Item {
+            width: parent.width; height: 34
+            Label { height: parent.height; text: page.t(card.only ? "called" : "alone") }
+            Segments { id: way; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; options: [["alone", page.t("alone.short")], ["called", page.t("called.short")]]; value: card.only ? "called" : "alone"; onChosen: function(to) { page.callOnly(card.key, to === "called") } }
+          }
+          Plain { visible: card.only; width: parent.width; wrapMode: Text.Wrap; text: page.t("called.note") }
+          Grid { id: boxes; visible: !card.only; width: parent.width; columns: Math.max(2, Math.floor(width / 142)); columnSpacing: 4; rowSpacing: 2; Repeater { model: page.alone; Tick { width: (boxes.width - (boxes.columns - 1) * 4) / boxes.columns; required property string modelData; text: page.t("duty." + modelData); on: page.owner(modelData) === card.key; onClicked: page.assign(modelData, card.key) } } }
+          Plain { text: page.t("asked") }
+          Grid { id: calls; width: parent.width; columns: boxes.columns; columnSpacing: 4; rowSpacing: 2; Repeater { model: page.asked; Tick { width: (calls.width - (calls.columns - 1) * 4) / calls.columns; required property string modelData; text: page.t("duty." + modelData); on: page.owner(modelData) === card.key; onClicked: page.assign(modelData, card.key) } } }
+        }
       }
     }
   }
+
+  Rectangle {
+    visible: page.linked.some(function(a) { return page.able.indexOf(a.id) >= 0 })
+    width: parent.width; height: 60; radius: 12; color: Look.fill
+    Column {
+      x: 16; anchors.verticalCenter: parent.verticalCenter; width: parent.width - more.width - 44; spacing: 3
+      Label { text: page.t("more") }
+      Plain { width: parent.width; text: page.t(page.busy.charAt(0) === "+" ? "waiting" : "more.note") }
+    }
+    Row {
+      id: more
+      anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter; spacing: 6
+      Repeater { model: page.linked.filter(function(a) { return page.able.indexOf(a.id) >= 0 }); Button { required property var modelData; enabled: page.busy === ""; opacity: enabled ? 1 : 0.5; text: modelData.name; onClicked: page.terminal("+" + modelData.id, page.home + "/.local/share/skerry/skerry-core team account " + modelData.id) } }
+    }
+  }
+
+  Plain { visible: page.linked.some(function(a) { return page.able.indexOf(a.id) >= 0 }); width: parent.width; leftPadding: 4; topPadding: 2; wrapMode: Text.Wrap; text: page.t("sent") }
 
   // ---- what each one is for
   Head { visible: page.facts !== null; text: page.t("roles") }
@@ -280,22 +351,35 @@ Column {
     }
     Plain { visible: !page.ready.length; text: page.t("main.nobody") }
   }
+  Head { visible: page.facts !== null; text: page.t("watch") }
   Board {
     visible: page.facts !== null
+    Plain { width: parent.width; wrapMode: Text.Wrap; text: page.t(page.guarded ? "watch.note" : "watch.away") }
     Column {
-      width: parent.width; spacing: 3
-      Label { text: page.t("repair") }
-      Plain { width: parent.width; wrapMode: Text.Wrap; text: page.t("repair.note") }
+      visible: page.guarded; width: parent.width
+      Repeater {
+        model: page.watched
+        Item {
+          id: guard
+          required property string modelData
+          required property int index
+          readonly property var helper: page.whoFor(modelData)
+          width: parent.width; height: 52
+          Rectangle { visible: guard.index > 0; width: parent.width; height: 1; color: Look.line }
+          Column {
+            anchors.verticalCenter: parent.verticalCenter; width: parent.width - 60; spacing: 2
+            Label { text: page.t("duty." + guard.modelData) }
+            Plain { width: parent.width; text: page.t("watch." + guard.modelData) + (guard.helper && page.watches(guard.modelData) ? ", " + page.t("watch.by").replace("%1", guard.helper.title + (guard.helper.title === guard.helper.name && guard.helper.plan ? " " + guard.helper.plan : "")) : "") }
+          }
+          Toggle { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; on: page.watches(guard.modelData); onClicked: page.watch(guard.modelData, !on) }
+        }
+      }
     }
     Flow {
-      width: parent.width; spacing: 8
-      Pick { text: page.t("repair.off"); on: page.chosen === "off"; onClicked: Look.choose("repairAgent", "off") }
-      Pick { text: page.t("repair.main"); on: page.chosen === "main"; onClicked: Look.choose("repairAgent", "main") }
-      Repeater { model: page.able; Pick { required property string modelData; agent: page.named(modelData); able: !!agent && agent.installed; on: page.chosen === modelData; onClicked: Look.choose("repairAgent", modelData) } }
-      Repeater { model: page.unable.length; Pick { required property int index; agent: page.unable[index] || null; able: false } }
+      visible: page.hushed.length > 0; width: parent.width; spacing: 8
+      Plain { height: 30; text: page.t("hushed") }
+      Repeater { model: page.hushed.length; Button { required property int index; readonly property var one: page.hushed[index] || ({ name: "", duty: "", key: "" }); height: 30; text: page.t("listen").replace("%1", one.name); onClicked: Quickshell.execDetached([page.home + "/.local/share/skerry/skerry-core", "sentinel", "listen", one.duty, one.key]) } }
     }
-    Plain { width: parent.width; wrapMode: Text.Wrap; color: page.trouble ? Look.warn : Look.dim; text: page.trouble || page.t("repair.only") }
-    Plain { width: parent.width; wrapMode: Text.Wrap; text: page.t("repair.sent") }
     Rectangle { width: parent.width; height: 1; color: Look.line }
     Item {
       width: parent.width; height: Math.max(34, story.height)

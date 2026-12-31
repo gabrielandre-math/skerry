@@ -22,9 +22,10 @@ Item {
     onFileChanged: reload()
     onLoaded: { try { page.list = JSON.parse(text()) } catch (e) {} }
   }
-  // Their names are data, in agents.json.
+  // Their names are data, in agents.json. Newer repairs also say which account it was.
   readonly property var names: { var all = {}; try { JSON.parse(book.text()).agents.forEach(function(a) { all[a.id] = a.name }) } catch (e) {} return all }
   FileView { id: book; path: Qt.resolvedUrl("agents.json").toString().replace("file://", ""); blockLoading: true; printErrors: false }
+  function named(fix) { return fix.name || names[fix.agent] || "" }
   // One request at a time; what comes of it shows up in the list.
   Process { id: asking; property string about: ""; onExited: function(code) { if (code !== 0 && about) page.refused = about } }
   function mechanic(about, words) { if (asking.running) return; refused = ""; asking.about = about; asking.command = [home + "/.local/share/skerry/skerry-core", "repair"].concat(words); asking.running = true }
@@ -135,7 +136,7 @@ Item {
             Label { id: how; font.weight: Font.DemiBold; color: !row.fix ? Look.dim : row.fix.state === "fixed" ? Look.accent : row.fix.state === "failed" ? Look.warn : Look.text; text: row.fix ? page.app.t("cr.fix." + row.fix.state) : "" }
             Label {
               height: how.height; font.pixelSize: 12; color: Look.dim
-              text: !row.fix ? "" : page.names[row.fix.agent] ? page.app.t("cr.by").replace("%1", page.names[row.fix.agent]).replace("%2", page.when(row.fix.at).toLowerCase()) : page.when(row.fix.at)
+              text: !row.fix ? "" : page.named(row.fix) ? page.app.t("cr.by").replace("%1", page.named(row.fix)).replace("%2", page.when(row.fix.at).toLowerCase()) : page.when(row.fix.at)
             }
           }
           Button { id: undo; anchors.right: parent.right; visible: !!row.fix && row.fix.state === "fixed" && row.files.length > 0; enabled: !asking.running; text: page.app.t("cr.undo"); onClicked: page.mechanic("", ["undo", row.fix.id]) }
