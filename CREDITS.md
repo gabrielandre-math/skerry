@@ -1,0 +1,63 @@
+# Credits
+
+The source code of this project is covered by the `LICENSE` file. The media listed here belongs to its authors and keeps its own license.
+
+## Wallpapers
+
+The pictures in `themes/` are taken from these scenes. The videos are not in the repository: the installer offers them as a separate download. Every scene is an adaptation of the original footage. Changes made: trimmed to a short segment, cropped to 16:9, scaled to 3200x1800, color adjusted, intermediate frames generated (some scenes also play at half speed), ends blended so that it loops, and sound removed. The authors do not endorse this project.
+
+### [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+
+| Name | Theme | Work | Credit |
+|---|---|---|---|
+| `yosemite-falls` | tahoe | [Yosemite Upper Falls high flow Yosemite CA 2023-07-13 14-42-17 1](https://commons.wikimedia.org/wiki/File:Yosemite_Upper_Falls_high_flow_Yosemite_CA_2023-07-13_14-42-17_1.webm) | G. Edward Johnson, via Wikimedia Commons |
+| `bridalveil-falls` | tahoe | [Bridalveil Falls from Valley View Yosemite CA 2023-07-13 18-05-30 1](https://commons.wikimedia.org/wiki/File:Bridalveil_Falls_from_Valley_View_Yosemite_CA_2023-07-13_18-05-30_1.webm) | G. Edward Johnson, via Wikimedia Commons |
+| `clouds-over-hof` | tahoe | [Zeitraffer – Wolken über Hof (Saale) kommen und gehen 20240523](https://commons.wikimedia.org/wiki/File:Zeitraffer_%E2%80%93_Wolken_%C3%BCber_Hof_(Saale)_kommen_und_gehen_20240523.webm) | PantheraLeo1359531, via Wikimedia Commons |
+| `sunrise-over-augustusburg` | dawn | [Sonnenaufgang über Augustusburg 20261206 ako](https://commons.wikimedia.org/wiki/File:Sonnenaufgang_%C3%BCber_Augustusburg_20261206_ako.webm) | Ansgar Koreng, via Wikimedia Commons |
+| `sunset-over-alma` | dusk | [Technicolour sunset over ALMA](https://www.eso.org/public/videos/bt_alma3/) | ESO/B. Tafreshi (twanight.org) |
+| `sunset-at-untreusee` | dusk | [Sonnenuntergang am Untreusee 20250918 LQ](https://commons.wikimedia.org/wiki/File:Sonnenuntergang_am_Untreusee_20250918_LQ.webm) | PantheraLeo1359531, via Wikimedia Commons |
+| `sunset-at-paranal` | ember | [Sunset at Paranal Observatory](https://www.eso.org/public/videos/pao-sunsetclouds/) | ESO/B. Tafreshi |
+| `dark-hollow-falls` | forest | [Dark Hollow upper falls Shenandoah NP VA 2024-10-11 08-33-31 1](https://commons.wikimedia.org/wiki/File:Dark_Hollow_upper_falls_Shenandoah_NP_VA_2024-10-11_08-33-31_1.webm) | G. Edward Johnson, via Wikimedia Commons |
+| `raymondskill-falls` | forest | [Lower Raymondskill Falls PA 2025-09-25 12-24-23 1](https://commons.wikimedia.org/wiki/File:Lower_Raymondskill_Falls_PA_2025-09-25_12-24-23_1.webm) | G. Edward Johnson, via Wikimedia Commons |
+| `forest-near-hof` | forest | [Zeitraffer im Wald bei Hof 20241116](https://commons.wikimedia.org/wiki/File:Zeitraffer_im_Wald_bei_Hof_20241116.webm) | PantheraLeo1359531, via Wikimedia Commons |
+| `snow-in-rehberge` | graphite | [Landschaftsschutzgebiet Volkspark Rehberge lub 2026-01-03 snowing](https://commons.wikimedia.org/wiki/File:Landschaftsschutzgebiet_Volkspark_Rehberge_lub_2026-01-03_snowing.webm) | Lukas Beck, via Wikimedia Commons |
+| `snow-in-karow` | graphite | [Berlin Karow lub 2025-01-10 Snowfall](https://commons.wikimedia.org/wiki/File:Berlin_Karow_lub_2025-01-10_Snowfall.webm) | Lukas Beck, via Wikimedia Commons |
+| `ic-348` | nebula | [Pan of star cluster IC 348](https://esawebb.org/videos/weic2331a/) | NASA, ESA, CSA, STScI, and K. Luhman (Penn State University) and C. Alves de Oliveira (European Space Agency), N. Bartmann (ESA/Webb) |
+| `chamaeleon` | nebula | [Pan of the Molecular Cloud Chameleon I](https://esawebb.org/videos/weic2303a/) | ESA/Webb, NASA, CSA, STScI, M. K. McClure, F. Sun, Z. Smith, the Ice Age ERS team, N. Bartmann (ESA/Webb) and M. Zamani (ESA/Webb) |
+| `rho-ophiuchi` | nebula | [Pan of the Rho Ophiuchi cloud complex](https://esawebb.org/videos/weic2316c/) | NASA, ESA, CSA, STScI, K. Pontoppidan (STScI), A. Pagan (STScI), N. Bartmann (ESA/Webb) |
+| `night-over-paranal` | night | [Night sky beauty over Paranal](https://www.eso.org/public/videos/uhd_bt_paranal_04/) | ESO/B. Tafreshi |
+| `cherry-blossoms` | sakura | [Cherry Blossoms Tidal Basin Washington DC 2024-03-24 18-13-40 1](https://commons.wikimedia.org/wiki/File:Cherry_Blossoms_Tidal_Basin_Washington_DC_2024-03-24_18-13-40_1.webm) | G. Edward Johnson, via Wikimedia Commons |
+| `sharpless-29` | sakura | [Panning across the VST’s view of Sharpless 29](https://www.eso.org/public/videos/eso1740c/) | ESO |
+
+### [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+
+Adaptations below are shared under the same license, CC BY-SA 4.0.
+
+| Name | Theme | Work | Credit |
+|---|---|---|---|
+| `aurora-over-myvatn` | aurora | [002 Northern lights in the night sky over Mývatn in Iceland Video by Giles Laurent](https://commons.wikimedia.org/wiki/File:002_Northern_lights_in_the_night_sky_over_M%C3%BDvatn_in_Iceland_Video_by_Giles_Laurent.webm) | © Giles Laurent, gileslaurent.com, License CC BY-SA |
+| `aurora-over-saguenay` | aurora | [2016-09 Aurora timelapse Saguenay](https://commons.wikimedia.org/wiki/File:2016-09_Aurora_timelapse_Saguenay.webm) | 0x010C, via Wikimedia Commons |
+| `sunset-at-naked-creek` | ember | [Sunset at Naked Creek Overlook Shenandoah National Park VA 2024-10-11.60fps.uhd4k](https://commons.wikimedia.org/wiki/File:Sunset_at_Naked_Creek_Overlook_Shenandoah_National_Park_VA_2024-10-11.60fps.uhd4k.webm) | G. Edward Johnson, via Wikimedia Commons |
+| `svartifoss` | graphite | [202 Svartifoss long exposure timelapse Video by Giles Laurent](https://commons.wikimedia.org/wiki/File:202_Svartifoss_long_exposure_timelapse_Video_by_Giles_Laurent.webm) | © Giles Laurent, gileslaurent.com, License CC BY-SA |
+| `godafoss` | lagoon | [201 Goðafoss in winter long exposure timelapse Video by Giles Laurent](https://commons.wikimedia.org/wiki/File:201_Go%C3%B0afoss_in_winter_long_exposure_timelapse_Video_by_Giles_Laurent.webm) | © Giles Laurent, gileslaurent.com, License CC BY-SA |
+| `irarfoss` | lagoon | [204 Írárfoss long exposure timelapse Video by Giles Laurent](https://commons.wikimedia.org/wiki/File:204_%C3%8Dr%C3%A1rfoss_long_exposure_timelapse_Video_by_Giles_Laurent.webm) | © Giles Laurent, gileslaurent.com, License CC BY-SA |
+| `night-over-murren` | night | [003 Starlink satellites passing over the Swiss night sky as seen from Mürren Video by Giles Laurent](https://commons.wikimedia.org/wiki/File:003_Starlink_satellites_passing_over_the_Swiss_night_sky_as_seen_from_M%C3%BCrren_Video_by_Giles_Laurent.webm) | © Giles Laurent, gileslaurent.com, License CC BY-SA |
+| `night-over-oeschinensee` | night | [Air traffic in the Swiss night sky as seen from Oeschinensee Video by Giles Laurent](https://commons.wikimedia.org/wiki/File:Air_traffic_in_the_Swiss_night_sky_as_seen_from_Oeschinensee_Video_by_Giles_Laurent.webm) | © Giles Laurent, gileslaurent.com, License CC BY-SA |
+
+## Icons
+
+- The Files and Wallpapers icons are original work of this project.
+- Optional icon pack, not included here: [MacTahoe icon theme](https://github.com/vinceliuice/MacTahoe-icon-theme) by Vince Liuice, GPL-3.0.
+
+## Fonts
+
+- [Inter](https://github.com/rsms/inter), Copyright (c) 2016 The Inter Project Authors, SIL Open Font License 1.1.
+- [Meslo LG](https://github.com/andreberg/Meslo-Font), Copyright 2009, 2010, 2013 André Berg, Apache License 2.0, patched by [Nerd Fonts](https://github.com/ryanoasis/nerd-fonts).
+
+## Sounds
+
+The interface sounds are synthesized by `plugin/sounds/make.py`. No recordings or samples are used.
+
+## Trademarks
+
+Product names and logos shown by the interface belong to their respective owners. This project is not affiliated with any of them.
