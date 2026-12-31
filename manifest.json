@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "io.github.gabrielandre-math.skerry",
+  "name": "Skerry",
+  "version": "0.1.0",
+  "author": "Gabriel Andre",
+  "license": "MIT",
+  "description": "A glass dock and an information group for the bar, with live panels, window previews and a window organizer",
+  "kinds": ["bar-widget"],
+  "entryPoints": { "barWidget": "plugin/BarWidget.qml" },
+  "barWidget": {
+    "displayName": "Skerry",
+    "description": "One piece of the bar. Its kind says which",
+    "category": "Info",
+    "allowMultiple": true,
+    "defaultSection": "center",
+    "schema": [
+      { "key": "kind", "type": "string", "label": "apps, side, dots, glass or pad. Empty means apps" }
+    ]
+  }
+}
