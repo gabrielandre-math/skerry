@@ -55,8 +55,14 @@ hl.on("workspace.special_active", function(space)
   end, { timeout = 1, type = "oneshot" })
 end)
 
--- Programs that draw their own frame have no title bar over it.
-if o and o.self_framed_apps then hl.window_rule({ match = { class = o.self_framed_apps }, tag = "+skerry-no-bar" }) end
+-- This tag alone says which windows have no title bar: snapping, F3 and minimize all go by it.
+-- Programs that draw their own frame have none, except browsers, which get the bar in buttons.lua.
+local bars = hl.plugin.hyprbars
+if type(bars) ~= "table" then hl.window_rule({ match = { class = ".*" }, tag = "+skerry-no-bar" })
+elseif o and o.self_framed_apps then
+  hl.window_rule({ match = { class = o.self_framed_apps }, tag = "+skerry-no-bar" })
+  if bars.skerry and o.chromium_browsers then hl.window_rule({ match = { class = o.chromium_browsers }, tag = "-skerry-no-bar" }) end
+end
 hl.window_rule({ match = { class = "^WebcamOverlay-(small|medium|large)$" }, tag = "+skerry-no-bar" })
 -- The windows of the islands have the three buttons inside, on their own glass.
 local OURS = "^skerry-(settings|tasks|files|wallpapers)$"

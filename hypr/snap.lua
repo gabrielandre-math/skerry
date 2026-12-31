@@ -168,18 +168,147 @@ local function look()
 end
 clock = hl.timer(look, { timeout = 120, type = "repeat" })
 
+-- Address -> the smallest size the program took, in points and with the title bar.
+local least = {}
+hl.on("window.close", function(window) if window then least[window.address] = nil end end)
+
+-- The parts of one axis (1 across, 2 down) with their dividers pushed until each program fits in its own.
+-- A divider that two parts share moves for both, so the windows stay in line. Returns what is still missing.
+local function push(parts, axis, needs)
+  local near = function(a, b) return math.abs(a - b) < 0.002 end
+  local group = {}
+  for i in ipairs(parts) do group[i] = i end
+  for i, a in ipairs(parts) do
+    for j = 1, i - 1 do
+      local b, joined = parts[j], false
+      for _, p in ipairs({ a[axis], a[axis] + a[axis + 2] }) do
+        if p > 0.002 and p < 0.998 and (near(p, b[axis]) or near(p, b[axis] + b[axis + 2])) then joined = true end
+      end
+      if joined and group[i] ~= group[j] then
+        local from, to = group[i], group[j]
+        for k in ipairs(parts) do if group[k] == from then group[k] = to end end
+      end
+    end
+  end
+  for g = 1, #parts do
+    local lines, short = { 0, 1 }, false
+    for i, a in ipairs(parts) do
+      if group[i] == g then
+        if needs[i] > a[axis + 2] + 0.0015 then short = true end
+        for _, p in ipairs({ a[axis], a[axis] + a[axis + 2] }) do
+          local new = true
+          for _, l in ipairs(lines) do if near(l, p) then new = false end end
+          if new then lines[#lines + 1] = p end
+        end
+      end
+    end
+    if short then
+      table.sort(lines)
+      local size, floor, from, to = {}, {}, {}, {}
+      for k = 1, #lines - 1 do size[k], floor[k] = lines[k + 1] - lines[k], 0.18 end
+      for i, a in ipairs(parts) do
+        if group[i] == g then
+          for k, l in ipairs(lines) do
+            if near(l, a[axis]) then from[i] = k end
+            if near(l, a[axis] + a[axis + 2]) then to[i] = k - 1 end
+          end
+          if from[i] == to[i] then floor[from[i]] = math.max(floor[from[i]], needs[i]) end
+        end
+      end
+      for i in pairs(from) do
+        local has, spare = 0, 0
+        for k = 1, #size do
+          if k >= from[i] and k <= to[i] then has = has + size[k] else spare = spare + math.max(0, size[k] - floor[k]) end
+        end
+        local d = needs[i] - has
+        if d > 0 and spare > 0 then
+          d = math.min(d, spare)
+          for k = 1, #size do
+            if k >= from[i] and k <= to[i] then size[k] = size[k] + d * size[k] / has
+            else size[k] = size[k] - d * math.max(0, size[k] - floor[k]) / spare end
+          end
+        end
+      end
+      local sum = { 0 }
+      for k = 1, #size do sum[k + 1] = sum[k] + size[k] end
+      for i, a in ipairs(parts) do
+        if group[i] == g then a[axis], a[axis + 2] = sum[from[i]], sum[to[i] + 1] - sum[from[i]] end
+      end
+    end
+  end
+  local rest = 0
+  for i, a in ipairs(parts) do rest = rest + math.max(0, needs[i] - a[axis + 2] - 0.0015) end
+  return rest
+end
+
+-- When the windows of a row do not fit together, swaps the two that help the most, until they do.
+local function share(parts, wide, tall)
+  local function try(order)
+    local t = {}
+    for i, k in ipairs(order) do t[i] = { table.unpack(parts[k]) } end
+    return push(t, 1, wide) + push(t, 2, tall), t
+  end
+  local order = {}
+  for i in ipairs(parts) do order[i] = i end
+  local short, right = try(order)
+  for _ = 1, #parts do
+    if short <= 0 then break end
+    local best, x, y = short - 0.001, nil, nil
+    for i = 1, #order do
+      for j = 1, i - 1 do
+        order[i], order[j] = order[j], order[i]
+        local f = try(order)
+        order[i], order[j] = order[j], order[i]
+        if f < best then best, x, y = f, i, j end
+      end
+    end
+    if not x then break end
+    order[x], order[y] = order[y], order[x]
+    short, right = try(order)
+  end
+  return right
+end
+
+-- Puts each window in its part. Only then is it known which ones did not shrink enough, so it checks and shares again.
+local function arrange(list, in_view, round)
+  local parts, windows, wide, tall = {}, {}, {}, {}
+  for _, l in ipairs(list) do
+    local window = hl.get_window("address:" .. l[1])
+    if window and window.monitor then
+      local i, _, _, w, h = #parts + 1, place(window.monitor, ZONES.full)
+      local m = least[window.address] or {}
+      parts[i], windows[i] = { l[2], l[3], l[4], l[5] }, window
+      wide[i], tall[i] = m.w and (m.w + GAP + 1) / (w + GAP) or 0, m.h and (m.h + GAP + 1) / (h + GAP) or 0
+    end
+  end
+  parts = share(parts, wide, tall)
+  for i, window in ipairs(windows) do
+    if in_view then snap(window, parts[i]) else skerry_windows.still(window, function() snap(window, parts[i]) end) end
+  end
+  if round >= 4 then return end
+  hl.timer(function()
+    local changed = false
+    for i, old in ipairs(windows) do
+      local window = hl.get_window("address:" .. old.address)
+      if window and window.monitor then
+        local _, _, w, h = place(window.monitor, parts[i])
+        local t, m = title(window), least[window.address] or {}
+        if window.size.x > w + 2 and window.size.x > (m.w or 0) then m.w, changed = window.size.x, true end
+        if window.size.y + t > h + 2 and window.size.y + t > (m.h or 0) then m.h, changed = window.size.y + t, true end
+        least[window.address] = m
+        -- A size that came 1 or 2 px off is asked for again.
+        local dx, dy = math.abs(window.size.x - w), math.abs(window.size.y + t - h)
+        if dx + dy > 0 and dx <= 2 and dy <= 2 then changed = true end
+      end
+    end
+    if changed then arrange(list, in_view, round + 1) end
+  end, { timeout = 70, type = "oneshot" })
+end
+
 -- For the organizer.
 skerry_snap = {
   -- Several at once, { address, x, y, width, height }, already in place when the organizer goes away.
-  lay = function(list, in_view)
-    for _, l in ipairs(list) do
-      local window = hl.get_window("address:" .. l[1])
-      local zone = { l[2], l[3], l[4], l[5] }
-      if window and in_view then snap(window, zone)
-      elseif window then skerry_windows.still(window, function() snap(window, zone) end) end
-    end
-    return hl.dsp.no_op()
-  end,
+  lay = function(list, in_view) arrange(list, in_view, 1); return hl.dsp.no_op() end,
   zone = function(address, x, y, w, h)
     local window = hl.get_window("address:" .. address)
     if window then snap(window, { x, y, w, h }) end

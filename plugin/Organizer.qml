@@ -42,7 +42,7 @@ PanelWindow {
     wins = Hyprland.toplevels.values.filter(function(h) { var i = info(h); return h.wayland && space && h.workspace && h.workspace.id === space.id && i.at && !i.hidden })
       .sort(function(a, b) { return (info(a).focusHistoryID || 0) - (info(b).focusHistoryID || 0) })
   }
-  function crown(h) { var i = info(h); return i.fullscreen || (i.tags || []).some(function(t) { return t.indexOf("skerry-no-bar") === 0 }) ? 0 : title }
+  function crown(h) { var i = info(h); return i.fullscreen >= 2 || (i.tags || []).some(function(t) { return t.indexOf("skerry-no-bar") === 0 }) ? 0 : title }
   function place(h) {
     var i = info(h), c = crown(h)
     return i.at ? Qt.rect(i.at[0] - screen.x, i.at[1] - screen.y - c, i.size[0], i.size[1] + c) : Qt.rect(width / 2, height / 2, 10, 10)
