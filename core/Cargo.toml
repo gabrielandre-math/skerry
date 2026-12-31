@@ -1,0 +1,21 @@
+[package]
+name = "skerry-core"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+description = "The program behind Skerry: the command, the task manager's numbers, previews, colors, sounds and crash watching."
+license = "MIT"
+repository = "https://github.com/gabrielandre-math/skerry"
+publish = false
+
+[dependencies]
+libc = "0.2"
+serde_json = { version = "1", features = ["preserve_order"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
