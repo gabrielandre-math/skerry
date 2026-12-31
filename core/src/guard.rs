@@ -54,7 +54,7 @@ pub fn words() -> Words {
     let lang = prefs["lang"].as_str().filter(|s| !s.is_empty()).map(String::from).or_else(|| std::env::var("LANG").ok()).unwrap_or_default();
     let name = if lang.to_lowercase().starts_with("pt") { "pt-BR" } else { "en" };
     // The words live beside the program; the variable is for tests.
-    let here = std::env::var_os("SKERRY_APPS").map(PathBuf::from).or_else(|| Some(std::env::current_exe().ok()?.parent()?.to_path_buf())).unwrap_or_default();
+    let here = std::env::var_os("SKERRY_APPS").map(PathBuf::from).or_else(|| Some(crate::util::me()?.parent()?.to_path_buf())).unwrap_or_default();
     let v: Value = std::fs::read(here.join(format!("i18n/{name}.json"))).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or(Value::Null);
     Words(v.as_object().cloned().unwrap_or_default())
 }
@@ -311,7 +311,7 @@ fn crashed(e: &Entry) {
     let or = |s: &str, d: &str| if s.is_empty() { d.to_string() } else { s.to_string() };
     let mut look: Vec<Action> = Vec::new();
     if digits(pid) && !ours(e) && crate::repair::agent().is_some() {
-        let me = std::env::current_exe().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
+        let me = crate::util::me().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
         look.push(vec![w.get("r.ask").into(), me, "repair".into(), "ask".into(), pid.into(), or(comm, name), or(exe, "unknown"), or(get("COREDUMP_SIGNAL_NAME"), "unknown")]);
     }
     let shell = name == "quickshell" && get("COREDUMP_CMDLINE").contains("/omarchy/shell");

@@ -9,6 +9,13 @@ pub fn home() -> String {
     std::env::var("HOME").unwrap_or_else(|_| "/".into())
 }
 
+/// This program's own file. After an update the kernel names the old one "... (deleted)", and the new one sits in its place.
+pub fn me() -> Option<std::path::PathBuf> {
+    let p = std::env::current_exe().ok()?;
+    let s = p.to_string_lossy();
+    Some(s.strip_suffix(" (deleted)").map_or_else(|| p.clone(), Into::into))
+}
+
 /// Reads a small file into `buf` without asking for its size first: files of /proc have none.
 pub fn slurp(path: &str, buf: &mut Vec<u8>) -> bool {
     buf.clear();

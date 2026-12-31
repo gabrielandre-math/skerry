@@ -84,7 +84,7 @@ fn mark(job: &Value) -> String {
 
 /// The work happens in a unit of its own: one at a time, out of the way of everything else, and it outlives the watcher.
 fn start() -> bool {
-    let Ok(me) = std::env::current_exe() else { return false };
+    let Some(me) = crate::util::me() else { return false };
     let mut c = Command::new("systemd-run");
     c.args(["--user", "--quiet", "--collect", "--unit=skerry-repair", "-p", "Nice=19", "-p", "CPUWeight=idle", "-p", "IOWeight=10", "-p", "MemoryHigh=4G", "-p", "RuntimeMaxSec=7200", "-p", "KillMode=control-group"]);
     c.arg("--setenv").arg(format!("PATH={}", std::env::var("PATH").unwrap_or_default()));
@@ -510,7 +510,7 @@ fn repair(job: &Value) {
     let _ = save(&dir.join("report.json"), serde_json::to_string_pretty(&fix).unwrap_or_default().as_bytes(), ".new");
     guard::note(&pid, fix.clone());
     let see = vec![w.get("r.see").to_string(), format!("{}/.local/bin/skerry-tasks", home()), "crashes".into()];
-    let me = std::env::current_exe().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
+    let me = crate::util::me().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
     let mut acts = vec![see];
     if state == "fixed" { acts.push(vec![w.get("r.undo").into(), me.clone(), "repair".into(), "undo".into(), name.clone()]); }
     let mut body = text(&v, "cause");

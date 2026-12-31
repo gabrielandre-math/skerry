@@ -111,7 +111,7 @@ pub fn form(picture: &str) -> String {
                 note(&dir, picture);
                 return light.to_string_lossy().into_owned();
             }
-            if !dir.join("same").exists() && which("ffmpeg") && let Ok(me) = std::env::current_exe() {
+            if !dir.join("same").exists() && which("ffmpeg") && let Some(me) = crate::util::me() {
                 let mut c = Command::new(me);
                 c.args(["light", &video, picture]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
                 unsafe { c.pre_exec(|| { libc::setsid(); Ok(()) }) };
