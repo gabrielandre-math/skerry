@@ -23,18 +23,20 @@ end
 
 -- A right click on the empty desktop opens its menu. These layers let the click through; the bar checks its own islands.
 local THROUGH = { ["omarchy-background"] = true, ["omarchy-bar-mist"] = true, ["omarchy-bar"] = true, ["omarchy-notifications"] = true,
-  ["skerry-side"] = true, ["skerry-shade"] = true, ["skerry-desk"] = true, ["skerry-flight"] = true }
+  ["skerry-side"] = true, ["skerry-shade"] = true, ["skerry-desk"] = true, ["skerry-files"] = true, ["skerry-flight"] = true }
 local function inside(p, x, y, w, h) return p.x >= x and p.y >= y and p.x < x + w and p.y < y + h end
 hl.bind("mouse:273", function()
   local p = hl.get_cursor_pos(); if not p then return end
   for _, w in ipairs(hl.get_windows()) do
-    if w.visible and w.mapped and not w.hidden and inside(p, w.at.x, w.at.y, w.size.x, w.size.y) then return end
+    -- For Hyprland a minimized window is still visible where it was: what counts is its workspace.
+    local a = w.workspace
+    if w.visible and w.mapped and not w.hidden and (w.pinned or not a or a.active) and inside(p, w.at.x, w.at.y, w.size.x, w.size.y) then return end
   end
   for _, c in ipairs(hl.get_layers()) do
     if c.mapped and c.layer > 0 and not THROUGH[c.namespace] and inside(p, c.x, c.y, c.w, c.h) then return end
   end
   local m = hl.get_monitor_at_cursor(); if not m then return end
-  tell(string.format("desk:%s:%d:%d", m.name, p.x - m.x, p.y - m.y))
+  tell(string.format("desk:%s:%d:%d", m.name, math.floor(p.x - m.x), math.floor(p.y - m.y)))
 end, { non_consuming = true, description = "Desktop menu" })
 
 -- F3 arranges the windows at once, and again changes the layout; with SHIFT it shows them all. Mac keyboards send LaunchA in place of F3.

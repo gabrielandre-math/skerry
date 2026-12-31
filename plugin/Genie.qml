@@ -21,18 +21,22 @@ PanelWindow {
   readonly property bool idle: phase === ""
   signal landed(string address)
 
-  // The window is still on screen: take its picture where it stands, then let it go.
-  function tuck(id, rect, go) {
+  // Poured to the side, when it is not the dock that it goes to.
+  property var turned: undefined
+  readonly property bool lying: turned === undefined ? sideways : turned
+
+  // The window is still on screen: take its picture where it stands, then let it go. Without a place of its own it goes to the dock.
+  function tuck(id, rect, go, to, side) {
     if (!idle) finish()
     if (Style.reduceMotion || Look.prefs.calm) { go(); return }
-    address = id; box = rect; goal = aim(id); then = go; still = null; way = 0
+    address = id; box = rect; goal = to || aim(id); turned = to ? side : undefined; then = go; still = null; way = 0
     phase = "take"; late.interval = 350; late.restart()
   }
   // Comes back from its icon to where it was; the window itself only at the end.
-  function untuck(id, kept, go) {
+  function untuck(id, kept, go, from, side) {
     if (!idle) finish()
     if (Style.reduceMotion || Look.prefs.calm || !kept) { go(); return }
-    address = id; box = kept.box; goal = aim(id); then = go; still = kept.still; way = 1
+    address = id; box = kept.box; goal = from || aim(id); turned = from ? side : undefined; then = go; still = kept.still; way = 1
     phase = "back"; late.interval = 1500; late.restart(); rise.restart()
   }
   function release() { var go = then; then = null; if (go) go() }
@@ -73,8 +77,8 @@ PanelWindow {
     property real curve: 16
     property vector4d area: Qt.vector4d(air.box.x, air.box.y, air.box.width, air.box.height)
     property vector2d spot: Qt.vector2d(air.goal.x, air.goal.y)
-    property real across: air.sideways ? 1 : 0
-    mesh: GridMesh { resolution: air.sideways ? Qt.size(64, 20) : Qt.size(20, 64) }
+    property real across: air.lying ? 1 : 0
+    mesh: GridMesh { resolution: air.lying ? Qt.size(64, 20) : Qt.size(20, 64) }
     vertexShader: Qt.resolvedUrl("shaders/genie.vert.qsb")
     fragmentShader: Qt.resolvedUrl("shaders/genie.frag.qsb")
   }
@@ -84,8 +88,8 @@ PanelWindow {
     id: steady
     interval: 36
     onTriggered: {
-      Store.kept[air.address] = { box: air.box, still: null }
-      picture(air.address)
+      // A notice does not come back, so its picture is not kept.
+      if (air.address !== "notice") { Store.kept[air.address] = { box: air.box, still: null }; picture(air.address) }
       air.release()
       pour.restart()
     }

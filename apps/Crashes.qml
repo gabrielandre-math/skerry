@@ -164,7 +164,7 @@ Item {
         // What needs the password of the computer waits for the person, with the command in sight.
         Column {
           visible: row.step !== ""; width: parent.width; spacing: 8
-          Label { width: parent.width; wrapMode: Text.Wrap; text: page.app.t("cr.step") + (row.fix && row.fix.why ? " " + row.fix.why : "") }
+          Label { width: parent.width; wrapMode: Text.Wrap; text: page.app.t("cr.step") + (row.fix && row.fix.why ? ". " + row.fix.why : "") }
           Rectangle {
             width: parent.width; height: Math.max(order.height + 20, 44); radius: 12; color: Look.fill
             Label { id: order; x: 12; anchors.verticalCenter: parent.verticalCenter; width: parent.width - go.width - 34; wrapMode: Text.WrapAnywhere; font.family: "monospace"; font.pixelSize: 12; text: row.step }

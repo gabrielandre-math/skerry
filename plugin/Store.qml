@@ -44,6 +44,8 @@ Singleton {
     function edge(where: string): string { return store.setEdge(where) ? store.edge : "left, right, top or bottom" }
   }
 
+  // A window has just opened in sight on that screen.
+  signal windowCame(string screen)
   // Keys come as Hyprland events: "skerry:windows:next", "skerry:panel:start".
   Connections {
     target: Hyprland
@@ -53,13 +55,15 @@ Singleton {
       if (/^(workspacev2|moveworkspacev2|changeworkspaceid|createworkspacev2|destroyworkspacev2)$/.test(e.name)) { Hyprland.refreshMonitors(); Hyprland.refreshWorkspaces() }
       // A program asking for its own window to be minimized (a button it draws itself).
       if (e.name === "minimized" && /,1$/.test(e.data)) { Hyprland.dispatch("skerry_windows.minimize(\"" + e.data.split(",")[0].replace(/[^0-9a-fx]/gi, "") + "\")"); return }
+      if (e.name === "openwindow") { var on = Hyprland.monitors.values.find(function(m) { return m.activeWorkspace && m.activeWorkspace.name === e.data.split(",")[1] }); if (on) store.windowCame(on.name) }
       if (e.name === "closewindow") delete store.kept["0x" + e.data]
       if (e.name !== "custom" || e.data.indexOf("skerry:") !== 0) return
       var p = e.data.split(":"), screen = Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : ""
       if (p[1] === "windows") store.switching(p[2], screen)
       else if (p[1] === "modes") modesProc.running = true
       else if (p[1] === "zone") store.zoning(p.length > 6 ? p.slice(2, -4).join(":") : "", p.length > 6 ? Qt.rect(Number(p[p.length - 4]), Number(p[p.length - 3]), Number(p[p.length - 2]), Number(p[p.length - 1])) : Qt.rect(0, 0, 0, 0))
-      else if (p[1] === "panel") store.panelRequested(p[2], screen)
+      else if (p[1] === "panel") { if (p[2] === "assistant" && !store.parked) { store.sit(store.marks[screen]) } store.panelRequested(p[2], screen) }
+      else if (p[1] === "notice") store.told(p[2], screen)
       else if (p[1] === "desk" && p.length >= 5) store.pressedDesk(p[2], Number(p[3]), Number(p[4]))
       else if (p[1] === "back" && p[2]) { var back = ToplevelManager.toplevels.values.filter(function(w) { return store.addressOf(w) === p[2] })[0]; if (back) store.show(back) }
       else if (p[1] === "minimize" && p.length >= 8) store.tucking(p[2], Qt.rect(Number(p[3]), Number(p[4]), Number(p[5]), Number(p[6])), p.slice(7).join(":"))
@@ -70,6 +74,50 @@ Singleton {
   property var modes: ({ "default": "dwindle" })
   // Whether the organizer was asked to lay the windows out right away.
   property bool hurried: false
+  // The assistant has something to say, on the screen the person is at.
+  signal told(string id, string screen)
+  // The conversation grows out of what was touched: where that is on its screen, or nothing for the middle.
+  property rect seat: Qt.rect(0, 0, 0, 0)
+  property Item seated: null
+  // Where the assistant lives in the bar of each screen, and the conversation that was left there.
+  property var marks: ({})
+  property var parked: null
+  property bool returning: false
+  // The middle of its mark on that screen, or nothing when the bar does not show it.
+  function markOn(name) {
+    var item = marks[name], w = item && item.visible && item.width > 1 ? item.QsWindow.window : null
+    if (!w || !w.origin) return null
+    var p = item.mapToItem(null, item.width / 2, item.height / 2)
+    return { x: w.origin.x + p.x, y: w.origin.y + p.y, side: !w.flat }
+  }
+  signal received(string screen)
+  // The pointer is on something that opens the conversation: it can get ready.
+  signal nearing(string what)
+  // Where a thing of the shell is on its screen.
+  function rectOf(item) {
+    var w = item && item.visible && item.width > 1 ? item.QsWindow.window : null
+    if (!w || !w.origin) return Qt.rect(0, 0, 0, 0)
+    var p = item.mapToItem(null, 0, 0)
+    return Qt.rect(w.origin.x + p.x, w.origin.y + p.y, item.width, item.height)
+  }
+  function sit(item) { seat = rectOf(item); seated = seat.width > 0 ? item : null }
+  // What it came out of may be gone by the time it closes: then it goes back into its mark.
+  function settleSeat(screen) { if (!seated || marks[screen] !== seated && !(seated.visible && seated.QsWindow.window && seated.QsWindow.window.visible)) sit(marks[screen]) }
+  // A card of the desktop asks for a panel of the bar: it comes out beside the card, and goes back into it.
+  property Item inviting: null
+  property Item visiting: null
+  // How far to the right the cards reach: the panel leaves them all in sight.
+  property real shore: 0
+  function visit(panel, item, screen, reach) { inviting = item; shore = reach; panelRequested(panel, screen); invited.restart() }
+  readonly property Timer invited: Timer { interval: 1500; onTriggered: store.inviting = null }
+  // What pours things into the bar, one for each screen.
+  property var pourers: ({})
+  function talk(item) {
+    var w = item ? item.QsWindow.window : null
+    if (!w || !w.origin || !w.screen) { run("hyprctl dispatch 'hl.dsp.event(\"skerry:panel:assistant\")'"); return }
+    if (!(parked && marks[w.screen.name] === item)) { sit(item); parked = null }
+    panelRequested("assistant", w.screen.name)
+  }
   function modeOf(id) { return modes[id] || modes["default"] }
   function arrange(id, mode) { Quickshell.execDetached([home + "/.local/bin/skerry", "arrange", String(id), mode]) }
   Process {
@@ -138,6 +186,15 @@ Singleton {
 
   // A shell that starts draws the still over the video that is already playing; give the screen back to it.
   Timer { property int seen: 0; interval: seen ? 5000 : 1500; running: seen < 2; repeat: true; onTriggered: { seen++; Quickshell.execDetached([store.home + "/.local/bin/skerry", "paper", "alive"]) } }
+
+  // The monitor that holds the gadgets and the files of the desktop: the one of the first workspace, or the first there is.
+  readonly property string homeScreen: {
+    var all = Quickshell.screens, own = all.find(function(s) { return homes[s.name] && homes[s.name].indexOf(1) >= 0 })
+    return own ? own.name : all.length ? all[0].name : ""
+  }
+  // The desktop of each monitor, for the menu to ask what is under the pointer.
+  property var desks: ({})
+  property var shelves: ({})
 
   // ---- changing the wallpaper
   signal deskAsked(string screen, real x, real y)
@@ -272,7 +329,7 @@ Singleton {
   })
   Process {
     id: weatherProc
-    command: ["bash", "-c", "place=$(timeout 5 omarchy-weather-location) || exit 1; q=$(jq -rn --arg p \"$place\" '$p|@uri'); curl -fsS --max-time 8 \"https://wttr.in/$q?format=j1\" | jq -c --arg p \"$place\" '{t:.current_condition[0].temp_C,c:.current_condition[0].weatherCode,place:($p|split(\",\")[0]),feel:.current_condition[0].FeelsLikeC,hum:.current_condition[0].humidity,wind:.current_condition[0].windspeedKmph,days:[.weather[]|{d:.date,hi:.maxtempC,lo:.mintempC,c:.hourly[4].weatherCode}],hours:[.weather[0:2][]|.date as $d|.hourly[]|{d:$d,h:(.time|tonumber/100),t:.tempC,c:.weatherCode,r:.chanceofrain}]}'"]
+    command: ["bash", "-c", "place=$(timeout 5 omarchy-weather-location) || exit 1; q=$(jq -rn --arg p \"$place\" '$p|@uri'); curl -fsS --max-time 8 \"https://wttr.in/$q?format=j1\" | jq -c --arg p \"$place\" '{t:.current_condition[0].temp_C,c:.current_condition[0].weatherCode,place:($p|split(\",\")[0]),feel:.current_condition[0].FeelsLikeC,hum:.current_condition[0].humidity,wind:.current_condition[0].windspeedKmph,days:[.weather[]|{d:.date,hi:.maxtempC,lo:.mintempC,c:.hourly[4].weatherCode,r:([.hourly[].chanceofrain|tonumber]|max),uv:.uvIndex,up:((.astronomy[0].sunrise//\"\")|sub(\" AM\";\"\")),down:(try (.astronomy[0].sunset|sub(\" PM\";\"\")|split(\":\")|((.[0]|tonumber)+12|tostring)+\":\"+.[1]) catch \"\")}],hours:[.weather[0:2][]|.date as $d|.hourly[]|{d:$d,h:(.time|tonumber/100),t:.tempC,c:.weatherCode,r:.chanceofrain}]}'"]
     stdout: StdioCollector {
       onStreamFinished: {
         try {

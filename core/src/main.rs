@@ -1,12 +1,17 @@
 // One small program behind the islands. Each subcommand does one job and leaves, except `load` and `guard`.
 mod accent;
+mod assistant;
+mod finder;
 mod shapes;
 mod load;
+mod connector;
 mod colors;
 mod end;
 mod team;
+mod figure;
 mod gtk;
 mod guard;
+mod history;
 mod command;
 mod machine;
 mod level;

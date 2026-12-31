@@ -1,14 +1,29 @@
 #!/bin/bash
-# Opens the page where you ask the agents for something: empty, with the selected text (text), or with a piece of the
-# screen that you pick with the mouse (screen).
+# Opens the conversation with the assistant, or the page of the agents while it is off: empty, with the selected text (text), or with a piece of the
+# screen that you pick with the mouse (screen), about files (files PATH...), or about what comes through the input, like what a command said (input).
 kept=$HOME/.local/state/skerry/team
+talk() {
+  jq -e '.assistant.on == true and (.assistant.hands | length > 0)' "$HOME/.config/omarchy/skerry/settings.json" >/dev/null 2>&1 || return 0
+  mkdir -p "$kept" && printf %s "$1" >"$kept/attached.txt"
+  exec hyprctl -q dispatch 'hl.dsp.event("skerry:panel:assistant")'
+}
 case ${1:-} in
+  files)
+    shift; mkdir -p "$kept" && chmod 700 "$kept"
+    (umask 077; for f; do realpath -s -- "$f"; done | head -40 >"$kept/files.txt")
+    [[ -s $kept/files.txt ]] && talk files ;;
+  input)
+    mkdir -p "$kept" && chmod 700 "$kept"
+    (umask 077; tail -c 60000 | sed 's/\x1b\[[0-9;?]*[A-Za-z]//g; s/\x1b\][^\x07]*\x07//g' >"$kept/selection.txt")
+    [[ -s $kept/selection.txt ]] && { talk text; exec "$HOME/.local/bin/skerry-tasks" agents:text; } ;;
   text)
     mkdir -p "$kept" && chmod 700 "$kept"
     (umask 077; timeout 2 wl-paste -p -n -t text/plain 2>/dev/null | head -c 60000 >"$kept/selection.txt")
-    [[ -s $kept/selection.txt ]] && exec "$HOME/.local/bin/skerry-tasks" agents:text ;;
+    [[ -s $kept/selection.txt ]] && { talk text; exec "$HOME/.local/bin/skerry-tasks" agents:text; } ;;
   screen)
     "$HOME/.local/share/skerry/skerry-core" team screen >/dev/null || exit 0
+    talk image
     exec "$HOME/.local/bin/skerry-tasks" agents:image ;;
 esac
+talk ""
 exec "$HOME/.local/bin/skerry-tasks" agents

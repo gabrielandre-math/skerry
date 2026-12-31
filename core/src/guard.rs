@@ -296,6 +296,8 @@ fn crashed(e: &Entry) {
     if env.get("WAYLAND_DISPLAY").is_some_and(|d| Some(*d) != mine.as_deref()) || env.get("XDG_RUNTIME_DIR").is_some_and(|d| *d != run) {
         return;
     }
+    // Checking a configuration, or a desktop inside a window: not the one the person is at.
+    if name == "Hyprland" && (e.get("COREDUMP_CMDLINE").is_some_and(|c| c.contains("--verify-config")) || e.get("COREDUMP_CGROUP").is_some_and(|c| c.contains("/app.slice/"))) { return; }
     let muted = Path::new(&home()).join(".local/state/omarchy/toggles/crash-ignore").join(name).exists();
     if name.starts_with("omarchy-crash-") || name.starts_with("omarchy-agent-") || exe.contains("/CMakeFiles/") || muted || now() - LAST_OOM.lock().map_or(0.0, |t| *t) < 15.0 {
         return;

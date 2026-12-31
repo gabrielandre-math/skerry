@@ -8,7 +8,7 @@ QtObject {
   id: look
 
   // What the settings window writes; the bar and every window read the same file.
-  readonly property var defaults: ({ glass: 0.5, accent: "", calm: false, speed: 1, light: true, apps: 12, clock: true, status: true, load: true, desk: true, hide: false, menubar: true, tiles: true, wrap: "need", suit: true, dock: 1, swell: true, colors: "auto", rotate: 30, paperBehind: false, auto: false, lang: "", font: "inter", sounds: false, repairAgent: "off", search: "https://www.google.com/search?q=", power: "auto" })
+  readonly property var defaults: ({ glass: 0.5, accent: "", calm: false, speed: 1, light: true, apps: 12, clock: true, status: true, load: true, desk: true, aide: true, deskAide: true, aideFold: true, gadgets: ["clock", "month", "assistant", "weather", "music"], deskFiles: true, deskSort: "", hide: false, menubar: true, tiles: true, wrap: "need", suit: true, dock: 1, swell: true, colors: "auto", rotate: 30, paperBehind: false, auto: false, lang: "", font: "inter", sounds: false, repairAgent: "off", search: "https://www.google.com/search?q=", power: "auto" })
   property var prefs: defaults
   readonly property FileView prefsFile: FileView {
     path: Quickshell.env("SKERRY_SETTINGS") || Quickshell.env("HOME") + "/.config/omarchy/skerry/settings.json"

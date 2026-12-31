@@ -10,10 +10,12 @@ import "Kit"
 
 ShellRoot {
   id: app
-  readonly property string bin: Quickshell.env("HOME") + "/.local/share/skerry"
+  readonly property string home: Quickshell.env("HOME")
+  readonly property string bin: home + "/.local/share/skerry"
   Follow {}
   Words { id: strings; directory: Qt.resolvedUrl("i18n") }
   function t(k) { return strings.t("t." + k) }
+  function says(k) { return strings.t(k) }
 
   Renew { keep: ({ page: app.page }); busy: killer.running; onRestored: function(k) { app.page = k.page } }
   property string page: "overview"
@@ -21,7 +23,7 @@ ShellRoot {
   property string extra: ""
   function go(where) { var w = where.split(":"); if (!pages.some(function(p) { return p[0] === w[0] })) return; page = w[0]; extra = ""; extra = w.slice(1).join(":") }
   Component.onCompleted: go(Quickshell.env("SKERRY_PAGE") || "overview")
-  readonly property var pages: [["overview", "󰕮"], ["processes", "󰕲"], ["performance", "󰄪"], ["cooling", "󰈐"], ["crashes", "󰀦"], ["agents", "󰚩"]]
+  readonly property var pages: [["overview", "󰕮"], ["processes", "󰕲"], ["performance", "󰄪"], ["cooling", "󰈐"], ["health", "󰗶"], ["crashes", "󰀦"], ["agents", "󰚩"]]
   readonly property int at: pages.findIndex(function(p) { return p[0] === page })
   IpcHandler { target: "tasks"; function go(name: string): void { app.go(name) } }
   property var now: null
@@ -286,6 +288,12 @@ ShellRoot {
       }
 
       Turn {
+        on: app.page === "health"
+        x: 77; y: 67; width: parent.width - 77; height: parent.height - y
+        Health { anchors.fill: parent; app: app; on: parent.on }
+      }
+
+      Turn {
         on: app.page === "crashes"
         x: 77; y: 67; width: parent.width - 77; height: parent.height - y
         Crashes { anchors.fill: parent; app: app; on: parent.on }
@@ -331,8 +339,8 @@ ShellRoot {
               x: at === 0 ? 0 : head.width - (at === 1 ? 388 : at === 2 ? 292 : at === 3 ? 188 : 84)
               width: at === 0 ? head.width - 392 : head.wide[at - 1] - 4; height: 38; radius: 8; activeFocusOnTab: false; enabled: at !== 4
               onClicked: { if (app.sort === modelData[0]) app.rising = !app.rising; else { app.rising = false; app.sort = modelData[0] } }
-              Label { x: 10; width: parent.width - 20; height: parent.height; horizontalAlignment: col.at ? Text.AlignRight : Text.AlignLeft; font.pixelSize: 12; color: app.sort === col.modelData[0] ? Look.text : Look.dim
-                text: (app.sort === col.modelData[0] ? (app.rising === (col.at !== 0) ? "↑ " : "↓ ") : "") + (["", app.t("cpu"), app.t("memory"), app.t("diskUse"), "PID"][col.at] || app.t("name")) + (col.modelData[1] ? "  " + col.modelData[1] : "") }
+              Label { x: col.at ? 0 : 10; width: parent.width - 10 - x; height: parent.height; horizontalAlignment: col.at ? Text.AlignRight : Text.AlignLeft; font.pixelSize: 12; color: app.sort === col.modelData[0] ? Look.text : Look.dim
+                text: (app.sort === col.modelData[0] ? (app.rising === (col.at !== 0) ? "↑ " : "↓ ") : "") + (["", app.t("cpu"), app.t("memory"), app.t("diskUse"), "PID"][col.at] || app.t("name")) + (col.modelData[1] ? " " + col.modelData[1] : "") }
             }
           }
         }

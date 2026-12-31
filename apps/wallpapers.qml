@@ -13,19 +13,22 @@ ShellRoot {
   id: app
   Words { id: strings; directory: Qt.resolvedUrl("i18n/wallpapers") }
   function t(k) { return strings.t(k) }
+  IpcHandler { target: "wallpapers"; function go(to: string): void { app.large = ""; app.place = to; if (app.searching) Qt.callLater(app.write) } }
+  signal write()
   Renew { keep: ({ place: app.place }); busy: app.jobs.length > 0 || doing.running || app.renaming !== ""; onRestored: function(k) { app.place = k.place } }
   readonly property string home: Quickshell.env("HOME")
   readonly property string engine: home + "/.local/share/skerry/skerry-wallpapers-engine"
   function url(p) { return p ? "file://" + String(p).split("/").map(encodeURIComponent).join("/") : "" }
 
-  // One question to the engine: a line of JSON for each step, and the last one with the answer.
+  // One question to the engine, or to another program: a line of JSON for each step, and the last one with the answer.
   component Ask: Process {
     id: ask
     property var after: null
     property var step: null
     property string body: ""
     property bool told: false
-    function go(args, then, onStep, text) { after = then || null; step = onStep || null; body = text || ""; told = false; stdinEnabled = body !== ""; command = [app.engine].concat(args); running = true }
+    property var program: []
+    function go(args, then, onStep, text) { after = then || null; step = onStep || null; body = text || ""; told = false; stdinEnabled = body !== ""; command = (program.length ? program : [app.engine]).concat(args); running = true }
     onStarted: if (body !== "") { write(body + "\n"); stdinEnabled = false }
     stdout: SplitParser {
       onRead: function(line) {
@@ -161,7 +164,10 @@ ShellRoot {
 
   // ---- finding more
   property var found: []
-  property string source: "commons"
+  // Asked in words, the assistant looks in all the libraries and keeps what fits. The libraries are still there one by one.
+  readonly property bool helped: Services.on
+  readonly property bool byWords: source === "assistant"
+  property string source: helped ? "assistant" : "commons"
   property int least: 1920
   property string saveTo: "theme"
   property var kin: null
@@ -178,13 +184,14 @@ ShellRoot {
   function seek() {
     if (!origin.ready) { found = []; trouble = ""; return }
     if (!kin && !words) return
-    var k = kin, args = k ? ["alike", source, String(least), k.place, k.key] : ["search", source, String(least), words]
-    due = args; trouble = ""; found = []; looking = { stage: "search", done: 0 }; cursor = -1
+    var k = kin, args = k ? ["alike", source, String(least), k.place, k.key] : byWords ? ["paper", String(least), words] : ["search", source, String(least), words]
+    due = args; trouble = ""; found = []; looking = { stage: byWords ? "think" : "search", done: 0 }; cursor = -1
     if (seeking.running) seeking.signal(15); else Qt.callLater(ask)
   }
   function ask() {
     if (!due) return
     var a = due; due = null
+    seeking.program = a[0] === "paper" ? [home + "/.local/share/skerry/skerry-core", "team"] : []
     seeking.go(a, function(r) {
       if (due) { Qt.callLater(ask); return }
       looking = null
@@ -192,10 +199,10 @@ ShellRoot {
       asked = r.words
       if (kin) { words = r.words; seekField.text = r.words }
       found = r.results.map(function(x) { x.key = x.source + ":" + x.id; x.name = x.title; x.found = true; return x })
-      if (!found.length) trouble = t("none")
+      if (!found.length) trouble = t(byWords ? "none.as" : "none")
     }, function(s) { looking = s })
   }
-  function alike(i) { kin = { place: inTheme ? place : "library", key: i.key, name: i.name, face: i.face }; large = ""; place = "search"; seek() }
+  function alike(i) { kin = { place: inTheme ? place : "library", key: i.key, name: i.name, face: i.face }; large = ""; place = "search"; if (byWords) source = "commons"; else seek() }
   onSourceChanged: seek()
   onLeastChanged: seek()
 
@@ -340,14 +347,15 @@ ShellRoot {
         }
         Field {
           id: seekField
-          visible: app.searching; width: parent.width - go.width - 8; height: 36; icon: "󰍉"; hint: app.t("find.hint")
+          visible: app.searching; width: parent.width - go.width - 8; height: 36; icon: "󰍉"; hint: app.t(app.byWords ? "find.hint.as" : "find.hint")
+          Connections { target: app; function onWrite() { seekField.input.forceActiveFocus() } }
           onAccepted: { if (text.trim() === "") return; app.kin = null; app.words = text.trim(); app.seek(); root.forceActiveFocus() }
           input.Keys.onEscapePressed: root.forceActiveFocus()
         }
         Button { id: go; visible: app.searching; anchors.right: parent.right; height: 36; text: app.t("search"); main: true; onClicked: seekField.accepted() }
         Row {
           visible: app.searching; y: 46; spacing: 10
-          Segments { cell: 28; size: 12; pad: 22; options: app.sources.map(function(s) { return [s.id, app.t("src." + s.id)] }); value: app.source; onChosen: function(to) { app.source = to } }
+          Segments { cell: 28; size: 12; pad: 22; options: (app.helped ? [["assistant", Services.name]] : []).concat(app.sources.map(function(s) { return [s.id, app.t("src." + s.id)] })); value: app.source; onChosen: function(to) { app.source = to } }
           Segments { cell: 28; size: 12; pad: 22; options: [[1920, app.t("least.any")], [2560, "2K"], [3800, "4K"]]; value: app.least; onChosen: function(to) { app.least = to } }
         }
         Row {
@@ -399,7 +407,7 @@ ShellRoot {
               x: 3; y: pic.height + 25; width: parent.width - 34; font.pixelSize: 11
               readonly property string alert: app.note(tile.it)
               color: alert ? Look.warn : Look.dim
-              text: tile.job ? app.t("stage." + tile.job.stage) : [alert || app.dots(tile.it), tile.it.found ? tile.it.license : alert ? app.dots(tile.it) : app.size(tile.it.bytes)].filter(Boolean).join(", ")
+              text: tile.job ? app.t("stage." + tile.job.stage) : tile.it.note && !alert ? tile.it.note : [alert || app.dots(tile.it), tile.it.found ? tile.it.license : alert ? app.dots(tile.it) : app.size(tile.it.bytes)].filter(Boolean).join(", ")
             }
           }
           MouseArea {
@@ -448,8 +456,8 @@ ShellRoot {
       Column {
         visible: !app.shown.length && !(app.searching && !app.origin.ready) && (app.searching || app.loaded)
         anchors.horizontalCenter: grid.horizontalCenter; y: grid.y + Math.max(20, (grid.height - height) / 2 - 20); width: Math.min(460, grid.width - 40); spacing: 10
-        Label { width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; font.family: Look.display; font.pixelSize: 19; text: !app.searching ? app.t(app.hiddenCount ? "empty.hidden" : app.place === "all" ? "empty.every" : "empty") : app.looking ? app.t("stage." + app.looking.stage) : app.trouble ? app.t("find.none") : app.t("find.start") }
-        Label { width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; color: Look.dim; lineHeight: 1.25; text: !app.searching ? app.t(app.hiddenCount ? "empty.hidden.note" : app.place === "all" ? "empty.every.note" : "empty.note") : app.looking ? "" : app.trouble || app.t("find.start.note"); visible: text !== "" }
+        Label { width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; font.family: Look.display; font.pixelSize: 19; text: !app.searching ? app.t(app.hiddenCount ? "empty.hidden" : app.place === "all" ? "empty.every" : "empty") : app.looking ? app.t("stage." + app.looking.stage) : app.trouble ? app.t("find.none") : app.t(app.byWords ? "find.start.as" : "find.start") }
+        Label { width: parent.width; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.Wrap; color: Look.dim; lineHeight: 1.25; text: !app.searching ? app.t(app.hiddenCount ? "empty.hidden.note" : app.place === "all" ? "empty.every.note" : "empty.note") : app.looking ? "" : app.trouble || app.t(app.byWords ? "find.start.note.as" : "find.start.note"); visible: text !== "" }
         Bar { visible: app.searching && app.looking !== null; width: 260; anchors.horizontalCenter: parent.horizontalCenter; done: app.looking ? app.looking.done / 100 : 0 }
         Row {
           visible: !app.searching; anchors.horizontalCenter: parent.horizontalCenter; spacing: 8; topPadding: 8
@@ -459,7 +467,7 @@ ShellRoot {
         }
         Row {
           visible: app.searching && !app.looking && !app.trouble && !app.words; anchors.horizontalCenter: parent.horizontalCenter; spacing: 8; topPadding: 8
-          Repeater { model: ["ex.1", "ex.2", "ex.3", "ex.4"]; Button { required property string modelData; text: app.t(modelData); onClicked: { app.kin = null; seekField.text = text; app.words = text; app.seek() } } }
+          Repeater { model: app.byWords ? ["ex.as.1", "ex.as.2", "ex.as.3"] : ["ex.1", "ex.2", "ex.3", "ex.4"]; Button { required property string modelData; text: app.t(modelData); onClicked: { app.kin = null; seekField.text = text; app.words = text; app.seek() } } }
         }
       }
       // ---- a source that asks for the user's own key

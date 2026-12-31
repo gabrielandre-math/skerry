@@ -19,6 +19,8 @@ Item {
   readonly property real gap: bare ? 0 : 8
   // What the card that slides out on hover shows.
   property Component peek: null
+  // That card, while it is out.
+  property Item shownCard: null
   property alias glass: pane
   readonly property bool hovered: area.containsMouse
   default property alias body: content.data

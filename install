@@ -300,7 +300,7 @@ keep "$HOME/.local/state/omarchy/$name.json"
 [[ -s $own/with.json ]] || our_bar "$shell" | write "$own/with.json"
 jq empty "$own/with.json" "$own/without.json" 2>/dev/null || die "The layout of the bar could not be written. Run skerry uninstall to go back."
 printf '%s\n' "${chosen[@]}" >"$kept/parts"
-printf '%s\n' "0.1.0" >"$kept/version"
+printf '%s\n' "0.2.0" >"$kept/version"
 if [[ -z $again || -n $was_on ]]; then
   write "$config/omarchy/shell.json" <"$own/with.json"
   "$command" height >/dev/null 2>&1

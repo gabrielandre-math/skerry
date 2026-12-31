@@ -119,5 +119,16 @@
   "e.large": "o vídeo é grande demais para baixar",
   "e.other": "Algo falhou e nada foi mudado",
   "preview": "Esta é uma prévia leve. O vídeo baixado vem na resolução acima.",
+  "none.as": "Nada nas bibliotecas combina com o pedido. Descreva de outro jeito ou com menos detalhes.",
+  "find.hint.as": "Descreva o que quer ver",
+  "find.start.as": "Descreva o wallpaper que você quer",
+  "find.start.note.as": "Diga o lugar, a luz, o clima ou o que não pode aparecer. Ele procura em todas as bibliotecas livres e separa só o que combina.",
+  "stage.think": "Entendendo o pedido",
+  "stage.look": "Escolhendo o que combina",
+  "e.nobody": "Nenhuma conta do assistente está pronta. Entre em uma em Ajustes, Agentes.",
+  "e.answer": "O assistente não respondeu desta vez. Tente de novo ou escolha uma das bibliotecas.",
+  "ex.as.1": "Praia calma ao entardecer",
+  "ex.as.2": "Montanha com neblina, tons frios",
+  "ex.as.3": "Cidade à noite com chuva",
   "credit.short": "%1, licença %2, adaptado"
 }

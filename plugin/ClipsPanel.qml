@@ -92,7 +92,9 @@ PanelWindow {
   WlrLayershell.namespace: "skerry"
   WlrLayershell.layer: WlrLayer.Overlay
   WlrLayershell.keyboardFocus: !open || away ? WlrKeyboardFocus.None : primed ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.Exclusive
-  Timer { id: prime; interval: 120; onTriggered: panel.primed = true }
+  // Exclusive until the keyboard is really here, however long the window takes to come up.
+  Timer { id: prime; property int tries: 0; interval: 60; repeat: true; onRunningChanged: tries = 0; onTriggered: if ((++tries > 1 && here.Window.active) || tries > 25) { stop(); panel.primed = true } }
+  Item { id: here }
   Spring { id: grow; target: panel.open ? 1 : 0; frequency: panel.open ? 24 : 30; damping: panel.open ? 0.78 : 0.95 }
   MouseArea { anchors.fill: parent; onPressed: panel.dismissed() }
 

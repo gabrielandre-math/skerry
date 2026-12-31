@@ -9,8 +9,10 @@ local function layer(name, rule)
   hl.layer_rule(rule)
 end
 layer("skerry", { blur = true, xray = false, ignore_alpha = 0.16 })
--- Clock, month, weather and music on the wallpaper.
-layer("skerry-desk", { blur = true, xray = false, ignore_alpha = 0.16 })
+-- The gadgets on the wallpaper.
+layer("skerry-desk", { blur = true, xray = false, ignore_alpha = 0.16, order = -1 })
+-- The files of the desktop cover the whole screen. A higher order puts them under the gadgets, which keep their clicks.
+layer("skerry-files", { blur = false, order = 1 })
 layer("skerry-flight", {})
 layer("skerry-shade", { blur = false })
 -- The information group. The dock reserves its edge first (order), so it keeps the full width.

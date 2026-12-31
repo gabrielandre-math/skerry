@@ -115,7 +115,7 @@ ShellRoot {
       id: toggle
       property bool on: false
       width: 46; height: 28; radius: 14; base: on ? Look.accent : Look.fillHover; hover: on ? Look.accent : Look.fillHover
-      Rectangle { y: 4; width: 20; height: 20; radius: 10; x: knob.value; color: toggle.on ? Look.accentText : Look.text }
+      Rectangle { y: 4; width: 20; height: 20; radius: 10; x: knob.value; color: toggle.on ? Look.accentText : Look.pale ? "#ffffff" : Look.text }
       Spring { id: knob; target: toggle.on ? 22 : 4; frequency: 34; damping: 0.7; rest: 0.05 }
     }
 
@@ -141,7 +141,7 @@ ShellRoot {
       Column {
         x: 12 + 4 * fold.value; y: 98; width: root.tile; spacing: 2
         Repeater {
-          model: [["look", "󰸌"], ["themes", "󰏘"], ["bar", "󰘮"], ["files", "󰉖"], ["agents", "󰚩"], ["keys", "󰥻"], ["about", "󰋽"]]
+          model: [["look", "󰸌"], ["themes", "󰏘"], ["bar", "󰘮"], ["desktop", "󰍹"], ["files", "󰉖"], ["agents", "󰚩"], ["keys", "󰥻"], ["about", "󰋽"]]
           Press {
             id: tab
             required property var modelData
@@ -182,7 +182,7 @@ ShellRoot {
           width: parent.width; height: childrenRect.height
           // Each page rises into place when it comes.
           Loader { id: leaf; width: parent.width; opacity: Math.min(1, rise.value * 1.3); transform: Translate { y: (1 - rise.value) * 20 } onItemChanged: { scroll.contentY = 0; rise.jump(0); rise.running = true } Spring { id: rise; target: 1; frequency: 18; damping: 0.8 }
-            sourceComponent: ({ look: lookPage, themes: themesPage, bar: barPage, files: filesPage, agents: agentsPage, keys: keysPage, about: aboutPage })[app.page] || lookPage }
+            sourceComponent: ({ look: lookPage, themes: themesPage, bar: barPage, desktop: desktopPage, files: filesPage, agents: agentsPage, keys: keysPage, about: aboutPage })[app.page] || lookPage }
         }
       }
 
@@ -328,17 +328,29 @@ ShellRoot {
           Card { title: app.t("clock"); Toggle { on: Look.prefs.clock; onClicked: Look.choose("clock", !on) } }
           Card { title: app.t("status"); Toggle { on: Look.prefs.status; onClicked: Look.choose("status", !on) } }
           Card { title: app.t("load"); Toggle { on: Look.prefs.load; onClicked: Look.choose("load", !on) } }
-          Head { text: app.t("desk.head") }
-          Card { title: app.t("desk"); note: app.t("desk.note"); Toggle { on: Look.prefs.desk !== false; onClicked: Look.choose("desk", !on) } }
           Head { text: app.t("sounds") }
           Card { title: app.t("sounds.on"); note: app.t("sounds.note"); Toggle { on: Look.prefs.sounds === true; onClicked: { var now = !on; Look.choose("sounds", now); if (now) Quickshell.execDetached([app.home + "/.local/share/skerry/skerry-core", "sound", "sample", Qt.resolvedUrl("Kit/sounds").toString().replace("file://", "")]) } } }
+        }
+      }
+      Component {
+        id: desktopPage
+        Column {
+          spacing: 6
+          Head { text: app.t("desk.gadgets") }
+          Card { title: app.t("desk"); note: app.t("desk.note"); Toggle { on: Look.prefs.desk !== false; onClicked: Look.choose("desk", !on) } }
+          Card {
+            title: app.t("desk.pick"); note: app.t("desk.pick.note")
+            Press { width: pick.implicitWidth + 28; height: 32; radius: 10; base: Look.fillHover; onClicked: { if (Look.prefs.desk === false) Look.choose("desk", true); app.run(["hyprctl", "-q", "dispatch", "hl.dsp.event(\"skerry:panel:gadgets\")"]) } Label { id: pick; anchors.centerIn: parent; text: app.t("desk.pick.go") } }
+          }
+          Head { text: app.t("desk.files.head") }
+          Card { title: app.t("desk.files"); note: app.t("desk.files.note"); Toggle { on: Look.prefs.deskFiles !== false; onClicked: Look.choose("deskFiles", !on) } }
+          Card { title: app.t("desk.sort"); note: app.t("desk.sort.note"); Choice { options: [["", app.t("desk.sort.no")], ["kind", app.t("desk.sort.kind")], ["name", app.t("desk.sort.name")], ["date", app.t("desk.sort.date")]]; value: Look.prefs.deskSort || ""; onChosen: function(to) { Look.choose("deskSort", to) } } }
         }
       }
       Component {
         id: filesPage
         Column {
           spacing: 6
-          Head { text: app.t("files") }
           Card { title: app.t("explorer"); note: app.t("explorer.note"); Choice { options: [["skerry", "Skerry"], ["folio", "Folio"]]; value: app.explorer; onChosen: function(to) { app.explorer = to; app.run([app.home + "/.local/bin/skerry", "files", to]) } } }
           Card { title: app.t("icons"); note: app.t("icons.note"); Suits {} }
         }
@@ -348,7 +360,6 @@ ShellRoot {
         id: keysPage
         Column {
           spacing: 6
-          Head { text: app.t("keys") }
           Repeater {
             model: [["k.start", "SUPER + D"], ["k.day", "SUPER + N"], ["k.quick", "SUPER + P"], ["k.files", "SUPER + E"], ["k.tasks", "CTRL + SHIFT + ESC"], ["k.clips", "SUPER + CTRL + V"], ["k.search", "SUPER + R"], ["k.ask", "SUPER + U"], ["k.askText", "SUPER + SHIFT + U"], ["k.askScreen", "SUPER + ALT + U"], ["k.windows", "ALT + TAB"], ["k.org", "F3"], ["k.see", "SHIFT + F3"], ["k.snap", "CTRL + ALT + ←→↑↓"], ["k.min", "SUPER + M"], ["k.menu", "SUPER + SPACE"]]
             Card {

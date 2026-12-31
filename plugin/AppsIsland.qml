@@ -8,6 +8,7 @@ Island {
   property bool panelOpen: false
   property bool clipsOpen: false
   property bool searchOpen: false
+  property bool talkOpen: false
   property bool windowsOpen: false
   property bool organizerOpen: false
   onPanelOpenChanged: if (panelOpen) start.redraw()
@@ -115,7 +116,7 @@ Island {
     return Qt.point(p.x + root.corner.x + (side === "right" ? out : side === "left" ? -out : 0), p.y + root.corner.y + (side === "bottom" ? out : side === "top" ? -out : 0))
   }
   Zone { screen: root.host.screen }
-  Genie { id: genie; screen: root.host.screen; aim: root.spotOf; sideways: !root.flat; onLanded: function(address) { var icon = root.iconOf(address); if (icon) icon.hop() } }
+  Genie { id: genie; screen: root.host.screen; aim: root.spotOf; sideways: !root.flat; Component.onCompleted: Store.pourers[root.host.screenName] = genie; Component.onDestruction: if (Store.pourers[root.host.screenName] === genie) delete Store.pourers[root.host.screenName]; onLanded: function(address) { if (address === "assistant" || address === "notice") { Store.received(root.host.screenName); return } var icon = root.iconOf(address); if (icon) icon.hop() } }
   Connections {
     target: Store
     function onTucking(address, box, monitor) {
@@ -134,7 +135,8 @@ Island {
         else { if (here) Store.hurried = panel === "arrange"; root.organizerOpen = here && !root.organizerOpen }
         return
       }
-      if (panel === "start" && screen === root.host.screenName) root.panelOpen = !root.panelOpen; if (panel === "clips" && screen === root.host.screenName) root.clipsOpen = !root.clipsOpen; if (panel === "search" && screen === root.host.screenName) root.searchOpen = !root.searchOpen }
+      if (panel === "start" && screen === root.host.screenName) root.panelOpen = !root.panelOpen; if (panel === "clips" && screen === root.host.screenName) root.clipsOpen = !root.clipsOpen; if (panel === "search" && screen === root.host.screenName) root.searchOpen = !root.searchOpen; if (panel === "assistant") { if (screen !== root.host.screenName) root.talkOpen = false; else if (root.talkOpen) root.park(); else if (!root.unpark()) { Store.parked = null; root.talkOpen = true } } }
+    function onNearing(what) { if (what === "assistant" && Hyprland.focusedMonitor && Hyprland.focusedMonitor.name === root.host.screenName) talk.warm() }
     function onSwitching(what, screen) {
       if (what === "next" || what === "prev") {
         if (root.windowsOpen) { windows.item.call(what === "next" ? 1 : -1); return }
@@ -187,6 +189,24 @@ Island {
   AppMenu { id: menu; bar: root.host.bar; anchorItem: root.glass }
   LazyPanel { id: begin; host: root.host; anchorItem: root.glass; seed: start; open: root.panelOpen; source: "StartPanel.qml"; onDismissed: root.panelOpen = false }
   LazyPanel { host: root.host; anchorItem: root.glass; open: root.clipsOpen; source: "ClipsPanel.qml"; onDismissed: root.clipsOpen = false }
+  LazyPanel { id: talk; host: root.host; anchorItem: root.glass; open: root.talkOpen; source: "Talk.qml"; onDismissed: if (Services.busy > 0) root.park(); else root.talkOpen = false }
+  Connections { target: talk.item; ignoreUnknownSignals: true; function onTucked() { root.park() } }
+  // It goes on out of sight: the conversation is poured into its mark in the bar, as a window is into the dock.
+  function park() {
+    var to = Store.markOn(root.host.screenName), one = talk.item
+    if (!root.talkOpen) return
+    if (!to || !one || !one.card) { root.talkOpen = false; return }
+    var c = one.card
+    genie.tuck("assistant", Qt.rect(c.x, c.y, c.width, c.height), function() { one.vanish(); root.talkOpen = false; Store.parked = { at: Date.now(), screen: root.host.screenName } }, Qt.point(to.x, to.y), to.side)
+  }
+  // And out of it again, to where it was.
+  function unpark() {
+    var was = Store.parked, kept = Store.kept["assistant"], from = Store.markOn(root.host.screenName)
+    if (!was || was.screen !== root.host.screenName || !kept || !kept.still || !from || Date.now() - was.at > 3600000) return false
+    talk.warm(); Store.parked = null
+    genie.untuck("assistant", kept, function() { Store.returning = true; root.talkOpen = true; delete Store.kept["assistant"] }, Qt.point(from.x, from.y), from.side)
+    return true
+  }
   LazyPanel { host: root.host; anchorItem: root.glass; open: root.searchOpen; source: "QuickSearch.qml"; onDismissed: root.searchOpen = false }
   LazyPanel { id: organizer; host: root.host; anchorItem: root.glass; open: root.organizerOpen; source: "Organizer.qml"; onDismissed: root.organizerOpen = false }
   LazyPanel { id: windows; host: root.host; anchorItem: root.glass; open: root.windowsOpen; source: "Switcher.qml"; onDismissed: root.windowsOpen = false }

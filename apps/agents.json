@@ -65,7 +65,15 @@
           "read-only",
           "--web-search",
           "disabled"
-        ]
+        ],
+        "link": [
+          "-s",
+          "read-only",
+          "--web-search",
+          "disabled"
+        ],
+        "own": ["-s", "danger-full-access", "--web-search", "live"],
+        "files": ["-s", "workspace-write", "--web-search", "disabled"]
       },
       "picture": [
         "-i",
@@ -93,7 +101,32 @@
           }
         ]
       },
-      "answer": "file"
+      "answer": "file",
+      "sizes": {
+        "light": [
+          "-m",
+          "*-luna",
+          "--effort",
+          "medium"
+        ],
+        "medium": [
+          "-m",
+          "*-sol",
+          "--effort",
+          "medium"
+        ],
+        "strong": [
+          "-m",
+          "*-astra",
+          "--effort",
+          "high"
+        ]
+      },
+      "models": "models_cache.json",
+      "links": "server",
+      "site": "https://chatgpt.com/apps",
+      "inside": "connector_openai_",
+      "hide": ["chatgpt-space", "sites", "pets", "sound", "plugin-management", "safety-settings", "video-understanding", "automations", "codex-document-control"]
     },
     "claude": {
       "folder": ".claude",
@@ -111,7 +144,6 @@
         "--no-session-persistence",
         "--setting-sources",
         "",
-        "--strict-mcp-config",
         "--json-schema",
         "{shape text}"
       ],
@@ -122,7 +154,7 @@
           "--tools",
           "Read,Grep,Glob,Edit,Write,Bash,WebSearch,WebFetch",
           "--allowedTools",
-          "Read,Grep,Glob,Edit,Write,Bash(coredumpctl info:*),Bash(coredumpctl list:*),Bash(journalctl:*),Bash(pacman -Q:*),Bash(ls:*),Bash(stat:*),Bash(ldd:*),Bash(systemctl --user status:*),Bash(hyprctl configerrors),Bash(hyprctl version),WebSearch,WebFetch"
+          "Read,Grep,Glob,Edit,Write,Bash(coredumpctl info:*),Bash(coredumpctl list:*),Bash(journalctl:*),Bash(pacman -Q:*),Bash(ls:*),Bash(stat:*),Bash(ldd:*),Bash(systemctl --user status:*),Bash(hyprctl configerrors),Bash(hyprctl version),Bash(df:*),Bash(free:*),Bash(uptime:*),WebSearch,WebFetch"
         ],
         "look": [
           "--permission-mode",
@@ -145,13 +177,46 @@
           "default",
           "--tools",
           "Read,Grep,Glob"
-        ]
+        ],
+        "link": [
+          "--permission-mode",
+          "default",
+          "--tools",
+          "ToolSearch"
+        ],
+        "own": ["--permission-mode", "bypassPermissions", "--tools", "Read,Grep,Glob,Edit,Write,Bash,WebSearch,WebFetch", "--allowedTools", "Read,Grep,Glob,Edit,Write,Bash,WebSearch,WebFetch"],
+        "files": ["--permission-mode", "acceptEdits", "--tools", "Read,Grep,Glob,Edit,Write"]
       },
       "then": [
         "--disallowedTools",
         "Read(~/.ssh/**),Read(~/.gnupg/**),Read(~/.aws/**),Read(~/.config/microsoft-edge/**),Read(~/.config/chromium/**),Read(~/.config/google-chrome/**),Read(~/.mozilla/**)"
       ],
-      "answer": "output"
+      "answer": "output",
+      "sizes": {
+        "light": [
+          "--model",
+          "haiku"
+        ],
+        "medium": [
+          "--model",
+          "sonnet"
+        ],
+        "strong": [
+          "--model",
+          "opus",
+          "--fallback-model",
+          "sonnet"
+        ]
+      },
+      "closed": [
+        "--strict-mcp-config"
+      ],
+      "links": "start",
+      "site": "https://claude.ai/settings/connectors",
+      "kept": ".claude.json",
+      "before": "claude.ai ",
+      "hide": ["claude-docs"],
+      "wait": {"MCP_CONNECTION_NONBLOCKING": "0"}
     }
   }
 }

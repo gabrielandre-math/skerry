@@ -100,7 +100,7 @@ local function minimize(window)
     return
   end
   local target, b, m = "address:" .. window.address, bar(window), window.monitor
-  hl.dispatch(hl.dsp.event(string.format("skerry:minimize:%s:%d:%d:%d:%d:%s", window.address, window.at.x - m.x, window.at.y - m.y - b, window.size.x, window.size.y + b, m.name)))
+  hl.dispatch(hl.dsp.event(string.format("skerry:minimize:%s:%d:%d:%d:%d:%s", window.address, math.floor(window.at.x - m.x), math.floor(window.at.y - m.y - b), math.floor(window.size.x), math.floor(window.size.y + b), m.name)))
   hl.timer(function() local w = hl.get_window(target); if w then hide(w) end end, { timeout = 700, type = "oneshot" })
 end
 
@@ -128,9 +128,10 @@ local function in_view(window, screen)
   return passed
 end
 
--- When a window closes, its picture shows the part of the bar that the corners hide; without corners there is no such part.
+-- When a window closes, its picture shows the part of the bar that the corners hide; without corners there is no such part. The windows
+-- that draw their own buttons have no such bar and leave round.
 hl.window_rule({ match = { tag = "skerry-leaving" }, rounding = 0 })
-hl.on("window.close", function(window) if window then hl.dispatch(hl.dsp.window.tag({ tag = "+skerry-leaving", window = window })) end end)
+hl.on("window.close", function(window) if window and bar(window) > 0 then hl.dispatch(hl.dsp.window.tag({ tag = "+skerry-leaving", window = window })) end end)
 
 -- For the bar and for the `skerry` command: hyprctl dispatch 'skerry_windows.minimize("0x…")'.
 local function ready() return hl.dsp.no_op() end

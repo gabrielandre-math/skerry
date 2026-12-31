@@ -191,7 +191,7 @@ fn degrees(path: Option<&str>) -> i64 {
 }
 
 /// The sensors of this computer that have a plain meaning, and every fan that turns or has turned.
-pub struct Cooling { temps: Vec<(&'static str, String)>, pub fans: Vec<(String, String, bool)> }
+pub struct Cooling { pub temps: Vec<(&'static str, String)>, pub fans: Vec<(String, String, bool)> }
 
 pub fn cooling_files() -> Cooling {
     let mut c = Cooling { temps: Vec::new(), fans: Vec::new() };

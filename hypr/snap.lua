@@ -99,7 +99,7 @@ local function show(name, m)
   drag.zone, drag.screen = name, name and m.name
   if not name then hl.dispatch(hl.dsp.event("skerry:zone")); return end
   local x, y, w, h = place(m, ZONES[name])
-  hl.dispatch(hl.dsp.event(string.format("skerry:zone:%s:%d:%d:%d:%d", m.name, x - m.x, y - m.y, w, h)))
+  hl.dispatch(hl.dsp.event(string.format("skerry:zone:%s:%d:%d:%d:%d", m.name, math.floor(x - m.x), math.floor(y - m.y), math.floor(w), math.floor(h))))
 end
 
 local function edge(c)

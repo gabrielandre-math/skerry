@@ -28,7 +28,9 @@ PanelWindow {
   WlrLayershell.keyboardFocus: !open || quick ? WlrKeyboardFocus.None : primed ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.Exclusive
   mask: Region { item: !org.open ? null : org.quick ? tray : keys }
   property bool primed: false
-  Timer { id: prime; interval: 120; onTriggered: org.primed = true }
+  // Exclusive until the keyboard is really here, however long the window takes to come up.
+  Timer { id: prime; property int tries: 0; interval: 60; repeat: true; onRunningChanged: tries = 0; onTriggered: if ((++tries > 1 && here.Window.active) || tries > 25) { stop(); org.primed = true } }
+  Item { id: here }
 
   readonly property var monitor: screen ? Hyprland.monitorFor(screen) : null
   readonly property var space: monitor ? monitor.activeWorkspace : null

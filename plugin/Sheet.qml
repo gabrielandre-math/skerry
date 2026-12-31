@@ -32,7 +32,7 @@ PanelWindow {
   readonly property string dock: bar ? bar.position : "bottom"
   readonly property bool atBottom: dock !== "top"
   // The edge what was clicked lives on, when it is not a bar lying down.
-  readonly property string side: edge || (dock === "left" || dock === "right" ? dock : "")
+  readonly property string side: guest ? "left" : edge || (dock === "left" || dock === "right" ? dock : "")
   readonly property real barHeight: bar && (dock === "top" || dock === "bottom") ? bar.barSize : 0
   readonly property real strip: edge === "top" || edge === "bottom" ? (edge === "top" ? Store.band : Look.islandHeight + Look.sideMargin) : 0
   readonly property real roomHeight: (screen ? screen.height : 1080) - barHeight - strip - margin * 2
@@ -47,15 +47,23 @@ PanelWindow {
   readonly property rect to: {
     var w = panelWidth, h = Math.min(panelHeight, roomHeight)
     if (side === "left" || side === "right") {
-      var top = Math.max(margin, Math.min(from.y + from.height / 2 - h / 2, height - barHeight - margin / 2 - h))
-      return Qt.rect(Math.round(side === "right" ? from.x - margin - w : from.x + from.width + margin), Math.round(top), w, h)
+      var top = Math.max(margin + (guest ? strip : 0), Math.min(from.y + from.height / 2 - h / 2, height - barHeight - margin / 2 - h))
+      return Qt.rect(Math.round(side === "right" ? from.x - margin - w : (guest ? Math.max(from.x + from.width, Store.shore) : from.x + from.width) + margin), Math.round(top), w, h)
     }
     var x = Math.max(margin, Math.min(from.x + from.width / 2 - w / 2, width - w - margin))
     if (edge) return Qt.rect(Math.round(x), Math.round(edge === "top" ? from.y + from.height + margin : from.y - margin - h), w, h)
     return Qt.rect(Math.round(x), Math.round(atBottom ? height - barHeight - margin / 2 - h : barHeight + margin / 2), w, h)
   }
 
+  // The card of the desktop it was asked from. It comes out beside it.
+  property Item guest: null
   function place() {
+    guest = Store.inviting; Store.inviting = null
+    if (guest) {
+      var g = Store.rectOf(guest)
+      if (g.width > 0) { Store.visiting = guest; from = g; heart = Qt.point(g.x + g.width / 2, g.y + g.height / 2); return }
+      guest = null
+    }
     var win = anchorItem ? anchorItem.QsWindow.window : null
     if (!win) return
     var p = anchorItem.mapToItem(win.contentItem, Qt.rect(0, 0, anchorItem.width, anchorItem.height))
@@ -102,7 +110,7 @@ PanelWindow {
       prime.restart()
       fresh.restart()
       if (focusItem) Qt.callLater(function() { if (sheet.open && sheet.focusItem) sheet.focusItem.forceActiveFocus() })
-    } else away = false
+    } else { away = false; if (guest && Store.visiting === guest) Store.visiting = null }
   }
 
   screen: anchorItem && anchorItem.QsWindow.window ? anchorItem.QsWindow.window.screen : null
@@ -121,14 +129,23 @@ PanelWindow {
   // A click anywhere else closes it, on the other monitors too.
   HyprlandFocusGrab {
     active: sheet.open && sheet.modal && sheet.primed
-    windows: [sheet].concat(sheet.near)
+    // The dock comes in a moment later: a grab that starts with both may hand the keyboard to the dock, and then nothing
+    // typed reaches the search while the pointer rests on the button that opened it.
+    windows: sheet.joined ? [sheet].concat(sheet.near) : [sheet]
     // A panel that is still leaving can take the grab of the one that replaced it.
     onCleared: if (sheet.open) { if (fresh.running) { sheet.primed = false; prime.restart() } else sheet.dismissed() }
   }
+  // A window that opens is what the person wants to see now: the panel makes way for it.
+  Connections { target: Store; function onWindowCame(name) { if (sheet.open && sheet.modal && sheet.screen && sheet.screen.name === name) sheet.dismissed() } }
   readonly property var near: { var w = anchorItem ? anchorItem.QsWindow.window : null; return w ? [w] : [] }
 
+  property bool joined: false
+  onPrimedChanged: if (primed) join.restart(); else { join.stop(); joined = false }
+  Timer { id: join; interval: 90; onTriggered: sheet.joined = true }
   Timer { id: fresh; interval: 700 }
-  Timer { id: prime; interval: 120; onTriggered: sheet.primed = true }
+  // Exclusive until the keyboard is really here: a window that takes long to come up used to let go before it had it.
+  Timer { id: prime; property int tries: 0; interval: 60; repeat: true; onRunningChanged: tries = 0; onTriggered: if ((++tries > 1 && here.Window.active) || tries > 25) { stop(); sheet.primed = true } }
+  Item { id: here }
   Spring { id: grow; target: sheet.away ? 1 : 0; frequency: sheet.open ? 17 : 21; damping: sheet.open ? 0.77 : 0.97 }
   // Seen before it is big, gone before it is small.
   Spring { id: mist; target: sheet.away ? 1 : 0; frequency: sheet.open ? 40 : 25; damping: 0.98 }

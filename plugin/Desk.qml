@@ -1,172 +1,164 @@
 import QtQuick
-import QtQuick.Shapes
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Wayland
-import "Parse.js" as Parse
 import "."
 
-// Clock, month, weather and music lying on the wallpaper, under every window.
+// The gadgets lying on the wallpaper, under every window: the ones the person chose, in the order they were put.
 PanelWindow {
   id: desk
   property string screenName: ""
   // One monitor is enough: the one of the first workspace, or the first there is.
-  readonly property bool here: {
-    var any = false
-    for (var m in Store.homes) { if (Store.homes[m].indexOf(1) >= 0) { any = true; if (m === screenName) return true } }
-    if (any && Quickshell.screens.some(function(s) { return Store.homes[s.name] && Store.homes[s.name].indexOf(1) >= 0 })) return false
-    return Quickshell.screens.length > 0 && Quickshell.screens[0].name === screenName
-  }
+  readonly property bool here: Store.homeScreen === screenName
   readonly property real unit: 158
   readonly property real gap: 14
+  readonly property real broad: unit * 2 + gap
   visible: here && Look.prefs.desk !== false
   color: "transparent"
   anchors { top: true; left: true }
   margins { top: 0; left: 0 }
-  implicitWidth: unit * 2 + gap + 64
-  implicitHeight: all.height + 72
+  implicitWidth: plan.columns * (broad + gap) - gap + 64
+  // In steps: every new size is a new set of buffers, and a card that grows would ask for one on each frame.
+  implicitHeight: Math.ceil((plan.low + 72) / 160) * 160
   exclusiveZone: 0
   readonly property point pushed: Look.prefs.hide ? Qt.point(0, 0) : Qt.point(Store.edge === "left" ? Look.sideWidth + Look.sideMargin : 0, Store.edge === "top" ? Store.band : 0)
   WlrLayershell.namespace: "skerry-desk"
   WlrLayershell.layer: WlrLayer.Bottom
+  // Only while something is being written on a gadget; the keyboard is taken at once and then only kept.
+  property bool typing: false
+  WlrLayershell.keyboardFocus: !typing ? WlrKeyboardFocus.None : held.done ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.Exclusive
+  Timer { id: held; property bool done: false; interval: 140; onTriggered: done = true }
+  function keys() { held.done = false; typing = true; held.restart() }
   mask: Region { item: all }
-  function ask(panel) { Store.run("hyprctl dispatch 'hl.dsp.event(\"skerry:panel:" + panel + "\")'") }
+  readonly property point origin: pushed
 
-  component Card: Item {
-    id: card
-    property int order: 0
-    default property alias body: inside.data
-    signal clicked()
-    height: desk.unit
-    opacity: Math.min(1, come.value * 1.4); scale: (0.86 + 0.14 * come.value) * (press.pressed ? 0.98 : 1)
-    Spring { id: come; target: 0; frequency: 13; damping: 0.7; Component.onCompleted: later.start() }
-    Timer { id: later; interval: 220 + card.order * 80; onTriggered: come.target = 1 }
-    Glass { anchors.fill: parent; radius: 28; tint: Look.block; deep: true; lens: true }
-    MouseArea { id: press; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: card.clicked() }
-    Item { id: inside; anchors.fill: parent }
+  // Whether the cards are in sight: no window of this workspace lies over the assistant's, or over the middle of them.
+  readonly property var space: { var m = screen ? Hyprland.monitorFor(screen) : null; return m ? m.activeWorkspace : null }
+  readonly property int crowd: space ? space.toplevels.values.length : 0
+  readonly property var look: plan.spots.assistant || Qt.rect(0, unit + gap, broad, 200)
+  readonly property bool bare: {
+    if (!visible) return false
+    if (!crowd) return true
+    var l = (screen ? screen.x : 0) + pushed.x + all.x + look.x, u = (screen ? screen.y : 0) + pushed.y + all.y + look.y
+    return !space.toplevels.values.some(function(h) { var o = h.lastIpcObject; return !o || !o.at || o.at[0] < l + broad - 40 && o.at[0] + o.size[0] > l + 40 && o.at[1] < u + 180 && o.at[1] + o.size[1] > u + 24 })
   }
-  component Hand: Rectangle {
-    property real turn: 0
-    property real long: 40
-    property real tail: 0
-    width: 4; height: long + tail; radius: width / 2; color: Look.text; antialiasing: true
-    x: (parent.width - width) / 2; y: parent.height / 2 - long
-    transform: Rotation { origin.x: width / 2; origin.y: long; angle: turn }
-  }
+  onSpaceChanged: looks.restart()
+  onCrowdChanged: looks.restart()
+  Timer { id: looks; interval: 350; onTriggered: if (desk.crowd) Hyprland.refreshToplevels() }
+  // Nobody tells when a window is dragged away.
+  Timer { interval: 6000; repeat: true; running: desk.visible && desk.crowd > 0; onTriggered: Hyprland.refreshToplevels() }
+  function ask(panel, card) { Store.visit(panel, card, screenName, pushed.x + all.x + card.x + card.width) }
 
-  Column {
+  // ---- where each one lies: down a column, the small ones two by two, and on to the next column when the screen ends
+  readonly property var list: draft || Gadgets.list
+  property var draft: null
+  property int epoch: 0
+  readonly property real room: (screen ? screen.height : 1080) - pushed.y - all.y - 84
+  readonly property var plan: {
+    epoch
+    var spots = {}, col = 0, y = 0, half = null, low = 0, all_ = {}
+    for (var n = 0; n < cards.count; n++) { var k = cards.itemAt(n); if (k) all_[k.id_] = k }
+    // By the list and not by the cards: when only the order changes, none of them comes or goes.
+    for (var i = 0; i < list.length; i++) {
+      var c = all_[list[i]]
+      if (!c || !c.shown || c.gone) continue
+      if (!c.wide && half) { spots[c.id_] = Qt.rect(half.x, half.y, unit, unit); half = null; continue }
+      if (y > 0 && y + c.most > room) { col++; y = 0 }
+      var x = col * (broad + gap)
+      spots[c.id_] = Qt.rect(x, y, c.width, c.height)
+      if (!c.wide) half = Qt.point(x + unit + gap, y)
+      y += c.height + gap; low = Math.max(low, y - gap)
+    }
+    return { spots: spots, columns: col + 1, low: low }
+  }
+  // Everybody glides from where they were to where they go.
+  function glide(change) {
+    var was = []
+    for (var i = 0; i < cards.count; i++) { var c = cards.itemAt(i); if (c && !c.lifted) was.push([c, c.x, c.y]) }
+    change()
+    Qt.callLater(function() { was.forEach(function(w) { if (w[0] && w[0].slide) w[0].slide(w[1], w[2]) }) })
+  }
+  function drop(id) {
+    for (var i = 0; i < cards.count; i++) { var c = cards.itemAt(i); if (c && c.id_ === id) { glide(function() { c.gone = true }); leaving.id_ = id; leaving.restart(); return } }
+  }
+  Timer { id: leaving; property string id_: ""; interval: 260; onTriggered: Gadgets.drop(id_) }
+  // The lifted one takes the place of whoever is under it.
+  property real moved: 0
+  function over(card, x, y) {
+    if (Date.now() - moved < 200) return
+    for (var id in plan.spots) {
+      var s = plan.spots[id]
+      if (id === card.id_ || x < s.x || y < s.y || x > s.x + s.width || y > s.y + s.height) continue
+      var from = list.indexOf(card.id_), to = list.indexOf(id); if (from < 0 || to < 0) return
+      moved = Date.now()
+      glide(function() { var l = desk.list.slice(); l.splice(from, 1); l.splice(to, 0, card.id_); desk.draft = l })
+      return
+    }
+  }
+  // Which gadget is at a point of the screen, for the menu.
+  function cardAt(px, py) {
+    if (!visible) return null
+    var x = px - pushed.x - all.x, y = py - pushed.y - all.y
+    for (var i = 0; i < cards.count; i++) { var c = cards.itemAt(i); if (c && c.shown && x >= c.x && y >= c.y && x < c.x + c.width && y < c.y + c.height) return { id: c.id_, offers: c.offers, drop: function() { desk.drop(c.id_) } } }
+    return null
+  }
+  // Whether a gadget lies on a piece of the screen.
+  function covers(px, py, w, h) {
+    if (!visible) return false
+    var x = px - pushed.x - all.x, y = py - pushed.y - all.y
+    for (var id in plan.spots) { var s = plan.spots[id]; if (x < s.x + s.width && x + w > s.x && y < s.y + s.height && y + h > s.y) return true }
+    return false
+  }
+  Component.onCompleted: Store.desks[screenName] = desk
+  onScreenNameChanged: Store.desks[screenName] = desk
+
+  Item {
     id: all
-    x: 20; y: 20; spacing: desk.gap
-    Row {
-      spacing: desk.gap
-      Card {
-        order: 0; width: desk.unit
-        onClicked: desk.ask("home")
-        Item {
-          id: dial
-          anchors.centerIn: parent; width: 130; height: 130
-          readonly property real minutes: Store.now.getHours() * 60 + Store.now.getMinutes()
-          Repeater {
-            model: 60
-            Rectangle {
-              required property int index
-              readonly property bool big: index % 5 === 0
-              width: big ? 2.4 : 1.4; height: big ? 8 : 5; radius: width / 2; antialiasing: true
-              color: big ? Look.text : Look.faint
-              x: 65 - width / 2; y: 0
-              transform: Rotation { origin.x: width / 2; origin.y: 65; angle: index * 6 }
-            }
-          }
-          Repeater {
-            model: [12, 3, 6, 9]
-            Label {
-              required property int modelData
-              readonly property real a: modelData * Math.PI / 6
-              x: 65 + 43 * Math.sin(a) - width / 2; y: 65 - 43 * Math.cos(a) - height / 2
-              text: modelData; font.pixelSize: 17; font.weight: Font.DemiBold
-            }
-          }
-          Hand { long: 33; tail: 0; width: 5; turn: dial.minutes / 2 }
-          Hand { long: 52; tail: 0; width: 4; turn: (dial.minutes % 60) * 6 }
-          Rectangle { anchors.centerIn: parent; width: 9; height: 9; radius: 5; color: Look.accent }
+    x: 20; y: 20; width: desk.plan.columns * (desk.broad + desk.gap) - desk.gap; height: desk.plan.low
+    Repeater {
+      id: cards
+      model: ScriptModel { values: desk.list }
+      onItemAdded: desk.epoch++
+      onItemRemoved: desk.epoch++
+      Slab {
+        id: card
+        required property string modelData
+        required property int index
+        readonly property string id_: modelData
+        readonly property var kind: Gadgets.of(modelData)
+        readonly property bool wide: kind.wide
+        readonly property var in_: body_.item
+        readonly property bool shown: in_ !== null && in_.shown !== false
+        readonly property var offers: in_ && in_.offers ? in_.offers : []
+        // The most it can grow to, so that a card that opens never sends the others to another column.
+        readonly property real most: Math.max(kind.most || 0, height)
+        readonly property var spot: desk.plan.spots[modelData] || Qt.rect(0, 0, 0, 0)
+        property point pull
+        function slide(fx, fy) { if (Math.abs(fx - spot.x) < 0.5 && Math.abs(fy - spot.y) < 0.5) return; sx.jump(fx - spot.x); sy.jump(fy - spot.y); sx.running = true; sy.running = true }
+        Spring { id: sx; target: 0; frequency: 19; damping: 0.8; rest: 0.2 }
+        Spring { id: sy; target: 0; frequency: 19; damping: 0.8; rest: 0.2 }
+        Spring { id: tall; target: card.in_ ? card.in_.implicitHeight : 158; frequency: 15; damping: 0.82; rest: 0.2 }
+        order: index; visible: shown; z: lifted ? 5 : 0
+        width: wide ? desk.broad : desk.unit; height: tall.value
+        x: lifted ? pull.x : spot.x + sx.value; y: lifted ? pull.y : spot.y + sy.value
+        held: modelData === "assistant" ? Services.talking && Store.seated === card : Store.visiting === card
+        onNear: if (in_ && in_.panel) Store.nearing(in_.panel); else if (modelData === "assistant") Store.nearing("assistant")
+        onClicked: {
+          if (modelData === "assistant") Store.talk(card)
+          else if (in_ && in_.pressed) in_.pressed()
+          else if (in_ && in_.panel) desk.ask(in_.panel, card)
+          else if (in_ && in_.run) Store.run("uwsm-app -- $HOME/.local/bin/" + in_.run)
         }
-      }
-      Card {
-        order: 1; width: desk.unit
-        onClicked: desk.ask("home")
-        Column {
-          id: month
-          x: 14; y: 13; width: parent.width - 28
-          readonly property int weekStart: Store.locale.firstDayOfWeek % 7
-          readonly property date first: { var k = Store.today.split("-"); return new Date(Number(k[0]), Number(k[1]) - 1, 1) }
-          readonly property int blank: (first.getDay() - weekStart + 7) % 7
-          readonly property int days: new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate()
-          readonly property int day: Number(Store.today.split("-")[2])
-          Label { x: 3; height: 19; text: Store.locale.toString(month.first, "MMMM").toUpperCase(); font.pixelSize: 11; font.weight: Font.Bold; color: Look.crit }
-          Grid {
-            columns: 7
-            Repeater {
-              model: 7
-              Label { required property int index; width: month.width / 7; height: 15; horizontalAlignment: Text.AlignHCenter; text: Store.locale.dayName((index + month.weekStart) % 7, Locale.NarrowFormat).toUpperCase(); font.pixelSize: 9; font.weight: Font.DemiBold; color: Look.dim }
-            }
-            Repeater {
-              model: month.blank + month.days
-              Item {
-                required property int index
-                readonly property int n: index - month.blank + 1
-                width: month.width / 7; height: 16.5
-                Rectangle { visible: parent.n === month.day; anchors.centerIn: parent; width: 17; height: 17; radius: 8.5; color: Look.crit }
-                Label { visible: parent.n > 0; anchors.centerIn: parent; text: parent.n; font.pixelSize: 10; font.weight: Font.DemiBold; font.features: ({ tnum: 1 }); color: parent.n === month.day ? "#ffffff" : (parent.index + month.weekStart) % 7 % 6 === 0 ? Look.dim : Look.text }
-              }
-            }
-          }
+        onLiftedChanged: if (lifted) pull = Qt.point(spot.x, spot.y)
+        onPulledTo: function(px, py) { pull = Qt.point(Math.max(-6, Math.min(all.width - width + 6, px)), Math.max(-6, Math.min(all.height - height + 6, py))); desk.over(card, pull.x + width / 2, pull.y + height / 2) }
+        onPutDown: { slide(pull.x, pull.y); if (desk.draft) { var l = desk.draft; Gadgets.arrange(l); desk.draft = null } }
+        Loader {
+          id: body_
+          anchors.fill: parent
+          source: card.kind.file
+          onLoaded: { tall.jump(item.implicitHeight); if (item.seen !== undefined) item.seen = Qt.binding(function() { return desk.bare }); if (card.kind.link) item.link = card.kind.link; if (card.modelData === "assistant") item.held = Qt.binding(function() { return card.held }) }
         }
-      }
-    }
-    Card {
-      id: sky
-      order: 2; width: desk.unit * 2 + desk.gap
-      visible: !!Store.weather
-      onClicked: desk.ask("quick")
-      readonly property var w: Store.weather
-      readonly property var hours: {
-        if (!w || !w.hours) return []
-        var h = Store.now.getHours()
-        return w.hours.filter(function(e) { return e.d > Store.today || (e.d === Store.today && e.h > h) }).slice(0, 5)
-      }
-      Label { x: 18; y: 15; width: 180; text: sky.w ? sky.w.place : ""; font.pixelSize: 14; font.weight: Font.DemiBold }
-      Label { x: 17; y: 32; text: Store.weatherTemp; font.family: Look.display; font.pixelSize: 38; font.weight: Font.Light }
-      Symbol { anchors.right: parent.right; anchors.rightMargin: 18; y: 15; name: Store.weatherName; size: 26; color: Look.warn }
-      Column {
-        anchors.right: parent.right; anchors.rightMargin: 18; y: 47; spacing: 2
-        Label { anchors.right: parent.right; font.pixelSize: 12; font.weight: Font.Medium; text: sky.w ? Store.t("feels").arg(sky.w.feel) : "" }
-        Label { anchors.right: parent.right; font.pixelSize: 12; font.weight: Font.Medium; color: Look.dim; textFormat: Text.PlainText; text: sky.w && sky.w.days[0] ? "↑ " + sky.w.days[0].hi + "°  ↓ " + sky.w.days[0].lo + "°" : "" }
-      }
-      Rectangle { x: 18; y: 87; width: parent.width - 36; height: 1; color: Look.line }
-      Row {
-        x: 10; y: 95; width: parent.width - 20
-        Repeater {
-          model: sky.hours
-          Column {
-            id: hour
-            required property var modelData
-            width: parent.width / Math.max(1, sky.hours.length); spacing: 1
-            Label { width: parent.width; horizontalAlignment: Text.AlignHCenter; font.pixelSize: 10; font.weight: Font.Medium; color: Look.dim; text: hour.modelData.h + " h" }
-            Symbol { width: parent.width; height: 20; name: Store.weatherSymbol(hour.modelData.c, hour.modelData.h); size: 18; color: Number(hour.modelData.r) >= 50 ? "#6db3ff" : Look.warn }
-            Label { width: parent.width; horizontalAlignment: Text.AlignHCenter; font.weight: Font.DemiBold; font.pixelSize: 12; text: hour.modelData.t + "°" }
-          }
-        }
-      }
-    }
-    Card {
-      order: 3; width: desk.unit * 2 + desk.gap; height: 86
-      visible: !!Store.player
-      onClicked: desk.ask("home")
-      Rectangle { x: 14; y: 14; width: 58; height: 58; radius: 14; color: Look.fillHover; Glyph { anchors.fill: parent; text: "󰝚"; font.pixelSize: 24; color: Look.dim } RoundImage { anchors.fill: parent; radius: 14; source: Store.player ? Store.player.trackArtUrl || "" : "" } }
-      Marquee { x: 86; y: 21; width: parent.width - 86 - 128; text: Store.player ? Store.player.trackTitle || "" : ""; size: 13; weight: Font.DemiBold; walking: false }
-      Label { x: 86; y: 43; width: parent.width - 86 - 128; text: Store.player ? Store.player.trackArtist || Store.player.identity : ""; font.pixelSize: 12; color: Look.dim }
-      Row {
-        anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter
-        Repeater { model: [["󰒮", "previous"], [Store.playing ? "󰏤" : "󰐊", "togglePlaying"], ["󰒭", "next"]]; Press { id: act; required property var modelData; width: 36; height: 36; radius: 18; activeFocusOnTab: false; onClicked: if (Store.player) Store.player[modelData[1]](); Glyph { anchors.fill: parent; text: act.modelData[0]; font.pixelSize: act.modelData[1] === "togglePlaying" ? 24 : 19 } } }
+        Connections { target: card.in_; ignoreUnknownSignals: true; function onWanted() { Store.talk(card) } function onWantsKeys() { desk.keys() } function onTypingChanged() { if (!card.in_.typing) desk.typing = false } }
       }
     }
   }

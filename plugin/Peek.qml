@@ -29,6 +29,9 @@ Item {
   }
   function close() { waiting.stop(); leaving.stop(); open = false }
   onBlockedChanged: if (blocked) close()
+  readonly property Item holder: open ? pill : null
+  property Item before: null
+  onHolderChanged: { if (before) before.shownCard = null; before = holder; if (holder) holder.shownCard = pane }
   onOverChanged: if (over) leaving.stop(); else if (open) leaving.restart()
   Timer { id: waiting; property Item item: null; interval: 170; onTriggered: if (!peek.blocked && item && item.peek) { peek.pill = item; body.snap = true; peek.open = true } }
   Timer { id: leaving; interval: 240; onTriggered: if (!peek.over && !(peek.pill && peek.pill.hovered)) peek.open = false }

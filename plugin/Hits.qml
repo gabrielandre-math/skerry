@@ -32,7 +32,8 @@ Item {
           onHoveredChanged: if (hovered) hits.finder.cursor = hit.index
           onClicked: hits.finder.choose(hit.index)
           Image { x: 10; anchors.verticalCenter: parent.verticalCenter; width: 24; height: 24; visible: !!hit.modelData.entry; source: hit.modelData.entry ? Store.iconOf(hit.modelData.entry) : ""; sourceSize.width: 48; sourceSize.height: 48; mipmap: true }
-          Glyph { x: 10; width: 24; height: parent.height; visible: !hit.modelData.entry; text: hit.modelData.glyph || ""; font.pixelSize: 18; color: hits.finder.cursor === hit.index ? Look.accentText : Look.dim }
+          Loader { x: 11; anchors.verticalCenter: parent.verticalCenter; active: hit.modelData.sigil === true; sourceComponent: Sigil { size: 22; draws: false; plain: hits.finder.cursor === hit.index ? Look.accentText : "transparent" } }
+          Glyph { x: 10; width: 24; height: parent.height; visible: !hit.modelData.entry && !hit.modelData.sigil; text: hit.modelData.glyph || ""; font.pixelSize: 18; color: hits.finder.cursor === hit.index ? Look.accentText : Look.dim }
           Label { id: hitName; x: 46; height: parent.height; width: Math.min(implicitWidth, 300); text: hit.modelData.name; font.weight: Font.Medium; color: hits.finder.cursor === hit.index ? Look.accentText : Look.text }
           Label { x: hitName.x + hitName.width + 12; height: parent.height; width: parent.width - x - 12; elide: Text.ElideMiddle; text: hit.modelData.detail; color: hits.finder.cursor === hit.index ? Look.accentText : Look.faint; opacity: hits.finder.cursor === hit.index ? 0.75 : 1 }
         }

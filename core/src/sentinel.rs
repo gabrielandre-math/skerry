@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 const TICK: Duration = Duration::from_secs(15);
 const MINUTE: u64 = 4;
 const GB: f64 = 1073741824.0;
-const GLYPHS: [(&str, &str); 8] = [("memory", "\u{f035b}"), ("cpu", "\u{f0ee0}"), ("disk", "\u{f02ca}"), ("services", "\u{f08bb}"), ("heat", "\u{f050f}"), ("config", "\u{f0493}"), ("boot", "\u{f0954}"), ("update", "\u{f06b0}")];
+const GLYPHS: [(&str, &str); 9] = [("health", "\u{f05f6}"), ("memory", "\u{f035b}"), ("cpu", "\u{f0ee0}"), ("disk", "\u{f02ca}"), ("services", "\u{f08bb}"), ("heat", "\u{f050f}"), ("config", "\u{f0493}"), ("boot", "\u{f0954}"), ("update", "\u{f06b0}")];
 /// The same thing is not said again before this long.
 const QUIET: i64 = 6 * 3600;
 
@@ -301,6 +301,18 @@ impl Watch {
         }
     }
 
+    /// Every program with a name: cores in use and what it holds.
+    fn heaviest(&self) -> Vec<(String, f64, f64)> {
+        let w = words();
+        let mut all: Vec<(String, f64, f64)> = Vec::new();
+        for (unit, g) in groups() {
+            let (cores, held) = (self.units.get(&unit).map_or(0.0, |o| o.hot), weight(&g));
+            if cores < 0.05 && held < 100.0 * 1048576.0 { continue; }
+            let name = app(&w, &unit).name;
+            match all.iter_mut().find(|a| a.0 == name) { Some(a) => { a.1 += cores; a.2 += held; } None => all.push((name, cores, held)) }
+        }
+        all
+    }
     fn disk(&mut self) {
         let Some((total, free)) = load::statvfs(&home()).map(|v| (v.0 as f64, v.1 as f64)) else { return };
         self.free.push_back(free);
@@ -434,18 +446,31 @@ pub fn fell(e: &Entry) {
 /// Runs for as long as the watcher does.
 pub fn watch() {
     let mut w = Watch::default();
+    let mut chief = crate::assistant::Turn::default();
     let cores = unsafe { libc::sysconf(libc::_SC_NPROCESSORS_ONLN) }.max(1) as usize;
     let (chip, _) = load::sensors(cores);
     let pump = load::cooling_files().fans.into_iter().find(|f| f.0.to_lowercase().contains("pump")).map(|f| f.1);
     // The session is still coming up.
     std::thread::sleep(Duration::from_secs(60));
     let mut turn = 0u64;
+    let mut log = crate::history::Log::new(chip.clone());
+    let mut shell = crate::history::Shell::default();
+    let (mut spot, mut still) = (String::new(), Instant::now());
     loop {
-        if let Some(s) = sight() { w.programs(turn, &s); }
+        let full = sight().map(|s| { w.programs(turn, &s); s.full }).unwrap_or(false);
+        let at = hypr("j/cursorpos").unwrap_or_default();
+        if at != spot { (spot, still) = (at, Instant::now()); }
+        let full_line = on("health") && log.look(|| w.heaviest());
+        if full_line {
+            shell.care(!full && still.elapsed() > Duration::from_secs(1500), log.full);
+            // The first hour of a session is not like the rest.
+            if turn > 60 * MINUTE && turn.is_multiple_of(60 * MINUTE) { crate::history::tell(); crate::history::review(); }
+        }
         if turn.is_multiple_of(MINUTE) && on("disk") { w.disk(); }
         if on("heat") { w.heat(chip.as_deref(), pump.as_deref()); }
         if turn % 2 == 1 && on("config") { w.config(); }
         if turn == 8 * MINUTE && on("boot") { boot(); }
+        if turn.is_multiple_of(MINUTE) { chief.minute(); }
         turn += 1;
         std::thread::sleep(TICK);
     }
@@ -507,6 +532,7 @@ pub fn run(args: &[String]) -> i32 {
             guard::notify("", &w.with(if good { "n.restarted" } else { "n.notRestarted" }, unit.trim_end_matches(".service")), "", glyph("services"), 7, &[]);
             i32::from(!good)
         }
+        ["history", ref rest @ ..] => crate::history::run(rest),
         // One look, for the page of the agents and for tests.
         ["look"] => {
             let (total, free) = memory();

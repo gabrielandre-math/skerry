@@ -12,8 +12,11 @@ Item {
   implicitWidth: 0
 
   Desk { screen: root.host.screen; screenName: root.host.screenName }
+  Notice { screen: root.host.screen; screenName: root.host.screenName }
   Veil { screen: root.host.screen; screenName: root.host.screenName }
   DeskMenu { screen: root.host.screen; screenName: root.host.screenName }
+  DeskFiles { screen: root.host.screen; screenName: root.host.screenName }
+  Gallery { screen: root.host.screen; screenName: root.host.screenName }
   // A breath of shade on the wallpaper, so that the menu bar reads over a bright sky.
   PanelWindow {
     screen: root.host.screen
@@ -133,6 +136,7 @@ Item {
       function arrive(from) { for (var i = 0; i < children.length; i++) { var c = children[i].item || children[i]; if (c.arrive) c.arrive(Math.abs((win.flat ? x + c.x + c.width / 2 : y + c.y + c.height / 2) - from)) } }
       Connections { target: win; function onEdgeChanged() { Qt.callLater(function() { group.arrive(win.flat ? (carrying.at.x || win.width / 2) - win.origin.x : (carrying.at.y || win.height / 2) - win.origin.y) }) } }
       Loader { id: aside; active: Look.prefs.clock && !win.bare; visible: active; sourceComponent: face }
+      Loader { active: Services.on && Look.prefs.aide !== false; visible: active; sourceComponent: SideAide { host: facade; place: win.screen ? win.screen.name : "" } }
       SideStatus { host: facade; visible: Look.prefs.status }
       SideLoad { host: facade; visible: Look.prefs.load }
     }

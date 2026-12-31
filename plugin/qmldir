@@ -1,6 +1,9 @@
+ServiceMark 1.0 ServiceMark.qml
+Talk 1.0 Talk.qml
 singleton Store 1.0 Store.qml
 singleton Look 1.0 Look.qml
 Setup 1.0 Setup.qml
+singleton Pace 1.0 Pace.qml
 AppMenu 1.0 AppMenu.qml
 AppPreview 1.0 AppPreview.qml
 AppsIsland 1.0 AppsIsland.qml
@@ -71,3 +74,26 @@ Veil 1.0 Veil.qml
 DeskMenu 1.0 DeskMenu.qml
 Sounds 1.0 Sounds.qml
 TopBar 1.0 TopBar.qml
+singleton Services 1.0 Services.qml
+Sigil 1.0 Sigil.qml
+Aura 1.0 Aura.qml
+Beat 1.0 Beat.qml
+Chip 1.0 Chip.qml
+Link 1.0 Link.qml
+Said 1.0 Said.qml
+Matter 1.0 Matter.qml
+Approval 1.0 Approval.qml
+Aide 1.0 Aide.qml
+PeekAide 1.0 PeekAide.qml
+SideAide 1.0 SideAide.qml
+Notice 1.0 Notice.qml
+Chart 1.0 Chart.qml
+Figure 1.0 Figure.qml
+WeatherPanel 1.0 WeatherPanel.qml
+Teller 1.0 Teller.qml
+Papers 1.0 Papers.qml
+singleton Gadgets 1.0 Gadgets.qml
+Slab 1.0 Slab.qml
+Gallery 1.0 Gallery.qml
+FileFace 1.0 FileFace.qml
+DeskFiles 1.0 DeskFiles.qml

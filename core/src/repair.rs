@@ -302,16 +302,19 @@ pub(crate) fn held() -> bool {
 
 /// How a task is to be done: the shape of the answer, how much is allowed ("write" changes files, "look" sees the system and
 /// the web, "glance" only searches the web, "read" has nothing but what it was given), and what to look at.
-pub(crate) struct Way<'a> { pub shape: &'a str, pub mode: &'a str, pub picture: Option<PathBuf>, pub limit: Duration, pub step: &'a (dyn Fn(&str) + Sync) }
+pub(crate) struct Way<'a> { pub shape: &'a str, pub mode: &'a str, pub picture: Option<PathBuf>, pub limit: Duration, pub step: &'a (dyn Fn(&str) + Sync),
+    /// Words that go along for this task alone.
+    pub extra: &'a [String] }
 
 /// What the agent is at, from one line of its log.
 fn step_of(line: &str) -> Option<&'static str> {
     let e: Value = serde_json::from_str(line).ok()?;
-    let listed = match e["item"]["type"].as_str().unwrap_or("") { "command_execution" => Some("look"), "file_change" => Some("change"), "web_search" => Some("web"), "reasoning" => Some("think"), "agent_message" => Some("write"), _ => None };
+    let listed = match e["item"]["type"].as_str().unwrap_or("") { "command_execution" | "tool_call" => Some("look"), "mcp_tool_call" => Some("service"), "file_change" => Some("change"), "web_search" => Some("web"), "reasoning" => Some("think"), "agent_message" => Some("write"), _ => None };
     listed.or_else(|| e["message"]["content"].as_array()?.iter().rev().find_map(|c| match (c["type"].as_str()?, c["name"].as_str().unwrap_or("")) {
         ("tool_use", "Edit" | "Write") => Some("change"),
         ("tool_use", "WebSearch" | "WebFetch") => Some("web"),
         ("tool_use", "StructuredOutput") => Some("write"),
+        ("tool_use", n) if n.starts_with("mcp__") => Some("service"),
         ("tool_use", _) => Some("look"),
         ("thinking", _) => Some("think"),
         _ => None,
@@ -338,11 +341,14 @@ pub(crate) fn work(who: &Member, dir: &Path, desk: &Path, all: &[PathBuf], ask: 
         };
     };
     add(&mut c, &how["run"]);
+    // The services an account is connected to stay shut, except for the tasks that are about them.
+    if way.mode == "link" { crate::assistant::wait(&mut c, how); } else { add(&mut c, &how["closed"]); }
+    c.args(who.sized());
     add(&mut c, &how["modes"][way.mode]);
     if way.picture.is_some() { add(&mut c, &how["picture"]); }
     add(&mut c, &how["then"]);
     // Its own settings stay out (tools and permissions meant for a person at the keyboard), except the ones named here.
-    if let Some(file) = how["settings"]["file"].as_str() {
+    if who.size.is_empty() && let Some(file) = how["settings"]["file"].as_str() {
         let conf = read(&who.settings().join(file).to_string_lossy());
         let own = |k: &str| conf.lines().take_while(|l| !l.starts_with('[')).find_map(|l| Some(l.strip_prefix(k)?.trim_start().strip_prefix('=')?.trim().trim_matches('"').to_string()));
         for s in how["settings"]["keep"].as_array().into_iter().flatten() {
@@ -352,12 +358,15 @@ pub(crate) fn work(who: &Member, dir: &Path, desk: &Path, all: &[PathBuf], ask: 
     for r in all {
         c.arg("--add-dir").arg(r);
     }
+    c.args(way.extra);
     c.arg("--").arg(ask);
     // Straight to a file, so that what was done is known even when the work is cut short.
     c.stdin(std::process::Stdio::null()).stdout(std::fs::File::create(&log).ok()?).stderr(std::fs::File::create(dir.join("log.err")).ok()?);
     let mut child = c.spawn().ok()?;
     let end = std::time::Instant::now() + way.limit;
-    let (mut seen, mut at) = (0usize, "");
+    let (mut seen, mut at, mut asked) = (0usize, "", 0usize);
+    // A small question that keeps asking is stopped with what it already has.
+    let most = if way.mode == "link" { crate::assistant::calls(&who.size) + 4 } else { usize::MAX };
     loop {
         match child.try_wait() {
             Ok(Some(_)) => break,
@@ -366,12 +375,17 @@ pub(crate) fn work(who: &Member, dir: &Path, desk: &Path, all: &[PathBuf], ask: 
         }
         let size = std::fs::metadata(&log).map_or(0, |m| m.len() as usize);
         if size > seen {
-            let now = read(&log.to_string_lossy()).get(seen..).and_then(|t| t.lines().filter_map(step_of).last());
+            let new = read(&log.to_string_lossy()).get(seen..).unwrap_or("").to_string();
+            let now = new.lines().filter_map(step_of).last();
+            asked += new.lines().filter(|l| l.contains("\"item.completed\"") && l.contains("\"mcp_tool_call\"") || l.contains("\"tool_use\"") && l.contains("\"mcp__")).count();
             seen = size;
+            if asked > most { let _ = child.kill(); let _ = child.wait(); break; }
             if let Some(s) = now.filter(|s| *s != at) { at = s; (way.step)(s); }
         }
     }
-    let v = if how["answer"] == "file" { load(&answer) } else {
+    let v = if how["answer"] == "file" && !answer.exists() {
+        read(&log.to_string_lossy()).lines().rev().filter_map(|l| serde_json::from_str::<Value>(l).ok()).filter(|e| e["item"]["type"] == "agent_message").find_map(|e| serde_json::from_str::<Value>(e["item"]["text"].as_str()?).ok().filter(Value::is_object)).unwrap_or(Value::Null)
+    } else if how["answer"] == "file" { load(&answer) } else {
         let last = read(&log.to_string_lossy()).lines().rev().filter_map(|l| serde_json::from_str::<Value>(l).ok()).find(|e| e["type"] == "result").unwrap_or(Value::Null);
         if last["structured_output"].is_object() { last["structured_output"].clone() } else { serde_json::from_str(last["result"].as_str().unwrap_or("")).unwrap_or(Value::Null) }
     };
@@ -522,7 +536,7 @@ fn tell(title: &str, body: &str, actions: &[Vec<String>], seconds: u32) {
 
 fn repair(job: &Value) {
     let Some(who) = agent(job["hand"] == true) else { return };
-    let (id, by) = (who.provider.clone(), who.name.clone());
+    let (id, by) = (who.provider.clone(), who.told());
     let w = words();
     let (pid, title, at) = (text(job, "pid"), text(job, "title"), now());
     let safe: String = title.chars().map(|c| if c.is_ascii_alphanumeric() { c.to_ascii_lowercase() } else { '-' }).take(24).collect();
@@ -543,7 +557,7 @@ fn repair(job: &Value) {
     tidy(&dir);
     let was = health();
     let lang = if w.get("g.code") == "pt_BR" { "Brazilian Portuguese" } else { "English" };
-    let answer = work(&who, &dir, &desk, &all, &request(&all, lang), &Way { shape: SHAPE, mode: "write", picture: None, limit: Duration::from_secs(3000), step: &|_| () });
+    let answer = work(&who, &dir, &desk, &all, &request(&all, lang), &Way { shape: SHAPE, mode: "write", picture: None, limit: Duration::from_secs(3000), step: &|_| (), extra: &[] });
     let mut done = load(&base().join("done.json"));
     if !done.is_object() { done = json!({}); }
     let key = mark(job);

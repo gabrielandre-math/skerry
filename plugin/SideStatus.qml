@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell.Hyprland
 import Quickshell.Services.UPower
 import "."
 
@@ -6,8 +7,9 @@ import "."
 SideIsland {
   id: root
   property bool panelOpen: false
+  property bool skyOpen: false
   spacing: bare ? 15 : 10
-  lit: panelOpen
+  lit: panelOpen || skyOpen
   peek: Component { PeekStatus {} }
   onClicked: function(mouse) {
     if (mouse.button === Qt.RightButton) Store.toggleMute()
@@ -17,7 +19,8 @@ SideIsland {
   onWheel: function(event) { Store.setVolume(Store.volume + (event.angleDelta.y > 0 ? 0.05 : -0.05)) }
   Connections {
     target: Store
-    function onPanelRequested(panel, screen) { if (panel === "quick" && screen === root.host.screenName) root.panelOpen = !root.panelOpen }
+    function onNearing(what) { if (Hyprland.focusedMonitor && Hyprland.focusedMonitor.name === root.host.screenName) { if (what === "quick") panel.warm(); else if (what === "weather") sky.warm() } }
+    function onPanelRequested(which, screen) { if (screen !== root.host.screenName) return; if (which === "quick") root.panelOpen = !root.panelOpen; else if (which === "weather") root.skyOpen = !root.skyOpen }
   }
 
   Line {
@@ -32,5 +35,6 @@ SideIsland {
   Symbol { visible: Store.dnd; name: "moon"; size: root.bare ? 16 : 17; lively: true; color: root.inkDim }
   Label { visible: UPower.displayDevice && UPower.displayDevice.isLaptopBattery; text: UPower.displayDevice ? Math.round(UPower.displayDevice.percentage * 100) + "%" : ""; font.pixelSize: root.bare ? 13 : 11; color: root.inkDim }
 
-  LazyPanel { host: root.host; anchorItem: root.glass; open: root.panelOpen; source: "QuickPanel.qml"; onDismissed: root.panelOpen = false }
+  LazyPanel { id: panel; host: root.host; anchorItem: root.glass; open: root.panelOpen; source: "QuickPanel.qml"; onDismissed: root.panelOpen = false }
+  LazyPanel { id: sky; host: root.host; anchorItem: root.glass; open: root.skyOpen; source: "WeatherPanel.qml"; onDismissed: root.skyOpen = false }
 }

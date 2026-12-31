@@ -46,6 +46,11 @@ Item {
     found.sort(function(a, b) { return b.s - a.s })
     found.slice(0, 5).forEach(function(x) { out.push({ group: "apps", entry: x.e, name: x.e.name, detail: x.e.genericName || "", run: function() { Store.launch(x.e) } }) })
     files.forEach(function(f) { out.push({ group: "files", glyph: /\/$/.test(f) ? "󰉋" : "󰈔", name: f.replace(/\/$/, "").split("/").pop(), detail: f.replace(Store.home, "~"), run: function() { Quickshell.execDetached(["xdg-open", f]) } }) })
+    // What reads as a question or an order goes to the assistant first; a name still finds a program.
+    if (Services.on) {
+      var words = query.split(/\s+/).length, mine = { group: "assistant", sigil: true, name: query, detail: Store.t("as.ask"), run: function() { Services.send(finder.query); Store.talk() } }
+      if (value === null && (/\?$/.test(query) || words > 3 || (words > 2 && !out.length))) out.unshift(mine); else if (query.length > 2) out.push(mine)
+    }
     out.push({ group: "web", glyph: "󰖟", name: query, detail: Store.t("web.search"), run: function() { finder.web((/^https:\/\//.test(Look.prefs.search || "") ? Look.prefs.search : Look.defaults.search) + encodeURIComponent(finder.query)) } })
     return out
   }

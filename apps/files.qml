@@ -16,6 +16,8 @@ ShellRoot {
   Follow {}
   Words { id: strings; directory: Qt.resolvedUrl("i18n") }
   function t(k) { return strings.t(k) }
+  // There is somebody to ask about a file only while the assistant is on.
+  readonly property bool aide: !!Look.prefs.assistant && Look.prefs.assistant.on === true && (Look.prefs.assistant.hands || []).length > 0
 
   Renew { keep: ({ tabs: app.tabs, current: app.current }); busy: work.running || app.renaming !== ""; onRestored: function(k) { app.tabs = k.tabs; app.current = k.current } }
   // ---- tabs and places
@@ -159,6 +161,11 @@ ShellRoot {
   }
   function takeBack() { if (!undo.length) return; var u = undo[undo.length - 1]; undo = undo.slice(0, -1); run(u, function() { say(t("undone")) }, true) }
   function remove() { if (paths.length && !inTrash) run(["trash"].concat(paths), function() { app.say(app.t("trashed")) }) }
+  // For good: it is asked first, and there is no way back.
+  property var doomed: []
+  function erase(list) { if (inTrash && list.length) doomed = list }
+  function erased() { var l = doomed; doomed = []; if (l.length) run(["erase"].concat(l), function() { app.say(app.t("erased")) }) }
+  function empty() { erase(entries.map(function(e) { return e.path })) }
   function create(kind) { run([kind, path, kind === "folder" ? t("new.folder") : t("new.file") + ".txt"], function(r) { app.wanted = r.made[0]; app.renameSoon = r.made[0] }) }
   property string renameSoon: ""
   property string renaming: ""
@@ -322,6 +329,7 @@ ShellRoot {
         Tool { glyph: "󰘎"; tip: app.t("rename"); can: app.paths.length === 1 && !app.inTrash; onClicked: app.renaming = app.paths[0] }
         Tool { visible: !app.inTrash; glyph: "󰩺"; tip: app.t("delete"); can: app.paths.length > 0; onClicked: app.remove() }
         Tool { visible: app.inTrash; glyph: "󰦛"; tip: app.t("restore"); can: app.paths.length > 0; onClicked: app.run(["restore"].concat(app.paths)) }
+        Tool { visible: app.inTrash; glyph: "󰩹"; tip: app.t("empty.trash"); can: app.entries.length > 0; onClicked: app.empty() }
         Tool { visible: root.width > 700; glyph: "󰞷"; tip: app.t("terminal"); onClicked: app.terminal() }
         Tool { visible: root.width > 770; glyph: "󰕌"; tip: app.t("undo"); can: app.undo.length > 0; onClicked: app.takeBack() }
       }
@@ -505,7 +513,7 @@ ShellRoot {
         Drag.proposedAction: Qt.CopyAction
         Drag.onDragFinished: Drag.active = false
         readonly property string load: (entry.on ? app.paths : [modelData.path]).map(app.uri).join("\r\n")
-        Drag.mimeData: ({ "text/uri-list": load, "text/plain": load })
+        Drag.mimeData: ({ "text/uri-list": load, "text/plain": load, "application/x-skerry-files": "1" })
         MouseArea {
           id: over
           property point from
@@ -540,7 +548,8 @@ ShellRoot {
       function land(d, where) {
         var list = d.urls.map(function(u) { return decodeURIComponent(String(u).replace(/^file:\/\//, "")) }).filter(function(p) { return p.charAt(0) === "/" })
         if (!list.length) return
-        var own = d.source !== null
+        // What comes from the desktop or from another window of this program moves, as it does here.
+        var own = d.source !== null || d.formats.indexOf("application/x-skerry-files") >= 0
         app.run([own && !(d.modifiers & Qt.ControlModifier) ? "move" : "copy", where].concat(list))
         d.accept(Qt.CopyAction)
       }
@@ -626,20 +635,46 @@ ShellRoot {
       function along() { if (!quick.open) return; if (app.single) quick.follow(app.single); else if (!app.paths.length) quick.close() }
 
       function groundMenu(x, y) {
-        if (app.inTrash) return
+        if (app.inTrash) { if (app.entries.length) menu.show(x, y, [["󰒆", app.t("selectAll"), function() { var c = {}; app.shown.forEach(function(e) { c[e.path] = true }); app.chosen = c }], null, ["󰩺", app.t("empty.trash"), app.empty]]); return }
         menu.show(x, y, [["󰮝", app.t("new.folder"), function() { app.create("folder") }], ["󰻭", app.t("new.file"), function() { app.create("file") }], null, ["󰆒", app.t("paste"), function() { taking.running = true }], ["󰒆", app.t("selectAll"), function() { var c = {}; app.shown.forEach(function(e) { c[e.path] = true }); app.chosen = c }], ["󰞷", app.t("terminal"), app.terminal]])
       }
       function entryMenu(x, y, i) {
         var e = app.shown[i], one = app.paths.length === 1, l = []
-        if (app.inTrash) { menu.show(x, y, [["󰦛", app.t("restore"), function() { app.run(["restore"].concat(app.paths)) }]]); return }
+        if (app.inTrash) { menu.show(x, y, [["󰦛", app.t("restore"), function() { app.run(["restore"].concat(app.paths)) }], null, ["󰩺", app.t("erase"), function() { app.erase(app.paths) }], ["󰩹", app.t("empty.trash"), app.empty]]); return }
         if (one) l.push(["󰏌", app.t("open"), function() { app.openAt(i) }])
         if (one) l.push(["󰈈", app.t("p.look"), function() { quick.toggle(e) }])
         if (one && e.dir) l.push(["󰓩", app.t("openTab"), function() { app.openTab(e.path) }])
         if (l.length) l.push(null)
         l.push(["󰆐", app.t("cut"), function() { app.carry(true) }], ["󰆏", app.t("copy"), function() { app.carry(false) }])
         if (one) l.push(["󰌹", app.t("copyPath"), function() { Quickshell.clipboardText = e.path }], ["󰘎", app.t("rename"), function() { app.renaming = e.path }])
+        if (app.aide) l.push(null, ["󰭹", app.t("ask"), function() { Quickshell.execDetached([app.home + "/.local/bin/skerry-ask", "files"].concat(app.paths)) }])
         l.push(null, ["󰩺", app.t("delete"), app.remove])
         menu.show(x, y, l)
+      }
+      // ---- the question before what cannot be undone
+      Rectangle {
+        id: asked
+        anchors.fill: parent; z: 40; visible: opacity > 0; opacity: app.doomed.length ? 1 : 0; color: Qt.rgba(0, 0, 0, 0.4); Behavior on opacity { NumberAnimation { duration: 140 } }
+        onVisibleChanged: if (visible) no.forceActiveFocus(); else root.forceActiveFocus()
+        property int n: 0
+        Connections { target: app; function onDoomedChanged() { if (app.doomed.length) asked.n = app.doomed.length } }
+        MouseArea { anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.AllButtons; onClicked: app.doomed = []; onWheel: function(w) { w.accepted = true } }
+        Rectangle {
+          anchors.centerIn: parent; width: 380; height: words.height + 104; radius: 22; color: Look.solid; border.width: 1; border.color: Look.line; scale: rise.value
+          Spring { id: rise; target: app.doomed.length ? 1 : 0.94; frequency: 26; damping: 0.7 }
+          MouseArea { anchors.fill: parent }
+          Column {
+            id: words
+            x: 24; y: 24; width: parent.width - 48; spacing: 8
+            Label { width: parent.width; wrapMode: Text.WordWrap; font.pixelSize: 16; font.weight: Font.DemiBold; text: asked.n === 1 ? app.t("erase.one") : app.t("erase.many").arg(asked.n) }
+            Label { width: parent.width; wrapMode: Text.WordWrap; elide: Text.ElideNone; color: Look.dim; text: app.t("erase.note") }
+          }
+          Row {
+            anchors.right: parent.right; anchors.rightMargin: 20; anchors.bottom: parent.bottom; anchors.bottomMargin: 20; spacing: 8
+            Press { id: no; width: noWord.implicitWidth + 32; height: 36; radius: 18; base: Look.fill; onClicked: app.doomed = []; Keys.onEscapePressed: app.doomed = []; Label { id: noWord; anchors.centerIn: parent; text: app.t("cancel"); font.weight: Font.Medium } }
+            Press { width: yesWord.implicitWidth + 32; height: 36; radius: 18; base: Look.crit; hover: Qt.darker(Look.crit, 1.1); onClicked: app.erased(); Keys.onEscapePressed: app.doomed = []; Label { id: yesWord; anchors.centerIn: parent; text: app.t("erase"); font.weight: Font.DemiBold; color: "#ffffff" } }
+          }
+        }
       }
       MouseArea { anchors.fill: parent; visible: menu.visible; acceptedButtons: Qt.AllButtons; onPressed: menu.close() }
       Item {

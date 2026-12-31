@@ -38,7 +38,8 @@ FrameAnimation {
     if (dt <= 0) return
     var x = value - target
     var pace = frequency * Look.prefs.speed
-    var damp = Look.prefs.calm ? Math.max(damping, 0.985) : damping
+    // At 1 the solution below divides by nothing.
+    var damp = Math.min(0.9999, Look.prefs.calm ? Math.max(damping, 0.985) : damping)
     var decay = damp * pace
     var wd = pace * Math.sqrt(1 - damp * damp)
     var e = Math.exp(-decay * dt)

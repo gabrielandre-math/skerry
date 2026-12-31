@@ -136,6 +136,7 @@ Column {
   function owner(duty) {
     var own = (Look.prefs.duties || {})[duty]
     if (own) return own
+    if (Services.on) return "assistant"
     if (duty === "crashes") { var r = Look.prefs.repairAgent || "off"; return r === "off" ? "off" : inUse(r === "main" ? main : r) }
     return duty === "ask" ? inUse(main) : asked.indexOf(duty) >= 0 ? owner("ask") : "off"
   }
@@ -145,7 +146,7 @@ Column {
   function watches(duty) { return (Look.prefs.watch || {})[duty] !== false }
   function watch(duty, yes) { var w = Object.assign({}, Look.prefs.watch); w[duty] = yes; Look.choose("watch", w) }
   // The account that looks into something, for the line under it.
-  function whoFor(duty) { var k = owner(duty), c = cards.find(function(c) { return c.key === k }); return c && !called(k) ? c : null }
+  function whoFor(duty) { var k = owner(duty), c = cards.find(function(c) { return c.key === k }); return k === "assistant" ? { title: Services.conf.name || t("as.name"), name: "", plan: "" } : c && !called(k) ? c : null }
   // The notices come from the same service that opens programs again after a crash.
   property bool guarded: true
   FileView { path: page.home + "/.config/systemd/user/omarchy-crash-watch.service.d/skerry.conf"; printErrors: false; onLoaded: page.guarded = true; onLoadFailed: page.guarded = false }
@@ -164,72 +165,24 @@ Column {
     }
   }
 
-  component Head: Label { height: 34; leftPadding: 4; font.pixelSize: 12; color: Look.dim; verticalAlignment: Text.AlignBottom; bottomPadding: 6 }
-  component Plain: Label { font.pixelSize: 11; color: Look.dim }
-  component Button: Press {
-    id: button
-    property string text: ""
-    width: word.implicitWidth + 28; height: 34; radius: 10; base: Look.fillHover; hover: Qt.lighter(Look.fillHover, 1.2)
-    Label { id: word; anchors.centerIn: parent; text: button.text; font.pixelSize: 12 }
-  }
-  component Logo: Item {
-    id: logo
-    property var agent: null
-    width: 26; height: 26
-    Image { visible: !letter.visible; anchors.fill: parent; source: logo.agent && logo.agent.logo ? "file://" + logo.agent.logo : ""; sourceSize: Qt.size(96, 96); fillMode: Image.PreserveAspectFit; smooth: true; mipmap: true }
-    Glyph { id: letter; visible: !!logo.agent && !!logo.agent.mark; anchors.centerIn: parent; text: logo.agent && logo.agent.mark || ""; font.family: "omarchy"; font.pixelSize: logo.height * 0.92 }
-  }
-  // One agent among several for the same job.
-  component Pick: Press {
-    id: pick
-    property var agent: null
-    property string text: agent ? agent.name : ""
-    property bool on: false
-    property bool able: true
-    width: line.width + 24; height: 36; radius: 10; opacity: able ? 1 : 0.4; enabled: able
-    base: on ? Look.fillHover : "transparent"; hover: on ? Look.fillHover : Look.fill
-    Rectangle { anchors.fill: parent; radius: 10; color: "transparent"; border.width: pick.on ? 1.5 : 1; border.color: pick.on ? Look.accent : Look.line; Behavior on border.color { ColorAnimation { duration: 140 } } }
-    Row {
-      id: line
-      anchors.centerIn: parent; spacing: 8
-      Logo { visible: !!pick.agent; width: 17; height: 17; anchors.verticalCenter: parent.verticalCenter; agent: pick.agent }
-      Label { text: pick.text; color: pick.on ? Look.text : Look.dim; anchors.verticalCenter: parent.verticalCenter }
-    }
-  }
-  component Tick: Press {
-    id: tick
-    property string text: ""
-    property bool on: false
-    height: 32; radius: 9; hover: Look.fillHover
-    Rectangle {
-      x: 6; anchors.verticalCenter: parent.verticalCenter; width: 17; height: 17; radius: 5; color: tick.on ? Look.accent : "transparent"; border.width: tick.on ? 0 : 1.5; border.color: Look.faint
-      Behavior on color { ColorAnimation { duration: 120 } }
-      Glyph { anchors.centerIn: parent; text: "󰄬"; font.pixelSize: 13; color: Look.accentText; scale: pop.value; Spring { id: pop; target: tick.on ? 1 : 0; frequency: 32; damping: 0.6 } }
-    }
-    Label { x: 31; width: parent.width - 34; elide: Text.ElideRight; height: parent.height; font.pixelSize: 12; color: tick.on ? Look.text : Look.dim; text: tick.text }
-  }
-  component Toggle: Press {
-    id: toggle
-    property bool on: false
-    width: 46; height: 28; radius: 14; base: on ? Look.accent : Look.fillHover; hover: on ? Look.accent : Look.fillHover
-    Rectangle { y: 4; width: 20; height: 20; radius: 10; x: knob.value; color: toggle.on ? Look.accentText : Look.text }
-    Spring { id: knob; target: toggle.on ? 22 : 4; frequency: 34; damping: 0.7; rest: 0.05 }
-  }
   component Board: Rectangle {
     default property alias body: inside.data
     width: parent ? parent.width : 0; height: inside.height + 28; radius: 12; color: Look.fill
     Column { id: inside; x: 16; y: 14; width: parent.width - 32; spacing: 12 }
   }
 
+  // ---- the one the person talks to
+  Assistant { visible: page.facts !== null; width: parent.width; page: page }
+
   // ---- signed in
-  Head { text: page.t("on") }
+  Pieces.Head { text: page.t("on") }
   Rectangle {
     visible: page.facts !== null && !page.linked.length
     width: parent.width; height: 74; radius: 12; color: Look.fill
     Column {
       x: 16; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 32; spacing: 4
       Label { text: page.t("none"); font.weight: Font.DemiBold }
-      Plain { width: parent.width; text: page.t("none.note") }
+      Pieces.Plain { width: parent.width; text: page.t("none.note") }
     }
   }
   Repeater {
@@ -242,16 +195,18 @@ Column {
       readonly property bool waiting: page.busy === agent.id
       readonly property bool works: page.able.indexOf(agent.id) >= 0 && agent.state === "on"
       readonly property bool only: page.called(key)
+      // It works for the assistant, which is who things are given to.
+      readonly property bool hand: Services.on && Services.conf.hands.indexOf(key) >= 0
       width: page.width; height: body.height + 28; radius: 12; color: Look.fill
-      Logo { x: 16; y: 16; agent: card.agent }
-      Button {
+      Pieces.Logo { x: 16; y: 16; agent: card.agent }
+      Pieces.Button {
         id: again
         anchors.right: parent.right; anchors.rightMargin: 12; y: 12
         visible: !!card.agent.login && !card.waiting; text: page.t("again")
         base: card.agent.state === "lapsed" ? Look.fillHover : "transparent"
         onClicked: page.join(card.agent)
       }
-      Plain { visible: card.waiting; anchors.right: parent.right; anchors.rightMargin: 16; y: 12; height: 34; font.pixelSize: 12; text: page.t("waiting") }
+      Pieces.Plain { visible: card.waiting; anchors.right: parent.right; anchors.rightMargin: 16; y: 12; height: 34; font.pixelSize: 12; text: page.t("waiting") }
       Column {
         id: body
         x: 58; y: 14; width: parent.width - 58 - 16; spacing: 12
@@ -262,12 +217,13 @@ Column {
             Label { id: name; text: card.agent.title || card.agent.name; font.pixelSize: 14; font.weight: Font.DemiBold }
             Label { height: name.height; font.pixelSize: 12; color: Look.dim; text: card.agent.plan || "" }
           }
-          Plain {
+          Pieces.Plain {
             width: parent.width; color: card.agent.state === "lapsed" ? Look.warn : Look.dim
             text: {
               if (card.agent.state === "lapsed") return page.t("lapsed")
               var does = []
               if (page.main === card.agent.id && card.agent.inUse) does.push(page.t("does.main"))
+              if (card.hand) does.push(page.t("does.hand").replace("%1", Services.conf.name || page.t("as.name")))
               if (card.agent.second) does.push(card.agent.name)
               if (!does.length) does.push(page.t("does.none"))
               return does.join(", ")
@@ -295,24 +251,24 @@ Column {
                 Spring { id: grow; target: limit.says.used; frequency: 18; damping: 0.9; rest: 0.002 }
               }
               Label { x: track.x + track.width + 10; width: 40; height: 16; horizontalAlignment: Text.AlignRight; font.pixelSize: 12; font.features: ({ tnum: 1 }); text: Math.round(limit.says.used * 100) + "%" }
-              Plain { x: limit.slim ? limit.edge : parent.width - width; y: limit.slim ? 16 : 0; width: limit.slim ? parent.width - x : 166; height: 16; horizontalAlignment: limit.slim ? Text.AlignLeft : Text.AlignRight; text: limit.says.until ? page.t("renews").replace("%1", page.moment(limit.says.until)) : "" }
+              Pieces.Plain { x: limit.slim ? limit.edge : parent.width - width; y: limit.slim ? 16 : 0; width: limit.slim ? parent.width - x : 166; height: 16; horizontalAlignment: limit.slim ? Text.AlignLeft : Text.AlignRight; text: limit.says.until ? page.t("renews").replace("%1", page.moment(limit.says.until)) : "" }
             }
           }
-          Plain { visible: card.agent.stale > 0; text: page.t("stale").replace("%1", page.moment(card.agent.stale)) }
+          Pieces.Plain { visible: card.agent.stale > 0; text: page.t("stale").replace("%1", page.moment(card.agent.stale)) }
         }
         // What this account takes care of. Each thing belongs to one account: picking it here takes it from the other.
         Column {
-          visible: card.works; width: parent.width; spacing: 10
+          visible: card.works && !card.hand; width: parent.width; spacing: 10
           Rectangle { width: parent.width; height: 1; color: Look.line }
           Item {
             width: parent.width; height: 34
             Label { height: parent.height; text: page.t(card.only ? "called" : "alone") }
             Segments { id: way; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; options: [["alone", page.t("alone.short")], ["called", page.t("called.short")]]; value: card.only ? "called" : "alone"; onChosen: function(to) { page.callOnly(card.key, to === "called") } }
           }
-          Plain { visible: card.only; width: parent.width; wrapMode: Text.Wrap; text: page.t("called.note") }
-          Grid { id: boxes; visible: !card.only; width: parent.width; columns: Math.max(2, Math.floor(width / 142)); columnSpacing: 4; rowSpacing: 2; Repeater { model: page.alone; Tick { width: (boxes.width - (boxes.columns - 1) * 4) / boxes.columns; required property string modelData; text: page.t("duty." + modelData); on: page.owner(modelData) === card.key; onClicked: page.assign(modelData, card.key) } } }
-          Plain { text: page.t("asked") }
-          Grid { id: calls; width: parent.width; columns: boxes.columns; columnSpacing: 4; rowSpacing: 2; Repeater { model: page.asked; Tick { width: (calls.width - (calls.columns - 1) * 4) / calls.columns; required property string modelData; text: page.t("duty." + modelData); on: page.owner(modelData) === card.key; onClicked: page.assign(modelData, card.key) } } }
+          Pieces.Plain { visible: card.only; width: parent.width; wrapMode: Text.Wrap; text: page.t("called.note") }
+          Grid { id: boxes; visible: !card.only; width: parent.width; columns: Math.max(2, Math.floor(width / 142)); columnSpacing: 4; rowSpacing: 2; Repeater { model: page.alone; Pieces.Tick { width: (boxes.width - (boxes.columns - 1) * 4) / boxes.columns; required property string modelData; text: page.t("duty." + modelData); on: page.owner(modelData) === card.key; onClicked: page.assign(modelData, card.key) } } }
+          Pieces.Plain { text: page.t("asked") }
+          Grid { id: calls; width: parent.width; columns: boxes.columns; columnSpacing: 4; rowSpacing: 2; Repeater { model: page.asked; Pieces.Tick { width: (calls.width - (calls.columns - 1) * 4) / calls.columns; required property string modelData; text: page.t("duty." + modelData); on: page.owner(modelData) === card.key; onClicked: page.assign(modelData, card.key) } } }
         }
       }
     }
@@ -324,37 +280,37 @@ Column {
     Column {
       x: 16; anchors.verticalCenter: parent.verticalCenter; width: parent.width - more.width - 44; spacing: 3
       Label { text: page.t("more") }
-      Plain { width: parent.width; text: page.t(page.busy.charAt(0) === "+" ? "waiting" : "more.note") }
+      Pieces.Plain { width: parent.width; text: page.t(page.busy.charAt(0) === "+" ? "waiting" : "more.note") }
     }
     Row {
       id: more
       anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter; spacing: 6
-      Repeater { model: page.linked.filter(function(a) { return page.able.indexOf(a.id) >= 0 }); Button { required property var modelData; enabled: page.busy === ""; opacity: enabled ? 1 : 0.5; text: modelData.name; onClicked: page.terminal("+" + modelData.id, page.home + "/.local/share/skerry/skerry-core team account " + modelData.id) } }
+      Repeater { model: page.linked.filter(function(a) { return page.able.indexOf(a.id) >= 0 }); Pieces.Button { required property var modelData; enabled: page.busy === ""; opacity: enabled ? 1 : 0.5; text: modelData.name; onClicked: page.terminal("+" + modelData.id, page.home + "/.local/share/skerry/skerry-core team account " + modelData.id) } }
     }
   }
 
-  Plain { visible: page.linked.some(function(a) { return page.able.indexOf(a.id) >= 0 }); width: parent.width; leftPadding: 4; topPadding: 2; wrapMode: Text.Wrap; text: page.t("sent") }
+  Pieces.Plain { visible: page.linked.some(function(a) { return page.able.indexOf(a.id) >= 0 }); width: parent.width; leftPadding: 4; topPadding: 2; wrapMode: Text.Wrap; text: page.t("sent") }
 
   // ---- what each one is for
-  Head { visible: page.facts !== null; text: page.t("roles") }
+  Pieces.Head { visible: page.facts !== null; text: page.t("roles") }
   Board {
     visible: page.facts !== null
     Column {
       width: parent.width; spacing: 3
       Label { text: page.t("main") }
-      Plain { width: parent.width; text: page.t("main.note") }
+      Pieces.Plain { width: parent.width; text: page.t("main.note") }
     }
     Flow {
       width: parent.width; spacing: 8; visible: page.ready.length > 0
-      Pick { visible: page.main === "local"; agent: page.local; on: true }
-      Repeater { model: page.ready.length; Pick { required property int index; agent: page.ready[index] || null; on: !!agent && page.main === agent.id; onClicked: page.lead(agent.id) } }
+      Pieces.Pick { visible: page.main === "local"; agent: page.local; on: true }
+      Repeater { model: page.ready.length; Pieces.Pick { required property int index; agent: page.ready[index] || null; on: !!agent && page.main === agent.id; onClicked: page.lead(agent.id) } }
     }
-    Plain { visible: !page.ready.length; text: page.t("main.nobody") }
+    Pieces.Plain { visible: !page.ready.length; text: page.t("main.nobody") }
   }
-  Head { visible: page.facts !== null; text: page.t("watch") }
+  Pieces.Head { visible: page.facts !== null; text: page.t("watch") }
   Board {
     visible: page.facts !== null
-    Plain { width: parent.width; wrapMode: Text.Wrap; text: page.t(page.guarded ? "watch.note" : "watch.away") }
+    Pieces.Plain { width: parent.width; wrapMode: Text.Wrap; text: page.t(page.guarded ? "watch.note" : "watch.away") }
     Column {
       visible: page.guarded; width: parent.width
       Repeater {
@@ -369,16 +325,16 @@ Column {
           Column {
             anchors.verticalCenter: parent.verticalCenter; width: parent.width - 60; spacing: 2
             Label { text: page.t("duty." + guard.modelData) }
-            Plain { width: parent.width; text: page.t("watch." + guard.modelData) + (guard.helper && page.watches(guard.modelData) ? ", " + page.t("watch.by").replace("%1", guard.helper.title + (guard.helper.title === guard.helper.name && guard.helper.plan ? " " + guard.helper.plan : "")) : "") }
+            Pieces.Plain { width: parent.width; text: page.t("watch." + guard.modelData) + (guard.helper && page.watches(guard.modelData) ? ", " + page.t("watch.by").replace("%1", guard.helper.title + (guard.helper.title === guard.helper.name && guard.helper.plan ? " " + guard.helper.plan : "")) : "") }
           }
-          Toggle { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; on: page.watches(guard.modelData); onClicked: page.watch(guard.modelData, !on) }
+          Pieces.Toggle { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; on: page.watches(guard.modelData); onClicked: page.watch(guard.modelData, !on) }
         }
       }
     }
     Flow {
       visible: page.hushed.length > 0; width: parent.width; spacing: 8
-      Plain { height: 30; text: page.t("hushed") }
-      Repeater { model: page.hushed.length; Button { required property int index; readonly property var one: page.hushed[index] || ({ name: "", duty: "", key: "" }); height: 30; text: page.t("listen").replace("%1", one.name); onClicked: Quickshell.execDetached([page.home + "/.local/share/skerry/skerry-core", "sentinel", "listen", one.duty, one.key]) } }
+      Pieces.Plain { height: 30; text: page.t("hushed") }
+      Repeater { model: page.hushed.length; Pieces.Button { required property int index; readonly property var one: page.hushed[index] || ({ name: "", duty: "", key: "" }); height: 30; text: page.t("listen").replace("%1", one.name); onClicked: Quickshell.execDetached([page.home + "/.local/share/skerry/skerry-core", "sentinel", "listen", one.duty, one.key]) } }
     }
     Rectangle { width: parent.width; height: 1; color: Look.line }
     Item {
@@ -387,7 +343,7 @@ Column {
         id: story
         anchors.verticalCenter: parent.verticalCenter; width: parent.width - history.width - 16; spacing: 3
         Label { width: parent.width; text: page.last ? page.t(page.last.fix.state === "working" ? "last.now" : "last").replace("%1", page.last.title).replace("%2", page.moment(page.last.fix.at * 1000)) : page.t("last.none") }
-        Plain {
+        Pieces.Plain {
           visible: !!page.last; width: parent.width
           text: {
             if (!page.last) return ""
@@ -396,7 +352,7 @@ Column {
           }
         }
       }
-      Button { id: history; anchors.right: parent.right; anchors.rightMargin: -4; anchors.verticalCenter: parent.verticalCenter; text: page.t("history"); onClicked: Quickshell.execDetached([page.home + "/.local/bin/skerry-tasks", "crashes"]) }
+      Pieces.Button { id: history; anchors.right: parent.right; anchors.rightMargin: -4; anchors.verticalCenter: parent.verticalCenter; text: page.t("history"); onClicked: Quickshell.execDetached([page.home + "/.local/bin/skerry-tasks", "crashes"]) }
     }
   }
 
@@ -428,13 +384,13 @@ Column {
           readonly property bool waiting: page.busy === agent.id
           width: shelf.width; height: 56
           Rectangle { visible: spare.index > 0; x: 58; width: parent.width - x; height: 1; color: Look.line }
-          Logo { x: 17; width: 24; height: 24; anchors.verticalCenter: parent.verticalCenter; agent: spare.agent; opacity: spare.agent.installed ? 1 : 0.62 }
+          Pieces.Logo { x: 17; width: 24; height: 24; anchors.verticalCenter: parent.verticalCenter; agent: spare.agent; opacity: spare.agent.installed ? 1 : 0.62 }
           Column {
             x: 58; anchors.verticalCenter: parent.verticalCenter; width: parent.width - 58 - 150; spacing: 2
             Label { text: spare.agent.name }
-            Plain { width: parent.width; text: spare.waiting ? page.t("waiting") : page.t("is." + spare.agent.state + (spare.agent.state === "away" && spare.agent.login ? ".login" : "")) }
+            Pieces.Plain { width: parent.width; text: spare.waiting ? page.t("waiting") : page.t("is." + spare.agent.state + (spare.agent.state === "away" && spare.agent.login ? ".login" : "")) }
           }
-          Button {
+          Pieces.Button {
             visible: !spare.waiting
             anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter
             readonly property string does: spare.agent.login ? "connect" : spare.agent.installed ? "open" : "install"

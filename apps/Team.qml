@@ -100,7 +100,7 @@ Item {
       // The text or the picture that goes along, in sight before it is sent.
       Item {
         visible: page.words !== "" || page.picture !== ""; width: parent.width; height: page.picture ? 96 : 44
-        Image { visible: page.picture !== ""; height: parent.height; width: Math.min(implicitWidth * height / Math.max(1, implicitHeight), parent.width - 60); source: page.picture ? "file://" + page.picture : ""; cache: false; fillMode: Image.PreserveAspectFit; horizontalAlignment: Image.AlignLeft; smooth: true; mipmap: true }
+        Image { visible: page.picture !== ""; height: parent.height; width: Math.min(implicitWidth * height / Math.max(1, implicitHeight), parent.width - 60); source: page.picture ? "file://" + page.picture : ""; cache: false; asynchronous: true; sourceSize.height: 320; fillMode: Image.PreserveAspectFit; horizontalAlignment: Image.AlignLeft; smooth: true; mipmap: true }
         Column {
           visible: page.words !== ""; width: parent.width - 50; anchors.verticalCenter: parent.verticalCenter; spacing: 2
           Plain { text: page.t("selected").replace("%1", page.words.length) }
@@ -189,7 +189,7 @@ Item {
                   }
                 }
               }
-              Label { id: how; font.pixelSize: 12; color: row.job.state === "fixed" || row.job.state === "plan" ? Look.accent : row.job.state === "failed" ? Look.warn : Look.dim; text: page.t(row.going ? "step." + (row.job.step || "read") : "is." + row.job.state + (row.job.state === "found" && !row.job.auto ? ".asked" : "")) }
+              Label { id: how; font.pixelSize: 12; color: row.job.state === "fixed" || row.job.state === "plan" ? Look.accent : row.job.state === "failed" ? Look.warn : Look.dim; text: page.t(row.going ? "step." + (row.job.step || "read") : "is." + row.job.state + (row.job.state === "plan" && !row.moves.length ? ".acts" : row.job.state !== "found" ? "" : !row.job.auto ? ".asked" : ["brief", "news"].indexOf(row.job.kind) >= 0 ? ".told" : "")) }
               Plain { height: how.height; text: (row.job.name || "") + ", " + page.when(row.job.at || 0).toLowerCase() }
               Plain { visible: !!row.job.auto; height: how.height; text: page.t("alone") }
             }
@@ -198,7 +198,9 @@ Item {
             id: acts
             anchors.right: parent.right; spacing: 6
             Button { visible: row.over && row.more !== ""; text: page.t(copied.running ? "copied" : "copy"); onClicked: { Quickshell.clipboardText = row.more; copied.restart() } Timer { id: copied; interval: 1600 } }
-            Button { visible: row.job.state === "plan"; strong: true; enabled: !doing.running; text: page.t("move").replace("%1", row.moves.length); onClicked: page.run(["do", row.job.id]) }
+            // What waits for a yes in the conversation is answered there.
+            Button { visible: row.job.state === "plan" && !row.moves.length; strong: true; text: page.t("review"); onClicked: Quickshell.execDetached([Quickshell.env("HOME") + "/.local/bin/skerry-ask"]) }
+            Button { visible: row.job.state === "plan" && row.moves.length > 0; strong: true; enabled: !doing.running; text: page.t("move").replace("%1", row.moves.length); onClicked: page.run(["do", row.job.id]) }
             Button { visible: row.job.state === "fixed" && (row.files.length > 0 || (row.job.back || []).length > 0 || (row.job.moved || []).length > 0); enabled: !doing.running; text: app.t("cr.undo"); onClicked: page.run(["undo", row.job.id]) }
             Button { visible: !row.over; enabled: !doing.running; text: page.t("cancel"); onClicked: page.run(["cancel", row.job.id]) }
             Press { visible: row.over; width: 34; height: 34; radius: 10; onClicked: page.run(["delete", row.job.id]); Glyph { anchors.centerIn: parent; text: "󰅖"; font.pixelSize: 14; color: Look.dim } }
@@ -223,7 +225,7 @@ Item {
         // What needs the password of the computer waits for the person, with the command in sight.
         Column {
           visible: row.step !== "" && row.over; width: parent.width; spacing: 8
-          Label { width: parent.width; wrapMode: Text.Wrap; text: page.app.t("cr.step") + (row.job.why ? " " + row.job.why : "") }
+          Label { width: parent.width; wrapMode: Text.Wrap; text: page.app.t("cr.step") + (row.job.why ? ". " + row.job.why : "") }
           Rectangle {
             width: parent.width; height: Math.max(order.height + 20, 44); radius: 12; color: Look.fill
             Label { id: order; x: 12; anchors.verticalCenter: parent.verticalCenter; width: parent.width - apply.width - 34; wrapMode: Text.WrapAnywhere; textFormat: Text.PlainText; font.family: "monospace"; font.pixelSize: 12; text: row.step }

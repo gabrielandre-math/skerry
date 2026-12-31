@@ -312,6 +312,35 @@ fn back(pairs: &[PathBuf]) -> Outcome {
     Ok((made, Vec::new()))
 }
 
+/// Puts things in folders by name: `folder =Pictures a b =Music c`. The way back takes the folders it made away when they end up empty.
+fn group(folder: &Path, rest: &[PathBuf]) -> Outcome {
+    let (mut made, mut way, mut fresh, mut into) = (Vec::new(), Vec::new(), Vec::new(), None);
+    for p in rest {
+        if let Some(name) = p.to_str().and_then(|s| s.strip_prefix('=')) {
+            if name.is_empty() || name.contains('/') || name.starts_with('.') { return Err(Fail::Words("that name cannot be used".into())); }
+            let d = folder.join(name);
+            if !d.is_dir() { std::fs::create_dir(&d).map_err(at(&d))?; fresh.push(PathBuf::from(format!("={}", text(&d)))); }
+            into = Some(d);
+            continue;
+        }
+        let Some(d) = &into else { return Err(refuse(p)) };
+        if inside(d, p) || real(p) == real(d) { continue; }
+        let target = carry(p, d, base(p))?;
+        made.push(target.clone());
+        way.extend([target, p.clone()]);
+    }
+    let mut u = if way.is_empty() { Vec::new() } else { undo("loose", &way) };
+    if !u.is_empty() { u.extend(fresh.into_iter().map(PathBuf::into_os_string)); }
+    Ok((made, u))
+}
+fn loose(all: &[PathBuf]) -> Outcome {
+    let (own, pairs): (Vec<PathBuf>, Vec<PathBuf>) = all.iter().cloned().partition(|p| p.to_str().is_some_and(|s| s.starts_with('=')));
+    let done = back(&pairs)?;
+    // Only an empty folder goes.
+    for d in own { let _ = std::fs::remove_dir(&d.to_string_lossy()[1..]); }
+    Ok(done)
+}
+
 fn rename(path: &Path, name: &OsStr) -> Outcome {
     let word = name.to_string_lossy();
     if word.trim().is_empty() || word.contains('/') || word == "." || word == ".." {
@@ -336,6 +365,26 @@ fn trash(paths: &[PathBuf]) -> Outcome {
             let said = String::from_utf8_lossy(&r.stderr).trim().to_string();
             return Err(Fail::Words(if said.is_empty() { format!("{}: could not go to the trash", text(p)) } else { said }));
         }
+    }
+    Ok((Vec::new(), Vec::new()))
+}
+
+/// Whether something lies right inside the files of a trash, of this home or of another disk.
+fn binned(p: &Path) -> bool {
+    let Ok(files) = parent(p).canonicalize() else { return false };
+    let bin = parent(&files);
+    let name = base(&bin).to_string_lossy().into_owned();
+    base(&files) == "files" && (name == "Trash" || name.starts_with(".Trash-") || base(&parent(&bin)) == ".Trash") && bin.join("info").is_dir() && !matches!(base(p).to_str(), None | Some("" | "." | ".."))
+}
+/// Takes entries of the trash away for good. Nothing outside a trash is ever touched, and a link goes without what it points to.
+fn erase(paths: &[PathBuf]) -> Outcome {
+    if let Some(p) = paths.iter().find(|p| !binned(p)) { return Err(Fail::Words(format!("{}: not in the trash", text(p)))); }
+    for p in paths {
+        let kind = std::fs::symlink_metadata(p).map_err(at(p))?;
+        if kind.is_dir() { std::fs::remove_dir_all(p) } else { std::fs::remove_file(p) }.map_err(at(p))?;
+        let mut name = base(p).to_owned();
+        name.push(".trashinfo");
+        let _ = std::fs::remove_file(parent(&parent(p)).join("info").join(name));
     }
     Ok((Vec::new(), Vec::new()))
 }
@@ -380,6 +429,8 @@ pub fn run(args: &[OsString]) -> i32 {
         ("copy", 1..) => copy(&paths[0], &paths[1..]),
         ("move", 1..) => shift(&paths[0], &paths[1..]),
         ("back", _) => back(&paths),
+        ("group", 2..) => group(&paths[0], &paths[1..]),
+        ("loose", 2..) => loose(&paths),
         ("rename", 2) => rename(&paths[0], paths[1].as_os_str()),
         ("folder", 2) => {
             let t = free(&paths[0], paths[1].as_os_str());
@@ -391,8 +442,9 @@ pub fn run(args: &[OsString]) -> i32 {
         }
         ("trash", _) => trash(&paths),
         ("restore", _) => restore(&paths),
+        ("erase", _) => erase(&paths),
         _ => {
-            eprintln!("files: copy <folder> ... | move <folder> ... | back <now> <before> ... | rename <path> <name> | folder|file <folder> <name> | trash ... | restore ...");
+            eprintln!("files: copy <folder> ... | move <folder> ... | back <now> <before> ... | rename <path> <name> | folder|file <folder> <name> | trash ... | restore ... | erase ...");
             return 1;
         }
     };
@@ -402,4 +454,36 @@ pub fn run(args: &[OsString]) -> i32 {
     };
     crate::util::emit(&line);
     0
+}
+
+#[cfg(test)]
+mod bin {
+    use super::*;
+    #[test]
+    fn groups_and_comes_back() {
+        let top = std::env::temp_dir().join(format!("skerry-group-{}", std::process::id()));
+        std::fs::create_dir_all(top.join("Music")).unwrap();
+        for n in ["a.png", "b.png", "c.mp3"] { std::fs::write(top.join(n), n).unwrap(); }
+        let args: Vec<PathBuf> = vec!["=Pictures".into(), top.join("a.png"), top.join("b.png"), "=Music".into(), top.join("c.mp3")];
+        let Ok((made, u)) = group(&top, &args) else { panic!() };
+        assert!(made.len() == 3 && top.join("Pictures/a.png").exists() && top.join("Music/c.mp3").exists() && u[0] == "loose");
+        assert!(loose(&u[1..].iter().map(PathBuf::from).collect::<Vec<_>>()).is_ok());
+        assert!(top.join("a.png").exists() && !top.join("Pictures").exists() && top.join("Music").is_dir());
+        let _ = std::fs::remove_dir_all(top);
+    }
+    #[test]
+    fn only_what_is_in_a_trash_goes_for_good() {
+        let top = std::env::temp_dir().join(format!("skerry-erase-{}", std::process::id()));
+        let (files, info, out) = (top.join("Trash/files"), top.join("Trash/info"), top.join("kept"));
+        for d in [&files, &info, &out] { std::fs::create_dir_all(d).unwrap(); }
+        std::fs::write(out.join("mine.txt"), "x").unwrap();
+        std::fs::create_dir(files.join("old")).unwrap();
+        std::fs::write(files.join("old/a"), "x").unwrap();
+        std::fs::write(info.join("old.trashinfo"), "[Trash Info]").unwrap();
+        std::os::unix::fs::symlink(&out, files.join("link")).unwrap();
+        assert!(erase(&[out.join("mine.txt")]).is_err() && erase(&[files.join("..")]).is_err() && erase(&[files.join("old/a")]).is_err());
+        assert!(erase(&[files.join("old"), files.join("link")]).is_ok());
+        assert!(!files.join("old").exists() && !info.join("old.trashinfo").exists() && out.join("mine.txt").exists());
+        let _ = std::fs::remove_dir_all(top);
+    }
 }

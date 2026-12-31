@@ -119,5 +119,16 @@
   "e.large": "the video is too large to download",
   "e.other": "Something failed and nothing was changed",
   "preview": "This is a light preview. The downloaded video comes in the resolution above.",
+  "none.as": "Nothing in the libraries fits the request. Describe it another way or with fewer details.",
+  "find.hint.as": "Describe what you want to see",
+  "find.start.as": "Describe the wallpaper you want",
+  "find.start.note.as": "Say the place, the light, the weather or what must not appear. It looks in every free library and keeps only what fits.",
+  "stage.think": "Understanding the request",
+  "stage.look": "Choosing what fits",
+  "e.nobody": "No account of the assistant is ready. Sign in to one in Settings, Agents.",
+  "e.answer": "The assistant did not answer this time. Try again or pick one of the libraries.",
+  "ex.as.1": "Calm beach at dusk",
+  "ex.as.2": "Mountain in the mist, cold tones",
+  "ex.as.3": "City at night in the rain",
   "credit.short": "%1, %2 license, adapted"
 }

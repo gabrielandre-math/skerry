@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell.Hyprland
 import "."
 import "Parse.js" as Parse
 
@@ -26,7 +27,8 @@ SideIsland {
   Connections {
     target: Store
     function onCaught() { root.gulp() }
-    function onPanelRequested(panel, screen) { if (panel === "home" && screen === root.host.screenName) root.panelOpen = !root.panelOpen }
+    function onNearing(what) { if (what === "home" && Hyprland.focusedMonitor && Hyprland.focusedMonitor.name === root.host.screenName) panel.warm() }
+    function onPanelRequested(which, screen) { if (which === "home" && screen === root.host.screenName) root.panelOpen = !root.panelOpen }
   }
 
   component Big: Roll { size: 20 }
@@ -76,5 +78,5 @@ SideIsland {
     }
   }
 
-  LazyPanel { host: root.host; anchorItem: root.glass; open: root.panelOpen; source: "HomePanel.qml"; onDismissed: root.panelOpen = false }
+  LazyPanel { id: panel; host: root.host; anchorItem: root.glass; open: root.panelOpen; source: "HomePanel.qml"; onDismissed: root.panelOpen = false }
 }
