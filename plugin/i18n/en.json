@@ -122,5 +122,7 @@
   "clips.keep": "Pin",
   "org.now": "Tidy up now",
   "org.back": "As it was",
-  "org.see": "See all"
+  "org.see": "See all",
+  "setup": "Set up Skerry",
+  "setup.note": "Opens the installer in a terminal. It says what will change, and asks first."
 }

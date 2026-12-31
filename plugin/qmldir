@@ -1,5 +1,6 @@
 singleton Store 1.0 Store.qml
 singleton Look 1.0 Look.qml
+Setup 1.0 Setup.qml
 AppMenu 1.0 AppMenu.qml
 AppPreview 1.0 AppPreview.qml
 AppsIsland 1.0 AppsIsland.qml

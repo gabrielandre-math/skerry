@@ -14,7 +14,7 @@
 
 `./install` asks which ones you want. `./install --parts bar,apps` answers in advance. The bar works alone.
 
-`omarchy plugin add` brings the bar without the programs behind it. Run `./install` in the clone to have the rest.
+`omarchy plugin add https://github.com/gabrielandre-math/skerry --enable` brings the files and puts one button in your bar, "Set up Skerry". It opens the same installer in a terminal. Nothing else changes until you say yes there.
 
 ## Your files
 

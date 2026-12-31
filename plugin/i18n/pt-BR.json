@@ -122,5 +122,7 @@
   "clips.keep": "Fixar",
   "org.now": "Arrumar agora",
   "org.back": "Como estava",
-  "org.see": "Ver todas"
+  "org.see": "Ver todas",
+  "setup": "Instalar o Skerry",
+  "setup.note": "Abre o instalador num terminal. Ele diz o que vai mudar e pergunta antes."
 }

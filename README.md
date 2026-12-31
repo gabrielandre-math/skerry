@@ -151,6 +151,12 @@ cd skerry
 ./install
 ```
 
+Or bring it as a plugin, and click the button "Set up Skerry" that appears in the bar:
+
+```bash
+omarchy plugin add https://github.com/gabrielandre-math/skerry --enable
+```
+
 The installer shows what will change and asks before it starts. To only read the list:
 
 ```bash
