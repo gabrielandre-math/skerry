@@ -19,7 +19,7 @@ PanelWindow {
   margins { top: 0; left: 0 }
   implicitWidth: plan.columns * (broad + gap) - gap + 64
   // In steps: every new size is a new set of buffers, and a card that grows would ask for one on each frame.
-  implicitHeight: Math.ceil((plan.low + 72) / 160) * 160
+  implicitHeight: Math.min(floor + all.y, Math.ceil((plan.low + 72) / 160) * 160)
   exclusiveZone: 0
   readonly property point pushed: Look.prefs.hide ? Qt.point(0, 0) : Qt.point(Store.edge === "left" ? Look.sideWidth + Look.sideMargin : 0, Store.edge === "top" ? Store.band : 0)
   WlrLayershell.namespace: "skerry-desk"
@@ -53,21 +53,25 @@ PanelWindow {
   readonly property var list: draft || Gadgets.list
   property var draft: null
   property int epoch: 0
-  readonly property real room: (screen ? screen.height : 1080) - pushed.y - all.y - 84
+  readonly property real floor: (screen ? screen.height : 1080) - pushed.y - all.y
+  // Where the dock begins. A column that ends before it can go down to the edge of the screen.
+  readonly property real shore: { var s = screen && Store.edge !== "bottom" ? Store.lands[screen.name] : null; return s && s.dock && s.dock.width > 0 ? s.dock.x - pushed.x - all.x : 0 }
+  function room(col) { return floor - (col * (broad + gap) + broad + 24 < shore ? 20 : 84) }
   readonly property var plan: {
     epoch
-    var spots = {}, col = 0, y = 0, half = null, low = 0, all_ = {}
+    var spots = {}, col = 0, y = 0, full = 0, half = null, low = 0, all_ = {}
     for (var n = 0; n < cards.count; n++) { var k = cards.itemAt(n); if (k) all_[k.id_] = k }
     // By the list and not by the cards: when only the order changes, none of them comes or goes.
     for (var i = 0; i < list.length; i++) {
       var c = all_[list[i]]
       if (!c || !c.shown || c.gone) continue
       if (!c.wide && half) { spots[c.id_] = Qt.rect(half.x, half.y, unit, unit); half = null; continue }
-      if (y > 0 && y + c.most > room) { col++; y = 0 }
+      // Counted with everybody open, so that a card that opens moves the ones below it and never sends one to another column.
+      if (y > 0 && full + c.most > room(col)) { col++; y = full = 0 }
       var x = col * (broad + gap)
       spots[c.id_] = Qt.rect(x, y, c.width, c.height)
       if (!c.wide) half = Qt.point(x + unit + gap, y)
-      y += c.height + gap; low = Math.max(low, y - gap)
+      y += c.height + gap; full += Math.max(c.most, c.height) + gap; low = Math.max(low, y - gap)
     }
     return { spots: spots, columns: col + 1, low: low }
   }
