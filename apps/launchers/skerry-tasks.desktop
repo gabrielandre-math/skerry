@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Task Manager
+Name[pt_BR]=Gerenciador de tarefas
+Comment=See what is running and how the computer is doing
+Comment[pt_BR]=Ver o que está rodando e como o computador está
+Keywords=process;kill;cpu;memory;gpu;
+Keywords[pt_BR]=processos;tarefas;encerrar;
+Exec="@HOME@/.local/bin/skerry-tasks"
+Icon=skerry-tasks
+Terminal=false
+Categories=System;Monitor;
+StartupWMClass=skerry-tasks

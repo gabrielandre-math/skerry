@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Wallpapers
+Name[pt_BR]=Papéis de parede
+Comment=Photos and videos of each theme, and more of the same family
+Comment[pt_BR]=Fotos e vídeos de cada tema, e outros da mesma família
+Keywords=wallpaper;background;video;theme;
+Keywords[pt_BR]=papel de parede;fundo;tema;
+Exec="@HOME@/.local/bin/skerry-wallpapers"
+Icon=skerry-wallpapers
+Terminal=false
+Categories=Settings;
+StartupWMClass=skerry-wallpapers

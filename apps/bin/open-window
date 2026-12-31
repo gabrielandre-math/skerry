@@ -1,0 +1,31 @@
+#!/bin/bash
+# Opens one of the windows of Skerry, or brings the open one to the front. Which one comes from the name it is called by:
+# skerry-files [folder], skerry-tasks [page], skerry-settings [page], skerry-wallpapers [theme].
+what=${0##*-}
+apps=$HOME/.local/share/skerry
+window=$apps/$what.qml
+[[ -f $window ]] || { echo "skerry: there is no window called $what" >&2; exit 2; }
+# No crash dialog from Quickshell, and no reload while files are being copied. `skerry refresh` says when they are ready.
+export QS_DISABLE_CRASH_HANDLER=1 QS_DISABLE_FILE_WATCHER=1 OMARCHY_PATH=${OMARCHY_PATH:-/usr/share/omarchy}
+
+if [[ $what == files ]]; then
+  # Takes a path or a file:// address. For a file, opens the folder it is in.
+  at=${1:-$HOME}
+  if [[ $at == file://* ]]; then at=${at#file://}; at=$(printf '%b' "${at//%/\\x}"); fi
+  at=$(realpath -s -- "$at" 2>/dev/null) || at=$HOME
+  [[ -d $at ]] || at=$(dirname -- "$at")
+  [[ -d $at ]] || at=$HOME
+  SKERRY_FOLDER=$at exec quickshell -p "$window"
+fi
+
+open=$(hyprctl clients -j 2>/dev/null | jq -r --arg class "skerry-$what" 'first(.[] | select(.class == $class) | .address) // ""')
+if [[ -n $open ]]; then
+  [[ -n $1 && $what != wallpapers ]] && timeout 2 quickshell ipc -p "$window" call "$what" go "$1" >/dev/null 2>&1
+  exec "$HOME/.local/bin/skerry" bring "$open"
+fi
+case $what in
+  settings) SKERRY_PAGE=${1:-look} exec quickshell -p "$window" ;;
+  tasks) SKERRY_PAGE=${1:-overview} exec quickshell -p "$window" ;;
+  # The processor reads the video of the large view: the memory of the graphics card stays for the desktop.
+  wallpapers) SKERRY_THEME=${1:-} QT_FFMPEG_DECODING_HW_DEVICE_TYPES=, exec quickshell -p "$window" ;;
+esac

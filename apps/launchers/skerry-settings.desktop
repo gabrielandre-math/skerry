@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Settings
+Name[pt_BR]=Ajustes
+Comment=Glass, colors, motion and position of the bar
+Comment[pt_BR]=Vidro, cores, movimento e posição da barra
+Keywords=preferences;bar;theme;
+Keywords[pt_BR]=configurações;ajustes;barra;
+Exec="@HOME@/.local/bin/skerry-settings"
+Icon=skerry-settings
+Terminal=false
+Categories=Settings;
+StartupWMClass=skerry-settings

@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Name=Files
+Name[pt_BR]=Arquivos
+GenericName=File Manager
+GenericName[pt_BR]=Gerenciador de arquivos
+MimeType=inode/directory;
+Comment=Browse and organize your files
+Comment[pt_BR]=Ver e organizar os seus arquivos
+Keywords=folder;file manager;explorer;
+Keywords[pt_BR]=pasta;arquivos;explorador;
+Exec="@HOME@/.local/bin/skerry-files" %U
+Icon=skerry-files
+Terminal=false
+Categories=System;FileTools;FileManager;
+StartupWMClass=skerry-files
