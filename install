@@ -72,7 +72,8 @@ if ((${#chosen[@]} == 0)); then
     "crashes  opens again a program that crashed, and says so"
   )
   if has gum && [[ -t 0 ]]; then
-    mapfile -t chosen < <(printf '%s\n' "${words[@]}" | gum choose --no-limit --header "What do you want? Space marks, Enter goes on" --selected "$(IFS=,; echo "${words[*]:0:5}")" | cut -d' ' -f1)
+    marked=("${words[@]:0:5}"); marked=("${marked[@]//,/\\,}") # gum takes a list with commas
+    mapfile -t chosen < <(printf '%s\n' "${words[@]}" | gum choose --no-limit --header "What do you want? Space marks, Enter goes on" --selected "$(IFS=,; echo "${marked[*]}")" | cut -d' ' -f1)
     ((${#chosen[@]})) || die "Nothing was chosen. Nothing was changed."
   else
     for w in "${words[@]:1}"; do
