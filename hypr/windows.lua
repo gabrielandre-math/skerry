@@ -1,0 +1,159 @@
+-- Windows kept in the dock. Loaded by bindings.lua while the islands are on.
+local KEPT = "special:minimized"
+local function kept(window) return window and window.workspace and window.workspace.name == KEPT end
+
+-- An address for Hyprland, with or without 0x; without one, the window in use.
+local function which(address)
+  if not address or address == "" then return hl.get_active_window() end
+  return hl.get_window("address:0x" .. tostring(address):gsub("^0x", ""))
+end
+
+-- Goes and comes at once: the bar is what shows the way to the icon.
+local function still(window, act)
+  local target = "address:" .. window.address
+  hl.dispatch(hl.dsp.window.set_prop({ prop = "no_anim", value = "1", window = target }))
+  act(target)
+  hl.timer(function() if hl.get_window(target) then hl.dispatch(hl.dsp.window.set_prop({ prop = "no_anim", value = "unset", window = target })) end end, { timeout = 80, type = "oneshot" })
+end
+
+-- A program that calls its own minimized window would make Hyprland open the whole hidden workspace over the screen,
+-- where minimizing has no effect. Here only that window comes back, to the workspace in front.
+local function give_back(target)
+  local space = hl.get_active_workspace()
+  if not space or space.special then return end
+  local window = hl.get_window(target)
+  if not window then return end
+  still(window, function() hl.dispatch(hl.dsp.window.move({ workspace = space.id > 0 and tostring(space.id) or "name:" .. space.name, follow = false, window = target })) end)
+  hl.dispatch(hl.dsp.focus({ window = target }))
+  hl.dispatch(hl.dsp.window.alter_zorder({ mode = "top", window = target }))
+end
+
+-- The bar brings it back with the animation; without an answer, it comes back from here.
+local function call(window)
+  local target = "address:" .. window.address
+  hl.dispatch(hl.dsp.event("skerry:back:" .. window.address))
+  hl.timer(function() if kept(hl.get_window(target)) then give_back(target) end end, { timeout = 900, type = "oneshot" })
+end
+
+-- Closes without an animation, so the other kept windows do not flash on the screen. The animation is the one in look.lua.
+local function close()
+  hl.animation({ leaf = "specialWorkspaceOut", enabled = false })
+  hl.dispatch(hl.dsp.workspace.toggle_special("minimized"))
+  hl.timer(function() hl.animation({ leaf = "specialWorkspaceOut", enabled = true, speed = 2, bezier = "away", style = "slidefadevert -20%" }) end, { timeout = 60, type = "oneshot" })
+end
+
+-- A kept window that asks for attention comes back.
+hl.window_rule({ match = { workspace = KEPT }, focus_on_activate = false })
+hl.on("window.urgent", function(window) if kept(window) then call(window) end end)
+
+hl.on("workspace.special_active", function(space)
+  if not space or space.name ~= KEPT then return end
+  hl.timer(function()
+    local own, open = hl.get_active_window(), hl.get_workspace(KEPT)
+    if open and open.visible then close() end
+    if kept(own) then call(own) end
+  end, { timeout = 1, type = "oneshot" })
+end)
+
+-- Programs that draw their own frame have no title bar over it.
+if o and o.self_framed_apps then hl.window_rule({ match = { class = o.self_framed_apps }, tag = "+skerry-no-bar" }) end
+hl.window_rule({ match = { class = "^WebcamOverlay-(small|medium|large)$" }, tag = "+skerry-no-bar" })
+-- The windows of the islands have the three buttons inside, on their own glass.
+local OURS = "^skerry-(settings|tasks|files|wallpapers)$"
+hl.window_rule({ match = { class = OURS }, tag = "+skerry-no-bar" })
+if type(hl.plugin.hyprbars) == "table" then hl.window_rule({ match = { class = OURS }, ["hyprbars:no_bar"] = true }) end
+local function bar(window)
+  if (window.fullscreen or 0) >= 2 then return 0 end
+  for _, t in pairs(type(window.tags) == "table" and window.tags or { window.tags }) do
+    local name = tostring(t):gsub("%*$", "")
+    if name == "skerry-no-bar" or name == "pip" then return 0 end
+  end
+  return 30
+end
+
+local function hide(window)
+  if kept(window) then return end
+  local from = window.workspace
+  still(window, function(target) hl.dispatch(hl.dsp.window.move({ workspace = KEPT, follow = false, window = target })) end)
+  -- A special workspace left empty does not stay open over the screen.
+  if from and from.special then
+    local name = from.name
+    hl.timer(function()
+      local space = hl.get_workspace(name)
+      if space and space.visible and space.is_empty then hl.dispatch(hl.dsp.workspace.toggle_special((name:gsub("^special:", "")))) end
+    end, { timeout = 30, type = "oneshot" })
+  end
+end
+
+-- The bar draws the window going into its icon and puts it away; if it does not answer, that happens here.
+local function minimize(window)
+  if not window or not window.monitor then return end
+  if kept(window) then
+    local open = hl.get_workspace(KEPT)
+    if open and open.visible then close() end
+    return
+  end
+  local target, b, m = "address:" .. window.address, bar(window), window.monitor
+  hl.dispatch(hl.dsp.event(string.format("skerry:minimize:%s:%d:%d:%d:%d:%s", window.address, window.at.x - m.x, window.at.y - m.y - b, window.size.x, window.size.y + b, m.name)))
+  hl.timer(function() local w = hl.get_window(target); if w then hide(w) end end, { timeout = 700, type = "oneshot" })
+end
+
+local function bring(window)
+  if not window then return end
+  local target = "address:" .. window.address
+  if kept(window) then call(window); return end
+  hl.dispatch(hl.dsp.focus({ window = target }))
+  hl.dispatch(hl.dsp.window.alter_zorder({ mode = "top", window = target }))
+end
+
+-- In view on that screen, with less than a third of it under the windows above.
+local function in_view(window, screen)
+  local m, space = window.monitor, window.workspace
+  if not m or not space or not space.visible or (m.name ~= screen and not window.active) then return false end
+  local passed = false
+  for _, w in ipairs(hl.get_windows()) do
+    if w.address == window.address then passed = true
+    elseif passed and w.mapped and not w.hidden and w.workspace and w.workspace.id == space.id then
+      local x = math.min(w.at.x + w.size.x, window.at.x + window.size.x) - math.max(w.at.x, window.at.x)
+      local y = math.min(w.at.y + w.size.y, window.at.y + window.size.y) - math.max(w.at.y, window.at.y) + 30
+      if x > 0 and y > 30 and x * y > window.size.x * window.size.y / 3 then return false end
+    end
+  end
+  return passed
+end
+
+-- When a window closes, its picture shows the part of the bar that the corners hide; without corners there is no such part.
+hl.window_rule({ match = { tag = "skerry-leaving" }, rounding = 0 })
+hl.on("window.close", function(window) if window then hl.dispatch(hl.dsp.window.tag({ tag = "+skerry-leaving", window = window })) end end)
+
+-- For the bar and for the `skerry` command: hyprctl dispatch 'skerry_windows.minimize("0x…")'.
+local function ready() return hl.dsp.no_op() end
+-- The veil of a wallpaper change stays above any background, even one that is born after it.
+hl.layer_rule({ match = { namespace = "^skerry-veil$" }, order = -10, no_anim = true })
+-- The layer of notifications is as tall as the screen and mostly empty. The bar turns its blur off until one arrives.
+local quiet = hl.layer_rule({ match = { namespace = "^omarchy-notifications$" }, blur = false, enabled = false })
+local fine, paper = pcall(dofile, os.getenv("HOME") .. "/.config/omarchy/skerry/paper.lua")
+if not fine then paper = nil end
+skerry_windows = {
+  still = still,
+  bar = bar,
+  minimize = function(e) minimize(which(e)); return ready() end,
+  hide = function(e) local w = which(e); if w then hide(w) end; return ready() end,
+  give_back = function(e) local w = which(e); if w then give_back("address:" .. w.address) end; return ready() end,
+  bring = function(e) bring(which(e)); return ready() end,
+  notices = function(yes) pcall(function() quiet:set_enabled(not yes) end); return ready() end,
+  paper = function() if paper then paper() end; return ready() end,
+  icon = function(e, screen) local w = which(e); if w then if in_view(w, screen) then minimize(w) else bring(w) end end; return ready() end,
+}
+
+dofile(os.getenv("HOME") .. "/.config/omarchy/skerry/snap.lua")
+
+-- Colours of the screens count at once. They and the performance level are worked out again when a screen comes or goes.
+pcall(dofile, os.getenv("HOME") .. "/.config/omarchy/skerry/colors.lua")
+local function again() hl.dispatch(hl.dsp.exec_cmd(os.getenv("HOME") .. "/.local/bin/skerry level")) end
+hl.on("monitor.added", again)
+-- A new screen makes the player start over; checks that the graphics card still reads the video.
+local turn = 0
+hl.on("monitor.added", function() turn = turn + 1; local mine = turn; hl.timer(function() if mine == turn then hl.dispatch(hl.dsp.exec_cmd(os.getenv("HOME") .. "/.local/bin/skerry paper alive")) end end, { timeout = 6000, type = "oneshot" }) end)
+hl.on("monitor.removed", again)
+hl.timer(again, { timeout = 1500, type = "oneshot" })
