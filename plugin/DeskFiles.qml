@@ -275,6 +275,8 @@ Scope {
           if (a.length !== b.length || a.some(function(k) { return !root.chosen[k] })) root.chosen = c
         }
         onReleased: { pulling = false; if (root.picked.length) root.listen() }
+        // Omarchy opens the wallpapers this way, and this surface takes its clicks.
+        onDoubleClicked: Store.run("uwsm-app -- $HOME/.local/bin/skerry-wallpapers")
         onCanceled: pulling = false
       }
       DropArea {
