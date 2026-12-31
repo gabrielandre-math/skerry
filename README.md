@@ -38,7 +38,9 @@ The name of the app in front and the workspaces are on the left. The day and the
 |---|---|
 | ![The day under the menu bar](docs/images/menubar-day.webp) | ![The weather under the menu bar](docs/images/menubar.webp) |
 
-A click opens more. The day panel keeps your appointments, a to do list, a timer, the song, notifications and what you copied.
+A click opens more. The weather opens the forecast. The day panel keeps your appointments, a to do list, a timer, the song, notifications and what you copied.
+
+![The forecast of the next hours and days](docs/images/forecast.webp)
 
 ![The day panel](docs/images/day.webp)
 
@@ -57,9 +59,21 @@ Text, pictures, links and colors, with search. Pin what you use every day.
 
 ![The list of what was copied](docs/images/clips.webp)
 
+### The desktop
+
+Right click on the empty desktop to add a gadget, make a folder, change the wallpaper or put things in order. There are fifteen gadgets: two clocks, month, weather, music, to do, notes, a timer, appointments, temperature, load, network, health, photos and the assistant. Hold one to move it.
+
+![Gadgets on the left and files on the right of the desktop](docs/images/gadgets.webp)
+
+What is in your Desktop folder shows there. Drag files, draw a box around several, rename, copy, undo. They can keep themselves organized by kind, name or date, and a new file goes to its place by itself.
+
+| | |
+|---|---|
+| ![The menu of the desktop](docs/images/desk-menu.webp)<br>Right click on the desktop | ![The gadgets to choose from](docs/images/gallery.webp)<br>Adding a gadget |
+
 ### Files and Task Manager
 
-Files has tabs, previews, search and undo. Task Manager has an overview, processes, graphs, cooling, a page for crashes and one for your agents.
+Files has tabs, previews, search and undo. Task Manager has an overview, processes, graphs, cooling, health, a page for crashes and one for your agents.
 
 | | |
 |---|---|
@@ -81,7 +95,7 @@ They all come with the installer. Each one is also a theme by itself, with its v
 
 ### Wallpapers
 
-Each theme has its own scenes, filmed by people who allow them to be shared. Add your own pictures and videos, or search Wikimedia Commons and NASA from the same window.
+Each theme has its own scenes, filmed by people who allow them to be shared. Add your own pictures and videos, or search Wikimedia Commons and NASA from the same window. With the assistant on, say what you want to see and it picks from those libraries.
 
 ![The Wallpapers window](docs/images/wallpapers.webp)
 
@@ -97,24 +111,63 @@ When a program closes by itself, Skerry says which one and why, and opens it aga
 
 ![The page that lists the crashes](docs/images/crashes.webp)
 
+### The assistant
+
+One conversation for the coding agents you already have in Omarchy. It answers, shares the work among the accounts you allow, looks after the computer, and tells you what matters in your mail, calendar and projects. It is off until you turn it on in Settings, Agents.
+
+![A conversation with an answer waiting for approval and a chart](docs/images/assistant.webp)
+
+`SUPER` `U` opens it. It can also start from the selected text, a piece of the screen, a file in the right click menu, or the mark in the bar. When an answer is easier to see than to read, it comes as a chart or a table. Close it and it keeps working. The mark in the bar and the card on the desktop show how it goes.
+
+You decide how far it goes:
+
+- **Accounts.** Pick the ones that work for it, at most one of each company. The others are never touched.
+- **Models.** The smallest one that does each request, or a more capable one.
+- **Reach on this computer.** With "Propose only" it looks, explains and changes only the look of the desktop. With "Do it" it carries out what you type, and your system password is still asked by the system. What starts by itself never has this reach.
+- **Sending, creating and deleting in your services** always waits. You see exactly what goes out, you can edit it, and nothing is sent before you approve.
+
+![The accounts, the reach and the subjects it takes care of](docs/images/assistant-settings.webp)
+
+**Connections.** Gmail, Google Calendar and Drive, GitHub, Jira, Notion, Linear, Slack and others, or any address that speaks MCP. You sign in on the site of the service, and the program of your agent keeps the sign-in. Each one is off, used when you ask, or also allowed to tell you things.
+
+![The connections, each with what it may do](docs/images/assistant-links.webp)
+
+**Things to ask**
+
+- "What do I have to answer today?"
+- "Every Friday at five, tell me what I left open"
+- "Tell me when the build of my pull request ends"
+- "Empty the trash and tell me how much it freed"
+- "Compare the memory of my programs with yesterday"
+
+Routines and lookouts are listed in Settings, where you can stop each one. A brief of the day comes when you arrive, if you want it.
+
+**A connector of your own.** A folder in `~/.config/omarchy/skerry/connectors` with a `connector.json` and a program that prints JSON becomes a connection, with a gadget if it asks for one. [CONTRIBUTING.md](CONTRIBUTING.md) has the format.
+
 ### A team of agents
 
-Omarchy can hold accounts of several coding agents, and more than one account of the same agent. Skerry lets you share the work between them. In Settings, each account gets the jobs you tick: crashes, services, settings files, what an update left out of place, memory, processor, disk, temperature, starting up. An account can also be kept for you. It then does nothing until you call it.
+Without the assistant, each account gets the jobs you tick: crashes, services, settings files, what an update left out of place, memory, processor, disk, temperature, starting up. An account can also be kept for you. It then does nothing until you call it.
 
 ![Three accounts in Settings, each with its jobs](docs/images/agents-settings.webp)
 
-`SUPER` `U` opens the place to ask. Ask for a change on the desktop, or send the text you selected, or a piece of the screen. Each account has its own queue, so two can work at the same time.
+Each account has its own queue, so two can work at the same time.
 
 ![Requests and what came of them](docs/images/agents.webp)
 
 - Nothing starts by itself until you tick it.
-- An agent can change a few settings folders, and they are copied first. If the check afterwards finds something worse, everything goes back. What changed has an Undo.
-- It can run a short list of Omarchy's own commands, such as the theme, the font and the bar. When a step needs your password, you see the command and decide.
+- For the jobs that start by themselves, an agent can change a few settings folders, and they are copied first. If the check afterwards finds something worse, everything goes back. What changed has an Undo.
+- When a step needs your password, you see the command and decide.
 - Tidying Downloads is a proposal. Files only move after you say yes, and they can go back.
 - Jobs that start by themselves stop when an account has used 80% of its limit, and there are at most eight in a day.
 - Each agent's own program does the signing in. Skerry never sees a password or a token, and never hands a job to another account because a limit ended.
 
 [apps/agents.json](apps/agents.json) says which agents can work like this and how each one is called.
+
+### Health
+
+The computer keeps a record of itself: use, temperatures, fans, disk and what was heavy, for 30 days, on your disk only. The Health page shows it, says what is out of the ordinary for this computer, and lists what was solved by itself.
+
+![A score, what was found and the graphs of the day](docs/images/health.webp)
 
 ### Notices about the computer
 
@@ -165,7 +218,7 @@ When something is missing, such as a package or video decoding, Settings says wh
 | `SUPER` `M` | Minimize the window |
 | `SUPER` `E` | Files |
 | `CTRL` `SHIFT` `ESC` | Task Manager |
-| `SUPER` `U` | Ask an agent |
+| `SUPER` `U` | The assistant, or the page to ask an agent while it is off |
 | `SUPER` `SHIFT` `U` | Ask about the selected text |
 | `SUPER` `ALT` `U` | Ask about a piece of the screen |
 | `ALT` `TAB` | Switch windows |
@@ -173,7 +226,7 @@ When something is missing, such as a package or video decoding, Settings says wh
 | `SHIFT` `F3` | See all windows |
 | `CTRL` `ALT` arrows | Send the window to a side |
 | `Space`, in Files | See what is inside |
-| Right click on the empty desktop | Desktop menu |
+| Right click on the empty desktop, a gadget or a file | Its menu |
 
 If you have already given one of these combinations another job, the installer asks before taking it.
 
@@ -252,7 +305,8 @@ These are the things that use the network:
 - A web search from Start opens your browser, when you choose that line.
 - Wallpapers searches Wikimedia Commons, NASA, Pexels or Pixabay when you ask it to. The last two need a key of your own.
 - The installer downloads Rust libraries, and the videos if you want them.
-- If you use agents, the account that does a job receives what you asked and the facts about it: names of programs, windows and files, parts of the system log and, for a crash, its stack. It goes to the company behind that account. While it works, an agent can read files of yours to find the cause. It is told to leave passwords, keys, browser profiles and messages alone. Settings says this on the page where you choose.
+- If you use agents or the assistant, the account that does a job receives what you asked and the facts about it: names of programs, windows and files, parts of the system log and, for a crash, its stack. It goes to the company behind that account. While it works, an agent can read files of yours to find the cause. It is told to leave passwords, keys, browser profiles and messages alone. Settings says this on the page where you choose.
+- The services you connect are read through the account you connected them to. The record of the computer goes with a question about its health. Codes and passwords in notifications are masked before the assistant sees them.
 
 ## Limits
 
