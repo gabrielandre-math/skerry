@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "io.github.gabrielandre-math.skerry-notices",
   "name": "Skerry notifications",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "author": "Gabriel Andre",
   "description": "Omarchy's own notifications, coming out of the information group; screenshots fly into it",
   "kinds": ["service"],

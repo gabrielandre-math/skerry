@@ -146,6 +146,17 @@ our_lock() { # file, on
       .plugins |= map(select(.id != $lock)) | .disabledPlugins |= map(select(. != "omarchy.lock")) | .cloneSourceRestores |= map(select(. != $lock))
     else . end' "$1"
 }
+# Omarchy's menu with what ours adds to a line. Whoever already has another one in its place keeps it.
+our_menu() { # file
+  jq --arg menu "$id-menu" '
+    if (.disabledPlugins // [] | index("omarchy.menu")) and (any(.plugins // [] | .[]; .id == $menu) | not) then . else
+      .plugins = ([.plugins // [] | .[] | select(.id != $menu)] + [{ id: $menu }])
+      | .disabledPlugins = ((.disabledPlugins // []) + ["omarchy.menu"] | unique)
+      | .cloneSourceRestores = ((.cloneSourceRestores // []) + [$menu] | unique)
+      # Its button, for a bar that has it.
+      | if .bar.layout then .bar.layout |= map_values(if type == "array" then map(if type == "object" and .id == "omarchy.menu" then .id = $menu elif . == "omarchy.menu" then $menu else . end) else . end) else . end
+    end' "$1"
+}
 # The same file with nothing of ours in it.
 plain_bar() {
   jq --arg id "$id" '

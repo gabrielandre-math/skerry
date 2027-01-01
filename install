@@ -176,6 +176,7 @@ else
 fi
 mirror "$here/extras/display" "$plugins/$id-display"
 mirror "$here/extras/notices" "$plugins/$id-notices"
+mirror "$here/extras/menu" "$plugins/$id-menu"
 wants lock && mirror "$here/extras/lock" "$plugins/$id-lock"
 
 folder "$share"; folder "$bin"
@@ -314,12 +315,15 @@ keep "$HOME/.local/state/omarchy/$name.json"
 [[ -z $again ]] && plain_bar "$shell" | write "$own/without.json"
 [[ -s $own/with.json ]] || our_bar "$shell" | write "$own/with.json"
 our_lock "$own/with.json" "$(wants lock && echo on)" | write "$own/with.json"
+our_menu "$own/with.json" | write "$own/with.json"
 jq empty "$own/with.json" "$own/without.json" 2>/dev/null || die "The layout of the bar could not be written. Run skerry uninstall to go back."
 printf '%s\n' "${chosen[@]}" >"$kept/parts"
 echo "${all[*]}" >"$kept/known"
-printf '%s\n' "0.3.1" >"$kept/version"
+printf '%s\n' "0.3.2" >"$kept/version"
 if [[ -z $again || -n $was_on ]]; then
-  if [[ -n $was_on ]]; then our_lock "$config/omarchy/shell.json" "$(wants lock && echo on)" | write "$config/omarchy/shell.json"
+  if [[ -n $was_on ]]; then
+    our_lock "$config/omarchy/shell.json" "$(wants lock && echo on)" | write "$config/omarchy/shell.json"
+    our_menu "$config/omarchy/shell.json" | write "$config/omarchy/shell.json"
   else write "$config/omarchy/shell.json" <"$own/with.json"; fi
   "$command" height >/dev/null 2>&1
 fi
@@ -338,7 +342,7 @@ if running; then
 else
   say "There is no Hyprland session here. It starts the next time you log in."
 fi
-renew_shell "$target/plugin" "$plugins/$id-display" "$plugins/$id-notices" "$plugins/$id-lock"
+renew_shell "$target/plugin" "$plugins/$id-display" "$plugins/$id-notices" "$plugins/$id-menu" "$plugins/$id-lock"
 
 # ---- 9. this computer
 if [[ -n $rust ]]; then

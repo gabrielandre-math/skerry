@@ -1,8 +1,8 @@
 Skerry is made for Omarchy (https://omarchy.org) and is not part of it.
 
 extras/display/Osd.qml follows Omarchy's own on-screen display, and
-extras/notices/Service.qml extends Omarchy's own notification service, which it
-loads from the system. Omarchy is distributed under the MIT License:
+extras/notices and extras/menu extend Omarchy's own notification service and
+menu, which they load from the system. Omarchy is distributed under the MIT License:
 
   Copyright (c) David Heinemeier Hansson
 

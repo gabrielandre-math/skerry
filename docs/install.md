@@ -4,7 +4,7 @@
 
 | Part | What it adds | In the usual set |
 |---|---|---|
-| `bar` | The dock, the information group, the panels, the volume pill and the notifications | always |
+| `bar` | The dock, the information group, the panels, the volume pill, the notifications and the menu that answers to the pointer | always |
 | `motion` | Springs, shadow, light on the border, buttons on the left of the title bar | yes |
 | `apps` | Settings, Files, Task Manager and Wallpapers | yes |
 | `themes` | Eleven themes with their pictures | yes |

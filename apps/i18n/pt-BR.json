@@ -1628,5 +1628,5 @@
   "t.fan": "Ventoinha %1",
   "t.noFans": "Nenhuma ventoinha ou sensor da placa responde neste computador.",
   "s.version": "Versão",
-  "s.version.note": "0.3.1, licença MIT"
+  "s.version.note": "0.3.2, licença MIT"
 }

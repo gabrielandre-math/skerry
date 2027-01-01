@@ -48,7 +48,7 @@ A click opens more. The weather opens the forecast. The day panel keeps your app
 
 ### Menus
 
-Press, slide to a line and let go: every menu works in one movement, and a plain click keeps it open as always. The right button in a field undoes, cuts, copies, pastes and selects everything.
+Press, slide to a line and let go: every menu works in one movement, and a plain click keeps it open as always. Omarchy's own menu does it too, from Start, and the line you choose blinks once before it goes. The right button in a field undoes, cuts, copies, pastes and selects everything.
 
 ### Windows
 
