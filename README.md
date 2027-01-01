@@ -28,7 +28,7 @@ I made it for the computer I use all day. It runs on top of Omarchy, keeps your 
 
 ### The dock
 
-Icons grow under the pointer and their neighbors make room. Hover to see the windows of an app, click to bring them back, right click for the menu. Drag an icon to give it another place, or out of the dock to take it away. Drop a file on a program to open it there. The dock can live on any of the four edges, change size, and hide while there are windows.
+Icons grow under the pointer and their neighbors make room. Hover to see the windows of an app. Rest on one of them and it shows in its real size and place, and a click keeps it. Click to bring them back, right click for the menu. Drag an icon to give it another place, or out of the dock to take it away. Drop a file on a program to open it there. The dock can live on any of the four edges, change size, and hide while there are windows.
 
 The trash is the last icon. Drop files on it to throw them away, and its picture shows whether it holds something. Right click to open it, to put back what you just threw, or to empty it. A switch in Settings takes it off the dock.
 
@@ -158,7 +158,7 @@ You decide how far it goes:
 
 ![The accounts, the reach and the subjects it takes care of](docs/images/assistant-settings.webp)
 
-**Connections.** Gmail, Google Calendar and Drive, GitHub, Jira, Notion, Linear, Slack and others, or any address that speaks MCP. You sign in on the site of the service, and the program of your agent keeps the sign-in. Each one is off, used when you ask, or also allowed to tell you things.
+**Connections.** 1,316 services are listed in Settings, by subject and with a search: Gmail, Google Calendar and Drive, Jira, GitHub, Notion, Linear, Slack, Figma, Zoom, Spotify and the rest. Most connect at their own address, which answered on January 1, 2027. Some only connect on the site of your agent, and the button opens that page. Any other address that speaks MCP works too. You sign in on the site of the service, and the program of your agent keeps the sign-in. Each one is off, used when you ask, or also allowed to tell you things.
 
 ![The connections, each with what it may do](docs/images/assistant-links.webp)
 
