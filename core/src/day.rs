@@ -28,9 +28,10 @@ fn booted() -> i64 {
 }
 
 /// When the person left: when the screen was locked, or, with the computer off since then, the last sign of life before it.
+/// Nothing, on the first time of all: nobody was away from a computer that has just been set up.
 fn left(marked: i64, start: i64, last: Option<i64>, now: i64) -> i64 {
     let at = if marked > start { marked } else { last.unwrap_or(marked).max(marked) };
-    if at <= 0 { now - 43200 } else { at.clamp(now - FAR, now) }
+    if at <= 0 { 0 } else { at.clamp(now - FAR, now) }
 }
 
 /// Who called while nobody was there, the one who called most first. What was said stays where it is.
@@ -53,13 +54,14 @@ fn callers(all: &[Value], from: i64) -> Vec<Value> {
 
 fn page() -> Value {
     let from = left(kept()["left"].as_i64().unwrap_or(0), booted(), history::last_before(booted()), now());
-    let after = |v: &Value| v["at"].as_i64().unwrap_or(0) >= from;
+    let news = if from > 0 { from } else { now() };
+    let after = |v: &Value| v["at"].as_i64().unwrap_or(0) >= news;
     let history = load(&PathBuf::from(home()).join(".local/state/omarchy/notifications/history.json"));
     let notices = history.as_array().cloned().unwrap_or_else(|| ["items", "entries", "history", "notifications"].iter().find_map(|k| history[*k].as_array().cloned()).unwrap_or_default());
     // What fell and was put right is told once, as put right.
     let did: Vec<Value> = history::done().into_iter().filter(after).take(4).collect();
     let fell: Vec<Value> = guard::list_of().into_iter().filter(|a| after(a) && !history::mended(a)).take(3).map(|a| json!({ "at": a["at"], "title": a["title"], "times": a["times"], "open": a["done"] == "alone" || a["done"] == "reopened" || a["done"] == "open" })).collect();
-    json!({ "since": from, "booted": booted(), "callers": callers(&notices, from), "did": did, "fell": fell, "brief": assistant::day(false) })
+    json!({ "since": from, "booted": booted(), "callers": callers(&notices, news), "did": did, "fell": fell, "brief": assistant::day(false) })
 }
 
 /// Whether the answer is one of a lock that works.
@@ -102,7 +104,7 @@ mod tests {
         assert_eq!(left(900, 500, Some(480), 1000), 900);
         assert_eq!(left(300, 500, Some(480), 1000), 480);
         assert_eq!(left(300, 500, None, 1000), 300);
-        assert_eq!(left(0, 500, None, 100000), 100000 - 43200);
+        assert_eq!(left(0, 500, None, 100000), 0);
         assert_eq!(left(1, 2, None, 10_000_000), 10_000_000 - FAR);
     }
     #[test]

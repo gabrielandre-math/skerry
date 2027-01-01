@@ -96,10 +96,12 @@ wants bar || chosen=(bar "${chosen[@]}")
 
 # ---- 3. the two programs, in Rust
 cargo=$(command -v cargo || { [[ -x $HOME/.cargo/bin/cargo ]] && echo "$HOME/.cargo/bin/cargo"; })
+# A system package brings them compiled, beside this script.
+built=; [[ -x $here/built/$name-core && -x $here/built/$name-wallpapers-engine ]] && built=$here/built
 rust=
 if [[ -n $dry ]]; then
-  rust=$cargo
-elif [[ -n $cargo ]]; then
+  rust=$built$cargo
+elif [[ -n $built$cargo ]]; then
   rust=y
 else
   head_ "Rust"
@@ -145,7 +147,7 @@ wants gtk && say "  $(short "$config")/gtk-3.0/gtk.css and gtk-4.0/gtk.css  thre
 wants gtk && say "  the color setting of OBS, Kdenlive and LocalSend, where it is still the one they came with, and the launcher of Moonlight"
 wants lock && say "The password is still taken and checked by Omarchy. If the screen does not answer, the one of Omarchy comes back by itself."
 say "The rest goes to folders of its own: $(short "$own"), $(short "$share"), $(short "$state") and $(short "$plugins/$id")"
-[[ -n $rust ]] && say "Rust downloads the libraries listed in core/Cargo.lock$(wants video || wants apps && echo " and engine/Cargo.lock") from crates.io."
+[[ -n $rust && -z $built ]] && say "Rust downloads the libraries listed in core/Cargo.lock$(wants video || wants apps && echo " and engine/Cargo.lock") from crates.io."
 say "The weather in the day panel comes from wttr.in, for the place set in Omarchy."
 wants crashes && say "No agent works on its own. Settings, Agents is where you pick what each one takes care of, and says what is sent."
 say "To undo everything: skerry uninstall"
@@ -158,7 +160,7 @@ build() { # folder, program
   say "Compiling $1..."
   (cd "$here/$1" && CARGO_TARGET_DIR="$cache/build" nice "$cargo" build --release --locked --quiet) || die "$1 did not compile. Nothing of yours was changed."
 }
-if [[ -n $rust ]]; then
+if [[ -n $rust && -z $built ]]; then
   build core
   wants apps && build engine
 fi
@@ -181,7 +183,7 @@ wants lock && mirror "$here/extras/lock" "$plugins/$id-lock"
 
 folder "$share"; folder "$bin"
 if [[ -n $rust ]]; then
-  place "$cache/build/release/$name-core" "$share/$name-core"
+  place "${built:-$cache/build/release}/$name-core" "$share/$name-core"
   link "$share/$name-core" "$command"
 else
   place "$here/setup/command-without-core" "$share/command-without-core"
@@ -209,7 +211,7 @@ if wants apps; then
   ln -sfn "$target/plugin" "$share/Kit"
   ln -sfn "$omarchy/shell/Commons" "$share/Commons"
   ln -sfn "$omarchy/shell/Ui" "$share/Ui"
-  place "$cache/build/release/$name-wallpapers-engine" "$share/$name-wallpapers-engine"
+  place "${built:-$cache/build/release}/$name-wallpapers-engine" "$share/$name-wallpapers-engine"
   place "$here/apps/bin/open-window" "$share/open-window"
   place "$here/apps/bin/ask" "$bin/$name-ask"
   for f in files tasks settings wallpapers; do
@@ -319,7 +321,7 @@ our_menu "$own/with.json" | write "$own/with.json"
 jq empty "$own/with.json" "$own/without.json" 2>/dev/null || die "The layout of the bar could not be written. Run skerry uninstall to go back."
 printf '%s\n' "${chosen[@]}" >"$kept/parts"
 echo "${all[*]}" >"$kept/known"
-printf '%s\n' "0.3.2" >"$kept/version"
+printf '%s\n' "0.3.3" >"$kept/version"
 if [[ -z $again || -n $was_on ]]; then
   if [[ -n $was_on ]]; then
     our_lock "$config/omarchy/shell.json" "$(wants lock && echo on)" | write "$config/omarchy/shell.json"

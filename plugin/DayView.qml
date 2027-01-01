@@ -324,7 +324,8 @@ PanelWindow {
         Card {
           readonly property var list: day.happened
           turn: 4; scene: "away"; width: parent.width; height: 56 + (list.length ? list.length * 44 : 38)
-          visible: y + height <= day.deep + 2 || y < 10
+          // On the first time of all there is no absence to tell about.
+          visible: (!Daily.page.booted || Daily.page.since > 0) && (y + height <= day.deep + 2 || y < 10)
           Label { x: 22; y: 18; text: day.t("away"); font.pixelSize: 15; font.weight: Font.DemiBold }
           Label { visible: Daily.page.since > 0; anchors.right: parent.right; anchors.rightMargin: 22; y: 19; text: day.t("since").arg(Services.when(Daily.page.since)); color: Look.dim; font.pixelSize: 12; font.features: ({ tnum: 1 }) }
           Label { visible: !parent.parent.list.length; x: 22; y: 46; height: 30; text: day.t("away.none"); color: Look.dim }
