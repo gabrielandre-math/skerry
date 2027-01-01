@@ -1,0 +1,69 @@
+{
+ "job": {
+  "ask": "really loud",
+  "sound": {
+   "device": "usb:1234:abcd:out",
+   "kind": "headphones",
+   "mode": "advanced",
+   "name": "Phones",
+   "profile": null
+  }
+ },
+ "answer": {
+  "title": "More bass",
+  "cause": "You want more weight.",
+  "did": "The bass gets fuller.",
+  "certainty": "likely",
+  "simple": [],
+  "bands": {
+   "change": true,
+   "list": [
+    {
+     "shape": "peak",
+     "hz": 3000,
+     "db": 40,
+     "q": 90
+    },
+    {
+     "shape": "peak",
+     "hz": 3050,
+     "db": 40,
+     "q": 1.0
+    },
+    {
+     "shape": "peak",
+     "hz": 5,
+     "db": 40,
+     "q": 1.0
+    }
+   ]
+  },
+  "advanced": [
+   {
+    "type": "gain",
+    "field": "db",
+    "value": 60
+   },
+   {
+    "type": "compressor",
+    "field": "makeup",
+    "value": 80
+   },
+   {
+    "type": "compressor",
+    "field": "threshold",
+    "value": -500
+   }
+  ]
+ },
+ "want": {
+  "state": "plan",
+  "has": {
+   "/sound/profile/settings/0/bands/2/hz": 20
+  },
+  "cuts": [
+   "limit",
+   "sum"
+  ]
+ }
+}

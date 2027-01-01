@@ -29,9 +29,9 @@ Item {
   readonly property real length: loose && shown ? content : Math.max(0, size.value)
   implicitWidth: flat ? length : tall
   implicitHeight: flat ? 0 : length
-  Spring { id: size; target: island.shown ? island.content : 0; frequency: 22; damping: 0.82; rest: 0.05 }
+  Spring { id: size; target: island.shown ? island.content : 0; kind: Pace.move; rest: 0.05 }
 
-  Spring { id: rise; property bool set: false; target: set ? 1 : 0; frequency: 11; damping: 0.68; Component.onCompleted: set = true }
+  Spring { id: rise; property bool set: false; target: set ? 1 : 0; kind: Pace.arrive; Component.onCompleted: set = true }
 
   Item {
     id: pane
@@ -41,17 +41,17 @@ Item {
     width: island.flat ? Math.max(0, parent.width - island.gap) : island.tall
     height: island.flat ? island.tall : Math.max(0, parent.height - island.gap)
     opacity: Math.min(1, (island.flat ? width : height) / 40)
-    scale: area.pressed && island.pressable ? 0.97 : 1
-    Behavior on scale { NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
+    scale: give.value
+    Spring { id: give; target: area.containsPress && island.pressable ? 1 - Math.min(0.07, 5 / Math.max(1, pane.width, pane.height)) : 1; kind: Pace.press; rest: 0.0004 }
 
     readonly property real bow: Math.min(height / 2, width / 2, Look.tiles ? 21 * island.grown : 99)
     Glass { anchors.fill: parent; radius: pane.bow }
     Rectangle {
       anchors.fill: parent; radius: pane.bow; color: Look.text
-      opacity: area.containsMouse && island.pressable ? 0.06 : 0
-      Behavior on opacity { NumberAnimation { duration: 140 } }
+      opacity: !island.pressable ? 0 : area.containsPress ? 0.12 : area.containsMouse ? 0.06 : 0
+      Behavior on opacity { id: veil; NumberAnimation { duration: veil.targetValue > 0 ? Pace.lit : Pace.unlit } }
     }
-    Splash { id: splash; anchors.fill: parent; radius: pane.bow }
+    Splash { id: splash; anchors.fill: parent; radius: pane.bow; held: area.containsPress }
     MouseArea {
       id: area
       anchors.fill: parent

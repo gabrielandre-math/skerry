@@ -1,0 +1,50 @@
+{
+ "job": {
+  "ask": "take the cleaning out",
+  "sound": {
+   "device": "usb:1234:abcd:in",
+   "kind": "headset",
+   "mode": "advanced",
+   "name": "Phones",
+   "profile": {
+    "settings": [
+     {
+      "type": "noise",
+      "strength": "strong"
+     },
+     {
+      "type": "highpass",
+      "hz": 80
+     }
+    ]
+   }
+  }
+ },
+ "answer": {
+  "title": "More bass",
+  "cause": "You want more weight.",
+  "did": "The bass gets fuller.",
+  "certainty": "likely",
+  "simple": [],
+  "bands": {
+   "change": false,
+   "list": []
+  },
+  "advanced": [
+   {
+    "type": "noise",
+    "field": "off",
+    "value": 1
+   }
+  ]
+ },
+ "want": {
+  "state": "plan",
+  "has": {
+   "/sound/changes/0/at": "noise.leave",
+   "/sound/changes/0/to": null,
+   "/sound/profile/settings/1": null
+  },
+  "cuts": []
+ }
+}

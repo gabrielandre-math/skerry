@@ -126,6 +126,17 @@ our_bar() {
     | .disabledPlugins = ((.disabledPlugins // []) + ["omarchy.osd", "omarchy.notifications"] | unique)
     | .cloneSourceRestores = ((.cloneSourceRestores // []) + [$id + "-display", $id + "-notices"] | unique)' "$1"
 }
+# The lock screen: with ours in it, or with the one of Omarchy.
+our_lock() { # file, on
+  jq --arg lock "$id-lock" --arg on "$2" '
+    if $on == "on" then
+      .plugins = ([.plugins // [] | .[] | select(.id != $lock)] + [{ id: $lock }])
+      | .disabledPlugins = ((.disabledPlugins // []) + ["omarchy.lock"] | unique)
+      | .cloneSourceRestores = ((.cloneSourceRestores // []) + [$lock] | unique)
+    elif any(.plugins // [] | .[]; .id == $lock) then
+      .plugins |= map(select(.id != $lock)) | .disabledPlugins |= map(select(. != "omarchy.lock")) | .cloneSourceRestores |= map(select(. != $lock))
+    else . end' "$1"
+}
 # The same file with nothing of ours in it.
 plain_bar() {
   jq --arg id "$id" '

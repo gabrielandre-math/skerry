@@ -8,6 +8,22 @@ window=$apps/$what.qml
 # No crash dialog from Quickshell, and no reload while files are being copied. `skerry refresh` says when they are ready.
 export QS_DISABLE_CRASH_HANDLER=1 QS_DISABLE_FILE_WATCHER=1 OMARCHY_PATH=${OMARCHY_PATH:-/usr/share/omarchy}
 
+# Becomes the window. When the graphics card has no memory left for it, a helper that stays only while the window opens
+# starts it again drawn by the processor, so it always opens.
+become() {
+  (
+    for _ in {1..10}; do
+      sleep .4; kill -0 $$ 2>/dev/null || exit 0
+      hyprctl clients -j | jq -e --argjson p $$ 'any(.[]; .pid == $p)' >/dev/null && exit 0
+      grep -qs "Failed to create graphics context" "$XDG_RUNTIME_DIR/quickshell/by-pid/$$/log.log" || continue
+      kill $$; sleep .2
+      mesa=/usr/share/glvnd/egl_vendor.d/50_mesa.json; [[ -f $mesa ]] && export __EGL_VENDOR_LIBRARY_FILENAMES=$mesa
+      LIBGL_ALWAYS_SOFTWARE=1 exec quickshell -p "$window"
+    done
+  ) &
+  exec quickshell -p "$window"
+}
+
 if [[ $what == files ]]; then
   # Takes a path or a file:// address. For a file, opens the folder it is in.
   at=${1:-$HOME}
@@ -15,7 +31,7 @@ if [[ $what == files ]]; then
   at=$(realpath -s -- "$at" 2>/dev/null) || at=$HOME
   [[ -d $at ]] || at=$(dirname -- "$at")
   [[ -d $at ]] || at=$HOME
-  SKERRY_FOLDER=$at exec quickshell -p "$window"
+  export SKERRY_FOLDER=$at; become
 fi
 
 open=$(hyprctl clients -j 2>/dev/null | jq -r --arg class "skerry-$what" 'first(.[] | select(.class == $class) | .address) // ""')
@@ -24,8 +40,8 @@ if [[ -n $open ]]; then
   exec "$HOME/.local/bin/skerry" bring "$open"
 fi
 case $what in
-  settings) SKERRY_PAGE=${1:-look} exec quickshell -p "$window" ;;
-  tasks) SKERRY_PAGE=${1:-overview} exec quickshell -p "$window" ;;
+  settings) export SKERRY_PAGE=${1:-look}; become ;;
+  tasks) export SKERRY_PAGE=${1:-overview}; become ;;
   # The processor reads the video of the large view: the memory of the graphics card stays for the desktop.
-  wallpapers) SKERRY_THEME=${1:-} QT_FFMPEG_DECODING_HW_DEVICE_TYPES=, exec quickshell -p "$window" ;;
+  wallpapers) export SKERRY_THEME=${1:-} QT_FFMPEG_DECODING_HW_DEVICE_TYPES=,; become ;;
 esac

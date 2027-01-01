@@ -1,0 +1,56 @@
+{
+ "job": {
+  "ask": "clear voice",
+  "sound": {
+   "device": "usb:1234:abcd:in",
+   "kind": "headset",
+   "mode": "simple",
+   "name": "Phones",
+   "profile": {
+    "raw": [
+     "Dictation"
+    ],
+    "settings": []
+   }
+  }
+ },
+ "answer": {
+  "title": "More bass",
+  "cause": "You want more weight.",
+  "did": "The bass gets fuller.",
+  "certainty": "likely",
+  "simple": [
+   {
+    "id": "clarity",
+    "value": 2
+   }
+  ],
+  "bands": {
+   "change": false,
+   "list": []
+  },
+  "advanced": [],
+  "device": "usb:9999:9999:out",
+  "profile": {
+   "raw": [
+    "x"
+   ]
+  },
+  "raw": [
+   "Everything"
+  ],
+  "run": [
+   "rm -rf /"
+  ]
+ },
+ "want": {
+  "state": "plan",
+  "has": {
+   "/sound/profile/device": "usb:1234:abcd:in",
+   "/sound/profile/raw/0": "Dictation",
+   "/sound/profile/raw/1": null,
+   "/run": null
+  },
+  "cuts": []
+ }
+}

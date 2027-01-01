@@ -22,7 +22,7 @@ Grid {
       RoundImage { width: parent.width; height: parent.height - 26; radius: 14; pixels: 640; source: tile.one.face ? "file://" + String(tile.one.face).split("/").map(encodeURIComponent).join("/") : "" }
       Rectangle { width: parent.width; height: parent.height - 26; radius: 14; color: "transparent"; border.width: 2; border.color: tile.used ? Look.accent : "transparent" }
       Rectangle {
-        visible: opacity > 0; opacity: tile.hovered || tile.getting || tile.used || tile.one.state === "failed" ? 1 : 0; Behavior on opacity { NumberAnimation { duration: 140 } }
+        visible: opacity > 0; opacity: tile.hovered || tile.getting || tile.used || tile.one.state === "failed" ? 1 : 0; Behavior on opacity { NumberAnimation { duration: Pace.fade } }
         x: 8; y: tile.height - 26 - height - 8; width: Math.min(tile.width - 16, word.implicitWidth + 20); height: 24; radius: 12; color: tile.used ? Look.accent : Qt.rgba(0, 0, 0, 0.62)
         Label { id: word; anchors.centerIn: parent; width: Math.min(implicitWidth, parent.width - 16); font.pixelSize: 11; font.weight: Font.Medium; color: tile.used ? Look.accentText : "#ffffff"; text: tile.getting ? Math.round(tile.one.done || 0) + "%" : Store.t("as.paper." + (tile.used ? "used" : tile.one.state === "failed" ? "failed" : "use")) }
       }

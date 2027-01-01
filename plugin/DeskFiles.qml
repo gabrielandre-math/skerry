@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import "."
+import "Dropped.js" as Dropped
 
 // The files and folders of the desktop, under every window: each one where the person left it, on a grid from the right
 // edge in. They are the ones of the Desktop folder. Dragging, choosing many, dropping into a folder or into another program.
@@ -70,13 +71,13 @@ Scope {
   function keep(p) { places = p; kept.setText(JSON.stringify(p) + "\n") }
   readonly property real cell: 104
   readonly property real tallCell: 108
-  readonly property real side: (Store.edge === "right" && !Look.prefs.hide ? Look.sideWidth + Look.sideMargin : 0) + 14
-  readonly property real head: (Store.edge === "top" && !Look.prefs.hide ? Store.band : 0) + 16
+  readonly property real side: Math.max(Store.docked(screen, "right"), Store.edge === "right" && !Look.prefs.hide ? Look.sideWidth + Look.sideMargin : 0) + 14
+  readonly property real head: Math.max(Store.docked(screen, "top"), Store.edge === "top" && !Look.prefs.hide ? Store.band : 0) + 16
   readonly property int rows: Math.max(1, Math.floor(((screen ? screen.height : 1080) - head - 100) / tallCell))
-  readonly property int columns: Math.max(1, Math.floor(((screen ? screen.width : 1920) - side - 14) / cell))
+  readonly property int columns: Math.max(1, Math.floor(((screen ? screen.width : 1920) - side - 14 - Store.docked(screen, "left")) / cell))
   function spotOf(at) { return Qt.point((screen ? screen.width : 1920) - side - cell * (at[0] + 1), head + tallCell * at[1]) }
   // A gadget is lying there.
-  function covered(c, r) { var d = Store.desks[screenName], s = spotOf([c, r]); return d ? d.covers(s.x + 8, s.y + 8, cell - 16, tallCell - 16) : false }
+  function covered(c, r) { var d = Store.desks[screenName], s = spotOf([c, r]); return d && typeof d.covers === "function" ? d.covers(s.x + 8, s.y + 8, cell - 16, tallCell - 16) : false }
   readonly property var spots: {
     var out = {}, taken = {}, wait = []
     entries.forEach(function(e) {
@@ -157,21 +158,57 @@ Scope {
   Timer { id: landing; property var args: []; property var places: ({}); interval: 620; onTriggered: { root.keep(places); root.run(args, function() { root.flying = ({}) }); giveUp.restart() } }
   Timer { id: giveUp; interval: 2500; onTriggered: root.flying = ({}) }
 
-  // ---- what can be done
+  // ---- what can be done: one thing after the other, with its progress while it takes long
+  readonly property string tool: home + "/.local/share/skerry/skerry-core"
+  property var queue: []
+  property var job: null
+  property var ahead: []
+  function run(args, after, way) { queue = queue.concat([{ args: args, then: after || null, way: way || "", began: Date.now(), at: 0, of: 0, done: 0, all: 0, name: "" }]); next() }
+  function next() { if (job || work.running || !queue.length) return; job = queue[0]; queue = queue.slice(1); work.last = null; work.running = true }
+  function stop() { if (work.running) work.write("stop\n") }
   Process {
     id: work
-    property var then: null
-    property bool undoing: false
-    stdout: StdioCollector { onStreamFinished: {
-      var r = { ok: false }; try { r = JSON.parse(text) } catch (e) {}
-      if (!r.ok) root.flying = ({})
-      if (!r.ok) Quickshell.execDetached(["omarchy-notification-send", "-g", "󰀦", Store.t("desk.failed"), r.error || ""])
-      else if (!work.undoing && r.undo && r.undo.length) root.back = root.back.concat([r.undo]).slice(-20)
-      var f = work.then; work.then = null; if (f && r.ok) f(r); later.restart()
-    } }
+    property var last: null
+    command: [root.tool, "files", "live"]
+    stdinEnabled: true
+    onStarted: write(JSON.stringify(root.job.args) + "\n")
+    stdout: SplitParser {
+      onRead: function(line) {
+        var d
+        try { d = JSON.parse(line) } catch (e) { return }
+        if (d.ok !== undefined) work.last = d
+        // Nobody is asked here: what has the same name stays with the other.
+        else if (d.ask) work.write("both all\n")
+        else if (root.job) root.job = Object.assign({}, root.job, { at: d.at, of: d.of, done: d.done, all: d.all, name: d.name || "" })
+      }
+    }
+    onExited: Qt.callLater(root.finish)
   }
-  function run(args, after, undoing) { if (work.running) return; work.then = after || null; work.undoing = !!undoing; work.command = [home + "/.local/share/skerry/skerry-core", "files"].concat(args); work.running = true }
-  function undo() { if (!back.length) return; var u = back[back.length - 1]; back = back.slice(0, -1); run(u, null, true) }
+  function finish() {
+    var r = work.last || { ok: false, error: "" }, j = job
+    job = null
+    if (!j) return
+    if (!r.ok) {
+      flying = ({})
+      var why = "desk.failed." + r.code
+      if (r.code !== "stopped") Quickshell.execDetached(["omarchy-notification-send", "-g", "󰀦", Store.t("desk.failed"), Store.t(why) !== why ? Store.t(why) : r.error || ""])
+    }
+    if (r.ok ? Date.now() - j.began > 500 : r.code !== "stopped") Store.sound(r.ok ? "copy" : "error")
+    if (r.undo && r.undo.length) {
+      if (j.way === "undo") ahead = ahead.concat([r.undo]).slice(-20)
+      else { back = back.concat([r.undo]).slice(-20); if (!j.way) ahead = [] }
+    }
+    if (j.then && r.ok) j.then(r)
+    // The keys stay here after what was asked here, unless it took long enough to go elsewhere.
+    if (r.ok && Date.now() - j.began < 1500) { regret.restart(); listen() }
+    later.restart(); next()
+  }
+  function undo() { if (!back.length) return; var u = back[back.length - 1]; back = back.slice(0, -1); run(u, null, "undo") }
+  function redo() { if (!ahead.length) return; var u = ahead[ahead.length - 1]; ahead = ahead.slice(0, -1); run(u, null, "redo") }
+  // A word at the foot of the desktop, for what leaves no other mark.
+  property string word: ""
+  function tell(w) { word = w; told.restart() }
+  Timer { id: told; interval: 2600; onTriggered: root.word = "" }
   // The desktop becomes a folder of its own the first time something is made on it.
   Process {
     id: making
@@ -182,12 +219,32 @@ Scope {
   function ensure(f) { if (ready) f(); else { making.after = f; making.running = true } }
   // Made where the person asked for it.
   function make(kind, x, y) { ensure(function() { root.run([kind, root.dir, Store.t("desk.new." + kind) + (kind === "file" ? ".txt" : "")], function(r) { var p = r.made[0]; root.soon = p; root.settle([p.split("/").pop()], root.cellAt(x, y)); later.restart() }) }) }
-  function open(list) { list.slice(0, 12).forEach(function(e) { if (e.dir) Quickshell.execDetached([home + "/.local/bin/skerry-files", e.path]); else Quickshell.execDetached(["xdg-open", e.path]) }) }
+  function open(list) { Qt.callLater(hush); list.slice(0, 12).forEach(function(e) { if (e.dir) Quickshell.execDetached([home + "/.local/bin/skerry-files", e.path]); else Quickshell.execDetached(["xdg-open", e.path]) }) }
   function rename(p) { soon = ""; renaming = p; root.listen() }
   function named(e, to) { renaming = ""; to = to.trim(); if (to && to !== e.name) run(["rename", e.path, to], function(r) { var n = r.made && r.made[0]; if (!n) return; var p = Object.assign({}, root.places); p[n.split("/").pop()] = root.spots[e.path] || p[e.name]; delete p[e.name]; root.keep(p); root.pick([n]) }) }
-  function trash(list) { if (list.length) run(["trash"].concat(list.map(function(e) { return e.path })), function() { root.chosen = ({}) }) }
+  function trash(list) { var gone = list.map(function(e) { return e.path }); if (gone.length) run(["trash"].concat(gone), function() { root.chosen = ({}) }) }
+  function empty() { run(["empty"], function() { root.tell(Store.t("desk.emptied")) }) }
+  function pathsOf(list) { return list.map(function(e) { return e.path }) }
+  // What is born beside something lies close to it.
+  function beside(r, e) { if (!r.made || !r.made.length) return; root.settle(r.made.map(function(p) { return p.split("/").pop() }), e && root.spots[e.path] || [0, 0]); root.pick(r.made); later.restart() }
+  function duplicate(list) { if (list.length) run(["copy", dir].concat(pathsOf(list)), function(r) { root.beside(r, list[0]) }) }
+  function link(list) { if (list.length) run(["link", dir, Store.t("desk.link.word")].concat(pathsOf(list)), function(r) { root.beside(r, list[0]) }) }
+  function gatherIn(list) { var at = spots[list[0].path]; run(["gather", dir, Store.t("desk.new.folder")].concat(pathsOf(list)), function(r) { var p = r.made[0]; root.soon = p; root.settle([p.split("/").pop()], at); later.restart() }) }
+  function packed(n) { return /\.(zip|7z|rar|tar|tgz|tbz2?|txz|tzst|gz|bz2|xz|zst|iso|cab|jar)$/i.test(n) }
+  function pack(list, ext) { var e = list[0], n = list.length > 1 ? Store.t("desk.pack.name") : e.dir ? e.name : e.name.replace(/(.)\.[^.]+$/, "$1"); run(["pack", dir + "/" + n + "." + ext].concat(pathsOf(list)), function(r) { root.beside(r, e) }) }
+  function unpack(list) { run(["unpack", dir].concat(pathsOf(list)), function(r) { root.beside(r, list[0]) }) }
+  function copyPath(list) { Quickshell.clipboardText = pathsOf(list).join("\n"); tell(Store.t("desk.path.copied")) }
+  function wall(e) { Quickshell.execDetached([home + "/.local/bin/skerry", "paper", e.path]) }
+  function openWith(id, list) { Qt.callLater(hush); Quickshell.execDetached(["uwsm-app", "--", "gtk-launch", id].concat(pathsOf(list))) }
+  // The window of the files, with these ones chosen; what: "props" or "with" opens that card over it.
+  function reveal(list, what) {
+    Qt.callLater(hush)
+    var p = list.length ? pathsOf(list) : [dir], of = p[0].slice(0, p[0].lastIndexOf("/")) || "/"
+    Quickshell.execDetached({ command: [home + "/.local/bin/skerry-files", of], environment: { SKERRY_ITEM: p.join("\n"), SKERRY_OPEN: what || "" } })
+  }
+  function openTrash() { Qt.callLater(hush); Quickshell.execDetached(["bash", "-c", "mkdir -p \"$1\" && exec \"$2\" \"$1\"", "bash", home + "/.local/share/Trash/files", home + "/.local/bin/skerry-files"]) }
   function carry(list, cut) { if (list.length) Quickshell.execDetached(["bash", "-c", "printf %s \"$1\" | wl-copy --type x-special/gnome-copied-files", "bash", (cut ? "cut\n" : "copy\n") + list.map(function(e) { return uri(e.path) }).join("\n")]) }
-  function terminal(at) { ensure(function() { Quickshell.execDetached(["bash", "-c", "cd \"$1\" && exec setsid xdg-terminal-exec", "bash", at || root.dir]) }) }
+  function terminal(at) { Qt.callLater(hush); ensure(function() { Quickshell.execDetached(["bash", "-c", "cd \"$1\" && exec setsid xdg-terminal-exec", "bash", at || root.dir]) }) }
   property var pasteAt: [0, 0]
   Process {
     id: taking
@@ -195,15 +252,16 @@ Scope {
     stdout: StdioCollector {
       onStreamFinished: {
         var l = text.split(/\r?\n/).filter(Boolean), cut = l[0] === "cut"
-        root.bring(l.slice(1), cut, root.pasteAt, function() { if (cut) Quickshell.execDetached(["wl-copy", "--clear"]) })
+        if (root.linking) { var from = root.paths(l.slice(1)); root.linking = false; if (from.length) root.ensure(function() { root.run(["link", root.dir, Store.t("desk.link.word")].concat(from), function(r) { root.settle(r.made.map(function(p) { return p.split("/").pop() }), root.pasteAt); root.pick(r.made) }) }); return }
+        root.bring(root.paths(l.slice(1)), cut ? "move" : "", root.pasteAt, function() { if (cut) Quickshell.execDetached(["wl-copy", "--clear"]) })
       }
     }
   }
-  function paste(x, y) { pasteAt = x === undefined ? [0, 0] : cellAt(x, y); taking.running = true }
+  property bool linking: false
+  function paste(x, y, links) { pasteAt = x === undefined ? [0, 0] : cellAt(x, y); linking = links === true; taking.running = true }
   function paths(urls) { return urls.map(function(u) { return String(u) }).filter(function(x) { return x.indexOf("file://") === 0 }).map(function(x) { return decodeURIComponent(x.slice(7)) }) }
-  function bring(urls, move, at, after) {
-    var list = paths(urls)
-    if (list.length) ensure(function() { root.run([move ? "move" : "copy", root.dir].concat(list), function(r) { var n = r.made.map(function(p) { return p.split("/").pop() }); root.settle(n, at); root.pick(r.made); if (after) after() }) })
+  function bring(list, move, at, after) {
+    if (list.length) ensure(function() { root.run([move ? move : "copy", root.dir].concat(list), function(r) { var n = r.made.map(function(p) { return p.split("/").pop() }); root.settle(n, at); root.pick(r.made); if (after) after() }) })
   }
   // What is under a point of the screen, for the menu: the ones chosen, when it is one of them.
   function filesAt(px, py) {
@@ -219,8 +277,15 @@ Scope {
   // The keyboard comes with the first thing chosen, and goes with the first window that is touched.
   property bool listening: false
   function listen() { primed.done = false; listening = true; primed.restart(); field.forceActiveFocus() }
-  onPickedChanged: if (!picked.length && !renaming) listening = false
+  onPickedChanged: rest()
+  function rest() { if (!picked.length && !renaming && !regret.running) listening = false }
+  // What was just thrown away can still be called back from the keyboard.
+  Timer { id: regret; interval: 8000; onTriggered: root.rest() }
   Timer { id: primed; property bool done: false; interval: 140; onTriggered: done = true }
+  // A window that opens takes the keyboard: while this layer held it, the new one came without it.
+  Connections { target: ToplevelManager.toplevels; function onObjectInsertedPost(top) { if (root.listening) { root.hush(); hand.to = top; hand.restart() } } }
+  Timer { id: hand; property var to: null; interval: 90; onTriggered: { if (to && !ToplevelManager.activeToplevel) to.activate(); to = null } }
+  function hush() { regret.stop(); listening = false; renaming = ""; chosen = ({}) }
   Connections { target: ToplevelManager; function onActiveToplevelChanged() { if (ToplevelManager.activeToplevel && root.listening && primed.done) { root.listening = false; root.renaming = ""; root.chosen = ({}) } } }
 
   PanelWindow {
@@ -239,13 +304,17 @@ Scope {
       anchors.fill: parent; focus: true
       Keys.onPressed: function(e) {
         if (root.renaming) return
-        var ctrl = e.modifiers & Qt.ControlModifier, one = root.picked[0]
+        var ctrl = e.modifiers & Qt.ControlModifier, shift = e.modifiers & Qt.ShiftModifier, one = root.picked[0]
         e.accepted = true
         if (e.key === Qt.Key_Escape) root.chosen = ({})
         else if (e.key === Qt.Key_Delete) root.trash(root.picked)
         else if (e.key === Qt.Key_F2 && root.picked.length === 1) root.rename(one.path)
-        else if ((e.key === Qt.Key_Return || e.key === Qt.Key_Enter) && one) root.open(root.picked)
+        else if ((e.key === Qt.Key_Return || e.key === Qt.Key_Enter) && one) { if (e.modifiers & Qt.AltModifier) root.reveal(root.picked, "props"); else root.open(root.picked) }
         else if (ctrl && e.key === Qt.Key_A) root.pick(root.entries.map(function(x) { return x.path }))
+        else if (ctrl && shift && e.key === Qt.Key_C && one) root.copyPath(root.picked)
+        else if (ctrl && shift && e.key === Qt.Key_N) root.make("folder", win.width / 2, win.height / 2)
+        else if (ctrl && e.key === Qt.Key_D && one) root.duplicate(root.picked)
+        else if (ctrl && (e.key === Qt.Key_Y || shift && e.key === Qt.Key_Z)) root.redo()
         else if (ctrl && e.key === Qt.Key_C) root.carry(root.picked, false)
         else if (ctrl && e.key === Qt.Key_X) root.carry(root.picked, true)
         else if (ctrl && e.key === Qt.Key_V) root.paste()
@@ -254,37 +323,36 @@ Scope {
           var from = root.spots[one.path], dx = e.key === Qt.Key_Left ? 1 : e.key === Qt.Key_Right ? -1 : 0, dy = e.key === Qt.Key_Down ? 1 : e.key === Qt.Key_Up ? -1 : 0, best = null, near = 1e9
           root.entries.forEach(function(x) { var s = root.spots[x.path], a = (s[0] - from[0]) * dx + (s[1] - from[1]) * dy, b = Math.abs((s[0] - from[0]) * dy) + Math.abs((s[1] - from[1]) * dx); if (a > 0 && a + b * 3 < near) { near = a + b * 3; best = x.path } })
           if (best) root.pick([best])
+        } else if (!ctrl && !(e.modifiers & Qt.AltModifier) && e.text && e.text > " ") {
+          // Typing finds by the name.
+          typed.text += e.text.toLowerCase(); typed.restart()
+          var hit = root.entries.filter(function(x) { return x.name.toLowerCase().indexOf(typed.text) === 0 })[0]
+          if (hit) root.pick([hit.path])
         } else e.accepted = false
       }
 
+      Timer { id: typed; property string text: ""; interval: 900; onTriggered: text = "" }
+
       // ---- the empty part: chooses what the rectangle touches, and takes what is dropped
-      MouseArea {
+      Lasso {
         id: ground
-        property point from
         property var had: ({})
-        property bool pulling: false
-        anchors.fill: parent; acceptedButtons: Qt.LeftButton
-        onPressed: function(m) { root.renaming = ""; from = Qt.point(m.x, m.y); had = m.modifiers & (Qt.ControlModifier | Qt.ShiftModifier) ? root.chosen : ({}); pulling = false; if (root.picked.length && !(m.modifiers & Qt.ControlModifier)) root.chosen = ({}) }
-        onPositionChanged: function(m) {
-          if (!pulling && Math.hypot(m.x - from.x, m.y - from.y) < 6) return
-          pulling = true
-          band.x = Math.min(from.x, m.x); band.y = Math.min(from.y, m.y); band.width = Math.abs(m.x - from.x); band.height = Math.abs(m.y - from.y)
-          var c = Object.assign({}, had), same = true
+        anchors.fill: parent
+        onBegan: function(mods) { root.renaming = ""; had = mods & (Qt.ControlModifier | Qt.ShiftModifier) ? root.chosen : ({}); if (root.picked.length && !(mods & Qt.ControlModifier)) root.chosen = ({}) }
+        onSwept: function(band) {
+          var c = Object.assign({}, had)
           root.entries.forEach(function(e) { var s = root.spotOf(root.spots[e.path]); if (s.x + 18 < band.x + band.width && s.x + root.cell - 18 > band.x && s.y + 8 < band.y + band.height && s.y + 96 > band.y) c[e.path] = true })
           var a = Object.keys(c), b = Object.keys(root.chosen)
           if (a.length !== b.length || a.some(function(k) { return !root.chosen[k] })) root.chosen = c
         }
-        onReleased: { pulling = false; if (root.picked.length) root.listen() }
-        // Omarchy opens the wallpapers this way, and this surface takes its clicks.
-        onDoubleClicked: Store.run("uwsm-app -- $HOME/.local/bin/skerry-wallpapers")
-        onCanceled: pulling = false
+        onEnded: if (root.picked.length) root.listen()
       }
       DropArea {
         anchors.fill: parent; keys: ["text/uri-list"]
         onDropped: function(d) {
           var at = root.cellAt(d.x, d.y)
           if (d.source && d.source.carried) { root.settle(d.source.carried.map(function(e) { return e.name }), at, d.source.carried.map(function(e) { var a = root.spots[e.path], b = root.spots[d.source.modelData]; return [a[0] - b[0], a[1] - b[1]] })); d.accept(Qt.MoveAction); return }
-          root.bring(d.urls, d.formats.indexOf("application/x-skerry-files") >= 0 && !(d.modifiers & Qt.ControlModifier), at)
+          root.bring(Dropped.paths(d), d.formats.indexOf("application/x-skerry-files") >= 0 && !(d.modifiers & Qt.ControlModifier) ? "take" : "", at)
           d.accept(Qt.CopyAction)
         }
       }
@@ -303,13 +371,13 @@ Scope {
           readonly property int turn: root.wave ? Math.min(420, index * 26) : 0
           property var carried: null
           x: spot.x; y: spot.y; z: renamed ? 2 : 0; width: root.cell; height: root.tallCell
-          Behavior on x { enabled: come.value > 0.98; SequentialAnimation { PauseAnimation { duration: file.turn } NumberAnimation { duration: root.wave ? 420 : 260; easing.type: root.wave ? Easing.OutBack : Easing.OutCubic; easing.overshoot: 0.9 } } }
-          Behavior on y { enabled: come.value > 0.98; SequentialAnimation { PauseAnimation { duration: file.turn } NumberAnimation { duration: root.wave ? 420 : 260; easing.type: root.wave ? Easing.OutBack : Easing.OutCubic; easing.overshoot: 0.9 } } }
+          Behavior on x { enabled: come.value > 0.98; SequentialAnimation { PauseAnimation { duration: file.turn } NumberAnimation { duration: root.wave ? Pace.still(420) : Pace.turn; easing.type: root.wave ? Easing.OutBack : Easing.OutCubic; easing.overshoot: 0.9 } } }
+          Behavior on y { enabled: come.value > 0.98; SequentialAnimation { PauseAnimation { duration: file.turn } NumberAnimation { duration: root.wave ? Pace.still(420) : Pace.turn; easing.type: root.wave ? Easing.OutBack : Easing.OutCubic; easing.overshoot: 0.9 } } }
           opacity: Math.min(1, come.value * 1.4) * (file.Drag.active || root.lifted && file.here ? 0.35 : 1); scale: (0.7 + 0.3 * come.value) * squeeze.value * tuck.value
-          Spring { id: tuck; target: file.trip ? 0.35 : 1; frequency: 13; damping: 0.9 }
-          Spring { id: come; target: 0; frequency: 17; damping: 0.7; Component.onCompleted: late.start() }
+          Spring { id: tuck; target: file.trip ? 0.35 : 1; kind: Pace.fill }
+          Spring { id: come; target: 0; kind: Pace.open; Component.onCompleted: late.start() }
           Timer { id: late; interval: 30 + Math.min(12, file.index) * 30; onTriggered: come.target = 1 }
-          Spring { id: squeeze; target: into.containsDrag ? 1.08 : area.pressed ? 0.94 : 1; frequency: 32; damping: 0.5 }
+          Spring { id: squeeze; target: into.containsDrag ? 1.08 : area.pressed ? 0.94 : 1; kind: Pace.press }
 
           Drag.dragType: Drag.Automatic
           Drag.supportedActions: Qt.CopyAction | Qt.MoveAction
@@ -322,7 +390,7 @@ Scope {
           Item {
             id: look
             anchors.fill: parent
-            Rectangle { x: 14; y: 4; width: parent.width - 28; height: 68; radius: 16; border.width: into.containsDrag ? 2 : 0; border.color: Look.accent; color: file.here || into.containsDrag ? Qt.rgba(1, 1, 1, 0.2) : area.containsMouse ? Qt.rgba(1, 1, 1, 0.1) : "transparent"; Behavior on color { ColorAnimation { duration: 120 } } }
+            Rectangle { x: 14; y: 4; width: parent.width - 28; height: 68; radius: 16; border.width: into.containsDrag ? 2 : 0; border.color: Look.accent; color: file.here || into.containsDrag ? Qt.rgba(1, 1, 1, 0.2) : area.containsMouse ? Qt.rgba(1, 1, 1, 0.1) : "transparent"; Behavior on color { id: tone; ColorAnimation { duration: tone.targetValue && tone.targetValue.a > 0 ? Pace.lit : Pace.unlit } } }
             FileFace { anchors.horizontalCenter: parent.horizontalCenter; y: 8; width: 60; height: 60; pixels: 96; entry: file.one }
             // The name lies on the wallpaper: white with a shade of its own, whatever the picture.
             Rectangle { visible: file.here && !file.renamed; anchors.centerIn: name; width: Math.min(file.width - 4, name.contentWidth + 14); height: name.height + 4; radius: 8; color: Look.accent }
@@ -361,7 +429,7 @@ Scope {
             id: into
             anchors.fill: parent; keys: ["text/uri-list"]
             enabled: file.one.dir && !file.Drag.active && !(root.lifted && file.here)
-            onDropped: function(d) { var l = root.paths(d.urls), ours = d.source !== null || d.formats.indexOf("application/x-skerry-files") >= 0; if (l.length) root.run([ours && !(d.modifiers & Qt.ControlModifier) ? "move" : "copy", file.modelData].concat(l)); d.accept(Qt.CopyAction) }
+            onDropped: function(d) { var l = Dropped.paths(d), ours = d.source !== null || d.formats.indexOf("application/x-skerry-files") >= 0; if (l.length) root.run([ours && !(d.modifiers & Qt.ControlModifier) ? "take" : "copy", file.modelData].concat(l)); d.accept(Qt.CopyAction) }
           }
           Loader {
             active: file.renamed; visible: active; x: -10; y: 74; width: parent.width + 20; height: 28
@@ -372,7 +440,36 @@ Scope {
           }
         }
       }
-      Rectangle { id: band; visible: opacity > 0; opacity: ground.pulling ? 1 : 0; Behavior on opacity { NumberAnimation { duration: 110 } } radius: 6; color: Qt.alpha(Look.accent, 0.18); border.width: 1; border.color: Qt.alpha(Look.accent, 0.8) }
+
+      // ---- what is taking long, and the word of what was just done
+      Item {
+        id: foot
+        readonly property bool long: root.job !== null && slow.over
+        readonly property bool up: long || root.word !== ""
+        property string said: ""
+        property var seen: null
+        Connections { target: root; function onWordChanged() { if (root.word) foot.said = root.word } function onJobChanged() { if (root.job) foot.seen = root.job; else slow.over = false } }
+        Timer { id: slow; property bool over: false; interval: 500; running: root.job !== null; onTriggered: over = true }
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: parent.height - 116 - height + (1 - show.value) * 16; z: 4
+        width: long ? 320 : Math.min(360, tale.implicitWidth + 36); height: long ? 76 : 38
+        visible: show.value > 0.01; opacity: Math.min(1, show.value * 1.3); scale: 0.94 + 0.06 * show.value
+        Spring { id: show; target: foot.up ? 1 : 0; kind: foot.up ? Pace.open : Pace.close }
+        Behavior on width { NumberAnimation { duration: Pace.turn; easing.type: Easing.OutCubic } }
+        Behavior on height { NumberAnimation { duration: Pace.turn; easing.type: Easing.OutCubic } }
+        Rectangle { anchors.fill: parent; radius: 16; color: Look.solid; border.width: 1; border.color: Look.line }
+        Label { id: tale; visible: !foot.long; anchors.centerIn: parent; text: foot.said }
+        Item {
+          visible: foot.long; anchors.fill: parent; clip: true
+          readonly property var j: foot.seen || ({ args: [""], at: 0, of: 0, done: 0, all: 0, name: "" })
+          readonly property real part: j.all > 300 && j.of / j.all < 65536 ? j.done / j.all : j.of > 0 ? j.at / j.of : 0
+          id: going
+          Label { x: 16; y: 11; width: parent.width - 60; text: { var k = "desk.busy." + going.j.args[0].replace("take", "copy"), w = Store.t(k); return w === k ? Store.t("desk.busy") : w } font.weight: Font.DemiBold }
+          Label { x: 16; y: 31; width: parent.width - 60; text: going.j.name; font.pixelSize: 12; color: Look.dim; elide: Text.ElideMiddle }
+          Rectangle { x: 16; y: 57; width: parent.width - 32; height: 4; radius: 2; color: Look.fill; Rectangle { width: parent.width * Math.max(0.02, Math.min(1, going.part)); height: 4; radius: 2; color: Look.accent; Behavior on width { NumberAnimation { duration: Pace.ms(180) } } } }
+          Press { anchors.right: parent.right; anchors.rightMargin: 10; y: 11; width: 28; height: 28; radius: 9; activeFocusOnTab: false; onClicked: root.stop(); Glyph { anchors.fill: parent; text: "󰅖"; font.pixelSize: 13; color: Look.dim } }
+        }
+      }
     }
   }
   // The picture of the pointer is being taken, and then carried.

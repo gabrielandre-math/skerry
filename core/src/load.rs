@@ -426,7 +426,7 @@ pub fn run() -> i32 {
         let t = Instant::now();
         let span = (t - t0).as_secs_f64();
         let (cpu1, disk1, net1, mem) = (cpu_times(&mut buf), disks(), nets(), read("/proc/meminfo"));
-        let load: Vec<f64> = cpu0.iter().zip(&cpu1).map(|(a, b)| 100.0 * (1.0 - (b.1 as f64 - a.1 as f64) / (b.0 as f64 - a.0 as f64).max(1.0))).collect();
+        let load: Vec<f64> = cpu0.iter().zip(&cpu1).map(|(a, b)| (100.0 * (1.0 - (b.1 as f64 - a.1 as f64) / (b.0 as f64 - a.0 as f64).max(1.0))).clamp(0.0, 100.0)).collect();
         list.clear();
         let threads = procs.pass(span, Some(&mut list));
         let m = |k: &str| mem.lines().find_map(|l| l.strip_prefix(k)?.strip_prefix(':')?.split_whitespace().next()?.parse::<u64>().ok()).unwrap_or(0);

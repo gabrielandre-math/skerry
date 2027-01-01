@@ -20,7 +20,10 @@ ShellRoot {
   property string edge: ""
   property string dock: ""
   function settle(to) { edge = to; run(["omarchy-shell", "skerry", "edge", to]); if (to === dock && (to === "left" || to === "right")) { dock = "bottom"; run(["omarchy", "bar", "position", "bottom"]) } }
-  FileView { path: app.home + "/.config/omarchy/shell.json"; watchChanges: true; printErrors: false; onFileChanged: reload(); onLoaded: { try { app.dock = JSON.parse(text()).bar.position || "top" } catch (e) {} } }
+  FileView { path: app.home + "/.config/omarchy/shell.json"; watchChanges: true; printErrors: false; onFileChanged: reload(); onLoaded: { try { var all = JSON.parse(text()); app.dock = all.bar.position || "top"; app.lockOn = (all.plugins || []).some(function(p) { return p.id === "io.github.gabrielandre-math.skerry-lock" }) } catch (e) {} } }
+  property bool lockOn: false
+  property bool lockHere: false
+  FileView { path: app.home + "/.config/omarchy/plugins/io.github.gabrielandre-math.skerry-lock/manifest.json"; printErrors: false; onLoaded: app.lockHere = true }
   property string icons: ""
   // That set only comes with its own package.
   property bool packed: false
@@ -33,7 +36,8 @@ ShellRoot {
   Process {
     id: reading
     running: true
-    command: ["bash", "-c", "jq -r '.edge // \"top\"' ~/.local/state/omarchy/skerry.json; omarchy icons current; xdg-mime query default inode/directory; b=$(readlink -f ~/.local/state/omarchy/current/background); s=${b/\\/loops\\//\\/}; s=${s%.*}.jpg; case $b in *.mp4|*.webm|*.mkv|*.mov) [[ -f $s ]] && b=$s || b=;; esac; echo \"$b\"; timeout 1 omarchy-shell skerry apps 2>/dev/null"]
+    // An answer that does not come still takes its line, or the next ones would be read as another thing.
+    command: ["bash", "-c", "one() { echo \"$(\"$@\" 2>/dev/null | head -1)\"; }; one jq -r '.edge // \"top\"' ~/.local/state/omarchy/skerry.json; one omarchy icons current; one xdg-mime query default inode/directory; b=$(readlink -f ~/.local/state/omarchy/current/background); s=${b/\\/loops\\//\\/}; s=${s%.*}.jpg; case $b in *.mp4|*.webm|*.mkv|*.mov) [[ -f $s ]] && b=$s || b=;; esac; echo \"$b\"; timeout 1 omarchy-shell skerry apps 2>/dev/null"]
     stdout: StdioCollector { onStreamFinished: { var l = text.split("\n"); app.edge = l[0]; app.icons = l[1]; app.explorer = l[2] === "skerry-files.desktop" ? "skerry" : "folio"; app.wall = l[3]; app.docked = Number(l[4]) || 0 } }
   }
   // ---- themes: this family, and the one in use when it is another
@@ -90,7 +94,7 @@ ShellRoot {
       default property alias control: slot.data
       width: parent ? parent.width : 0; height: note ? 60 : 50; radius: 12; color: Look.fill
       Label { x: 16; y: card.note ? 11 : 0; height: card.note ? implicitHeight : parent.height; width: parent.width - slot.width - 44; text: card.title }
-      Label { visible: card.note !== ""; x: 16; y: 32; width: parent.width - slot.width - 44; text: card.note; font.pixelSize: 11; color: Look.dim }
+      Shift { moves: false; visible: card.note !== ""; x: 16; y: 32; width: parent.width - slot.width - 44; text: card.note; font.pixelSize: 11; color: Look.dim }
       Item { id: slot; anchors.right: parent.right; anchors.rightMargin: 10; anchors.verticalCenter: parent.verticalCenter; width: childrenRect.width; height: childrenRect.height }
     }
     component Choice: Segments {}
@@ -103,7 +107,7 @@ ShellRoot {
       signal moved(real to)
       spacing: 12
       Slide { id: track; width: 230; height: 34; live: false; mark: dial.usual; markName: app.t("usual"); onMoved: function(to) { dial.moved(to) } }
-      Label { width: 40; height: 24; horizontalAlignment: Text.AlignRight; text: dial.say(track.held); font.features: ({ tnum: 1 }) }
+      Item { width: 40; height: 24; Roll { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; weight: Font.Normal; text: dial.say(track.held) } }
     }
     // The optional pack is a layer of its own over whichever set the system uses.
     component Suits: Segments {
@@ -111,37 +115,33 @@ ShellRoot {
       value: app.packed && Look.prefs.suit !== false ? "pack" : app.icons
       onChosen: function(to) { if (app.packed) Look.choose("suit", to === "pack"); if (to === "pack") return; app.icons = to; app.run(["omarchy", "icons", "set", to]) }
     }
-    component Toggle: Press {
-      id: toggle
-      property bool on: false
-      width: 46; height: 28; radius: 14; base: on ? Look.accent : Look.fillHover; hover: on ? Look.accent : Look.fillHover
-      Rectangle { y: 4; width: 20; height: 20; radius: 10; x: knob.value; color: toggle.on ? Look.accentText : Look.pale ? "#ffffff" : Look.text }
-      Spring { id: knob; target: toggle.on ? 22 : 4; frequency: 34; damping: 0.7; rest: 0.05 }
-    }
+    component Toggle: Flip {}
 
     Item {
       id: root
+      Tips {}
       anchors.fill: parent
       focus: true
       Keys.onEscapePressed: Qt.quit()
-      Keys.onPressed: function(e) { if (e.key === Qt.Key_B && e.modifiers === Qt.ControlModifier) { root.turn(); e.accepted = true } }
+      Keys.onPressed: function(e) { if (e.key === Qt.Key_B && e.modifiers === Qt.ControlModifier) { root.turn(); e.accepted = true } else reel.key(e) }
       // The sidebar folds into a rail of icons. Everything follows one spring: 0 is open, 1 is folded.
       readonly property bool folded: Look.prefs.rail === true
       readonly property real split: 230 - 154 * fold.value
       readonly property real tile: 206 - 162 * fold.value
       readonly property real words: Math.max(0, 1 - fold.value * 2.2)
       function turn() { Look.choose("rail", !folded) }
-      Spring { id: fold; target: root.folded ? 1 : 0; frequency: 22; damping: 0.9; rest: 0.0008 }
+      Spring { id: fold; target: root.folded ? 1 : 0; kind: Pace.unfold; rest: 0.0008 }
 
       TopBar { window: win; middle: 22 }
       Mark { x: 22 + 4 * fold.value; y: 50; width: 24 }
       Label { x: 58; y: 46; height: 32; opacity: root.words; visible: opacity > 0; text: app.t("title"); font.pixelSize: 16; font.weight: Font.DemiBold }
       Rectangle { x: 12 + 4 * fold.value; y: 98 + mark.value; width: root.tile; height: 40; radius: 12; color: Look.fillHover; Rectangle { anchors.verticalCenter: parent.verticalCenter; width: 3; height: 18; radius: 1.5; color: Look.accent } }
-      Spring { id: mark; frequency: 24; damping: 0.76; rest: 0.05 }
+      Spring { id: mark; kind: Pace.move; rest: 0.05 }
       Column {
         x: 12 + 4 * fold.value; y: 98; width: root.tile; spacing: 2
         Repeater {
-          model: [["look", "󰸌"], ["themes", "󰏘"], ["bar", "󰘮"], ["desktop", "󰍹"], ["files", "󰉖"], ["agents", "󰚩"], ["keys", "󰥻"], ["about", "󰋽"]]
+          id: tabs
+          model: [["look", "󰸌"], ["themes", "󰸉"], ["bar", "󰘮"], ["desktop", "󰍹"], ["sound", "󰕾"], ["lights", "󰌌"], ["files", "󰉖"], ["agents", "󰚩"], ["keys", "󰘳"], ["about", "󰋽"]]
           Press {
             id: tab
             required property var modelData
@@ -151,7 +151,10 @@ ShellRoot {
             Component.onCompleted: if (here) mark.jump(mark.target = index * 42)
             width: root.tile; height: 40; radius: 12
             onClicked: app.page = modelData[0]
-            Glyph { x: 12; width: 20; height: parent.height; text: tab.modelData[1]; font.pixelSize: 17; color: app.page === tab.modelData[0] ? Look.accent : Look.dim }
+            function walk(by) { var t = tabs.itemAt(index + by); if (!t) return; app.page = t.modelData[0]; t.forceActiveFocus() }
+            Keys.onDownPressed: walk(1)
+            Keys.onUpPressed: walk(-1)
+            Glyph { x: 12; width: 20; height: parent.height; text: tab.modelData[1]; font.pixelSize: 17; color: app.page === tab.modelData[0] ? Look.accent : Look.dim; Behavior on color { ColorAnimation { duration: Pace.fade } } }
             Label { x: 44; height: parent.height; opacity: root.words; visible: opacity > 0; text: app.t(tab.modelData[0]) }
             Tip { visible: tab.hovered && root.folded; x: tab.width + 8; y: (tab.height - height) / 2; text: app.t(tab.modelData[0]) }
           }
@@ -170,19 +173,20 @@ ShellRoot {
         }
         Tip { visible: folder.hovered; x: 0; y: folder.height + 6; text: app.t(root.folded ? "side.show" : "side.hide") }
       }
-      Label { x: root.split + 26 + 26 * fold.value; y: 18; height: 32; text: app.t(app.page); font.family: Look.display; font.pixelSize: 20 }
+      Shift { x: root.split + 26 + 26 * fold.value; y: 18; height: 32; text: app.t(app.page); font.family: Look.display; font.pixelSize: 20 }
 
       Flickable {
         id: scroll
+        Reel { id: reel; flick: scroll }
         x: root.split + 22; y: 60; width: parent.width - x - 20; height: parent.height - y; clip: true; boundsBehavior: Flickable.StopAtBounds
         contentHeight: pages.children.length ? pages.height + 20 : 0
-        C.ScrollBar.vertical: C.ScrollBar { policy: C.ScrollBar.AsNeeded }
+        C.ScrollBar.vertical: Rail {}
         Item {
           id: pages
           width: parent.width; height: childrenRect.height
           // Each page rises into place when it comes.
-          Loader { id: leaf; width: parent.width; opacity: Math.min(1, rise.value * 1.3); transform: Translate { y: (1 - rise.value) * 20 } onItemChanged: { scroll.contentY = 0; rise.jump(0); rise.running = true } Spring { id: rise; target: 1; frequency: 18; damping: 0.8 }
-            sourceComponent: ({ look: lookPage, themes: themesPage, bar: barPage, desktop: desktopPage, files: filesPage, agents: agentsPage, keys: keysPage, about: aboutPage })[app.page] || lookPage }
+          Loader { id: leaf; width: parent.width; opacity: Math.min(1, rise.value * 1.3); transform: Translate { y: (1 - rise.value) * 20 } onItemChanged: { scroll.contentY = 0; rise.jump(0); rise.running = true } Spring { id: rise; target: 1; kind: Pace.open }
+            sourceComponent: ({ look: lookPage, themes: themesPage, bar: barPage, desktop: desktopPage, sound: soundPage, lights: lightsPage, files: filesPage, agents: agentsPage, keys: keysPage, about: aboutPage })[app.page] || lookPage }
         }
       }
 
@@ -208,11 +212,7 @@ ShellRoot {
               id: hint
               required property var modelData
               title: app.t("advice." + modelData.id); note: app.t("advice." + modelData.id + "." + modelData.state)
-              Press {
-                visible: !!hint.modelData.command; width: visible ? helpWord.implicitWidth + 30 : 0; height: 34; radius: 10; base: Look.fillHover
-                onClicked: Quickshell.execDetached(hint.modelData.command)
-                Label { id: helpWord; anchors.centerIn: parent; text: app.t("advice.do." + hint.modelData.state) }
-              }
+              Act { visible: !!hint.modelData.command; pad: 30; width: visible ? span : 0; size: 13; text: app.t("advice.do." + hint.modelData.state); onClicked: Quickshell.execDetached(hint.modelData.command) }
             }
           }
           Head { text: app.t("colorsHead") }
@@ -238,7 +238,7 @@ ShellRoot {
                 onClicked: Quickshell.execDetached([app.home + "/.local/bin/skerry", "accent", "auto"])
                 RoundImage { anchors.fill: parent; radius: 12; pixels: 60; source: app.wall ? Commons.Util.fileUrl(app.wall) : "" }
                 Rectangle { anchors.fill: parent; radius: 12; color: "transparent"; border.width: 1; border.color: Look.shine }
-                Rectangle { visible: Look.prefs.auto === true; anchors.fill: parent; anchors.margins: -4; radius: width / 2; color: "transparent"; border.width: 2; border.color: Look.text }
+                Hoop { on: Look.prefs.auto === true }
               }
               Repeater {
                 model: ["", "#7aa7ff", "#a58bff", "#f275b6", "#ff7a86", "#ff9a45", "#f7c531", "#4fd27d", "#35d0bd"]
@@ -247,7 +247,7 @@ ShellRoot {
                   required property string modelData
                   width: 26; height: 26; radius: 13; base: modelData || Commons.Color.accent; hover: Qt.lighter(modelData || Commons.Color.accent, 1.15)
                   onClicked: { Look.choose("accent", modelData); Quickshell.execDetached([app.home + "/.local/bin/skerry", "accent", modelData || "theme"]) }
-                  Rectangle { visible: Look.prefs.auto !== true && Look.prefs.accent === dot.modelData; anchors.fill: parent; anchors.margins: -4; radius: width / 2; color: "transparent"; border.width: 2; border.color: Look.text }
+                  Hoop { on: Look.prefs.auto !== true && Look.prefs.accent === dot.modelData }
                 }
               }
             }
@@ -270,10 +270,10 @@ ShellRoot {
             Row {
               spacing: 8
               Choice { options: [[0, app.t("paper.never")], [10, "10 min"], [30, "30 min"], [60, "1 h"], [180, "3 h"]]; value: Number(Look.prefs.rotate); onChosen: function(to) { Look.choose("rotate", Number(to)) } }
-              Press { width: 34; height: 34; radius: 10; base: Look.fillHover; onClicked: Quickshell.execDetached([app.home + "/.local/bin/skerry", "paper", "next"]); Glyph { anchors.fill: parent; text: "󰒭"; font.pixelSize: 16 } }
+              Press { tip: "paper.next"; width: 34; height: 34; radius: 10; base: Look.fillHover; onClicked: Quickshell.execDetached([app.home + "/.local/bin/skerry", "paper", "next"]); Glyph { anchors.fill: parent; text: "󰒭"; font.pixelSize: 16 } }
             }
           }
-          Card { title: app.t("papers"); note: app.t("papers.note"); Press { width: papersWord.implicitWidth + 30; height: 36; radius: 10; base: Look.fillHover; onClicked: Quickshell.execDetached([app.home + "/.local/bin/skerry-wallpapers"]); Label { id: papersWord; anchors.centerIn: parent; text: app.t("papers.open") } } }
+          Card { title: app.t("papers"); note: app.t("papers.note"); Act { pad: 30; height: 36; radius: 10; base: Look.fillHover; size: 13; text: app.t("papers.open"); onClicked: Quickshell.execDetached([app.home + "/.local/bin/skerry-wallpapers"]) } }
           Card { title: app.t("behind"); note: app.t("behind.note"); Toggle { on: Look.prefs.paperBehind; onClicked: Look.choose("paperBehind", !on) } }
           Head { text: app.t("themes.head") }
           component Coats: Flow {
@@ -293,7 +293,7 @@ ShellRoot {
                 // The theme at a glance: a window, a bar and its rings.
                 Rectangle {
                   x: view.x + view.width * 0.12; y: view.y + view.height * (coat.hovered ? 0.15 : 0.18); width: view.width * 0.58; height: view.height * 0.5; radius: 10; color: Qt.alpha(coat.modelData.back, 0.86); border.width: 1.5; border.color: coat.modelData.accent
-                  Behavior on y { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                  Behavior on y { NumberAnimation { duration: Pace.still(180); easing.type: Easing.OutCubic } }
                   Column { x: 11; y: 11; spacing: 6; Repeater { model: [[0.62, coat.modelData.accent, 1], [0.8, coat.modelData.text, 0.75], [0.46, coat.modelData.other, 1]]; Rectangle { required property var modelData; width: view.width * 0.4 * modelData[0]; height: 4; radius: 2; color: modelData[1]; opacity: modelData[2] } } }
                 }
                 Rectangle {
@@ -301,8 +301,8 @@ ShellRoot {
                   Row { anchors.centerIn: parent; spacing: 6; Repeater { model: [coat.modelData.accent, coat.modelData.other, coat.modelData.text]; Rectangle { required property string modelData; width: 9; height: 9; radius: 3; color: modelData } } }
                 }
                 Label { x: 14; y: parent.height - 38; height: 30; text: coat.modelData.name; font.weight: Font.DemiBold }
-                Label { anchors.right: parent.right; anchors.rightMargin: 14; y: parent.height - 38; height: 30; font.pixelSize: 12; color: coat.used ? Look.accent : Look.dim; text: app.asked === coat.modelData.id ? app.t("themes.wearing") : coat.used ? app.t("themes.used") : coat.modelData.dark ? app.t("themes.dark") : app.t("themes.light") }
-                Rectangle { visible: coat.used; anchors.fill: parent; radius: 18; color: "transparent"; border.width: 2; border.color: Look.accent }
+                Shift { anchors.right: parent.right; anchors.rightMargin: 14; y: parent.height - 38; height: 30; horizontalAlignment: Text.AlignRight; font.pixelSize: 12; color: coat.used ? Look.accent : Look.dim; text: app.asked === coat.modelData.id ? app.t("themes.wearing") : coat.used ? app.t("themes.used") : coat.modelData.dark ? app.t("themes.dark") : app.t("themes.light") }
+                Hoop { on: coat.used; gap: 0; radius: 18; ink: Look.accent }
               }
             }
           }
@@ -328,8 +328,6 @@ ShellRoot {
           Card { title: app.t("clock"); Toggle { on: Look.prefs.clock; onClicked: Look.choose("clock", !on) } }
           Card { title: app.t("status"); Toggle { on: Look.prefs.status; onClicked: Look.choose("status", !on) } }
           Card { title: app.t("load"); Toggle { on: Look.prefs.load; onClicked: Look.choose("load", !on) } }
-          Head { text: app.t("sounds") }
-          Card { title: app.t("sounds.on"); note: app.t("sounds.note"); Toggle { on: Look.prefs.sounds === true; onClicked: { var now = !on; Look.choose("sounds", now); if (now) Quickshell.execDetached([app.home + "/.local/share/skerry/skerry-core", "sound", "sample", Qt.resolvedUrl("Kit/sounds").toString().replace("file://", "")]) } } }
         }
       }
       Component {
@@ -340,8 +338,20 @@ ShellRoot {
           Card { title: app.t("desk"); note: app.t("desk.note"); Toggle { on: Look.prefs.desk !== false; onClicked: Look.choose("desk", !on) } }
           Card {
             title: app.t("desk.pick"); note: app.t("desk.pick.note")
-            Press { width: pick.implicitWidth + 28; height: 32; radius: 10; base: Look.fillHover; onClicked: { if (Look.prefs.desk === false) Look.choose("desk", true); app.run(["hyprctl", "-q", "dispatch", "hl.dsp.event(\"skerry:panel:gadgets\")"]) } Label { id: pick; anchors.centerIn: parent; text: app.t("desk.pick.go") } }
+            Act { pad: 28; height: 32; radius: 10; base: Look.fillHover; size: 13; text: app.t("desk.pick.go"); onClicked: { if (Look.prefs.desk === false) Look.choose("desk", true); app.run(["hyprctl", "-q", "dispatch", "hl.dsp.event(\"skerry:panel:gadgets\")"]) } }
           }
+          Head { text: app.t("arrive") }
+          Card { title: app.t("day"); note: app.t("day.note"); Choice { options: [["first", app.t("day.first")], ["back", app.t("day.back")], ["off", app.t("day.off")]]; value: Look.prefs.day || "first"; onChosen: function(to) { Look.choose("day", to) } } }
+          Card { title: app.t("day.talk"); note: app.t("day.talk.note"); Toggle { on: Look.prefs.dayTalk !== false; onClicked: Look.choose("dayTalk", !on) } }
+          Card {
+            title: app.t("day.now"); note: app.t("day.now.note")
+            Act { pad: 28; height: 32; radius: 10; base: Look.fillHover; size: 13; text: app.t("desk.pick.go"); onClicked: app.run(["hyprctl", "-q", "dispatch", "hl.dsp.event(\"skerry:panel:daily\")"]) }
+          }
+          Card {
+            visible: app.lockHere; title: app.t("lock.ours"); note: app.t("lock.ours.note")
+            Toggle { on: app.lockOn; onClicked: app.run(["sh", "-c", on ? "omarchy-plugin-disable io.github.gabrielandre-math.skerry-lock && omarchy-plugin-enable omarchy.lock" : "omarchy-plugin-enable io.github.gabrielandre-math.skerry-lock"]) }
+          }
+          Card { visible: app.lockOn; title: app.t("lock"); note: app.t("lock.note"); Choice { options: [["off", app.t("lock.off")], ["counts", app.t("lock.counts")], ["titles", app.t("lock.titles")]]; value: Look.prefs.lockShows || "counts"; onChosen: function(to) { Look.choose("lockShows", to) } } }
           Head { text: app.t("desk.files.head") }
           Card { title: app.t("desk.files"); note: app.t("desk.files.note"); Toggle { on: Look.prefs.deskFiles !== false; onClicked: Look.choose("deskFiles", !on) } }
           Card { title: app.t("desk.sort"); note: app.t("desk.sort.note"); Choice { options: [["", app.t("desk.sort.no")], ["kind", app.t("desk.sort.kind")], ["name", app.t("desk.sort.name")], ["date", app.t("desk.sort.date")]]; value: Look.prefs.deskSort || ""; onChosen: function(to) { Look.choose("deskSort", to) } } }
@@ -355,13 +365,15 @@ ShellRoot {
           Card { title: app.t("icons"); note: app.t("icons.note"); Suits {} }
         }
       }
+      Component { id: soundPage; SoundPage {} }
       Component { id: agentsPage; Agents {} }
+      Component { id: lightsPage; LightsPage {} }
       Component {
         id: keysPage
         Column {
           spacing: 6
           Repeater {
-            model: [["k.start", "SUPER + D"], ["k.day", "SUPER + N"], ["k.quick", "SUPER + P"], ["k.files", "SUPER + E"], ["k.tasks", "CTRL + SHIFT + ESC"], ["k.clips", "SUPER + CTRL + V"], ["k.search", "SUPER + R"], ["k.ask", "SUPER + U"], ["k.askText", "SUPER + SHIFT + U"], ["k.askScreen", "SUPER + ALT + U"], ["k.windows", "ALT + TAB"], ["k.org", "F3"], ["k.see", "SHIFT + F3"], ["k.snap", "CTRL + ALT + ←→↑↓"], ["k.min", "SUPER + M"], ["k.menu", "SUPER + SPACE"]]
+            model: [["k.start", "SUPER + D"], ["k.day", "SUPER + N"], ["k.daily", "SUPER + B"], ["k.quick", "SUPER + P"], ["k.files", "SUPER + E"], ["k.tasks", "CTRL + SHIFT + ESC"], ["k.clips", "SUPER + CTRL + V"], ["k.search", "SUPER + R"], ["k.ask", "SUPER + U"], ["k.askText", "SUPER + SHIFT + U"], ["k.askScreen", "SUPER + ALT + U"], ["k.windows", "ALT + TAB"], ["k.org", "F3"], ["k.see", "SHIFT + F3"], ["k.toDock", "CTRL + F3"], ["k.toDesk", "CTRL + SHIFT + F3"], ["k.snap", "CTRL + ALT + ←→↑↓"], ["k.min", "SUPER + M"], ["k.menu", "SUPER + SPACE"]]
             Card {
               id: key
               required property var modelData
@@ -377,7 +389,7 @@ ShellRoot {
           spacing: 6
           Item { width: parent.width; height: 130; Mark { anchors.centerIn: parent; width: 84 } }
           Card { title: app.t("version"); note: app.t("version.note") }
-          Card { title: app.t("turn"); note: app.t("turn.note"); Press { width: turnWord.implicitWidth + 30; height: 36; radius: 10; base: Look.fillHover; onClicked: { app.run([app.home + "/.local/bin/skerry", "off"]) } Label { id: turnWord; anchors.centerIn: parent; text: app.t("turn.do") } } }
+          Card { title: app.t("turn"); note: app.t("turn.note"); Act { pad: 30; height: 36; radius: 10; base: Look.fillHover; size: 13; text: app.t("turn.do"); onClicked: { app.run([app.home + "/.local/bin/skerry", "off"]) } } }
         }
       }
     }

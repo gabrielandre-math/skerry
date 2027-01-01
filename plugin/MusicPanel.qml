@@ -25,8 +25,9 @@ Sheet {
     property string glyph: ""
     property int size: 22
     property color tone: Look.text
-    width: 44; height: 44; radius: 22; activeFocusOnTab: false
-    Glyph { anchors.fill: parent; text: parent.parent.glyph; font.pixelSize: parent.parent.size; color: parent.parent.tone }
+    give: 4
+    width: 44; height: 44; radius: 22
+    Pop { anchors.fill: parent; text: parent.parent.glyph; font.pixelSize: parent.parent.size; color: parent.parent.tone }
   }
 
   Column {
@@ -38,13 +39,21 @@ Sheet {
       readonly property real shape: art.status === Image.Ready && art.implicitHeight > 0 ? Math.max(1, Math.min(1.78, art.implicitWidth / art.implicitHeight)) : 1.78
       width: parent.width; height: Math.round(width / shape); radius: 18; color: Look.fill
       Glyph { visible: art.status !== Image.Ready; anchors.fill: parent; text: "󰝚"; font.pixelSize: 44; color: Look.faint }
-      Image { id: art; anchors.fill: parent; source: root.player ? root.player.trackArtUrl || "" : ""; sourceSize.width: 640; fillMode: Image.PreserveAspectCrop; asynchronous: true; smooth: true; mipmap: true }
+      Behavior on height { enabled: root.open; NumberAnimation { duration: Pace.turn; easing.type: Easing.OutCubic } }
+      // The cover that was there stays until the next one is ready, and melts into it.
+      Image { id: gone; anchors.fill: parent; visible: source != "" && melt.running; sourceSize.width: 640; fillMode: Image.PreserveAspectCrop; smooth: true; mipmap: true }
+      Image { id: art; anchors.fill: parent; source: root.player ? root.player.trackArtUrl || "" : ""; sourceSize.width: 640; fillMode: Image.PreserveAspectCrop; asynchronous: true; smooth: true; mipmap: true; retainWhileLoading: true
+        property string had: ""
+        opacity: melt.value
+        onStatusChanged: if (status === Image.Ready) { if (had !== "" && had !== String(source) && !Commons.Style.reduceMotion) { gone.source = had; melt.jump(0); melt.running = true } had = String(source) }
+        Spring { id: melt; value: 1; target: 1; kind: Pace.unfold; onRunningChanged: if (!running) gone.source = "" }
+      }
     }
 
     Item {
       width: parent.width; height: 44
       Marquee { width: parent.width; height: 22; text: root.player ? root.player.trackTitle || "" : Store.t("g.music.none"); size: 16; weight: Font.DemiBold; walking: root.open }
-      Label { y: 24; width: parent.width; height: 18; text: root.player ? [root.player.trackArtist, root.player.identity].filter(Boolean).join(", ") : ""; color: Look.dim }
+      Shift { y: 24; width: parent.width; height: 18; text: root.player ? [root.player.trackArtist, root.player.identity].filter(Boolean).join(", ") : ""; color: Look.dim }
     }
 
     Item {
@@ -52,7 +61,7 @@ Sheet {
       width: parent.width; height: 34
       Rectangle { y: 7; width: parent.width; height: 5; radius: 2.5; color: Look.line }
       Rectangle { y: 7; width: parent.width * Math.min(1, root.at / Math.max(1, root.length)); height: 5; radius: 2.5; color: Look.accent }
-      Rectangle { visible: seek.containsMouse || seek.pressed; x: parent.width * Math.min(1, root.at / Math.max(1, root.length)) - 7; y: 2.5; width: 14; height: 14; radius: 7; color: "white" }
+      Rectangle { visible: hold.value > 0.02; x: parent.width * Math.min(1, root.at / Math.max(1, root.length)) - 7; y: 2.5; width: 14; height: 14; radius: 7; color: "white"; scale: hold.value; Spring { id: hold; target: seek.pressed ? 1.2 : seek.containsMouse ? 1 : 0; kind: Pace.quick } }
       Label { y: 18; height: 16; text: Parse.clock(root.at); font.pixelSize: 12; color: Look.dim; font.features: ({ tnum: 1 }) }
       Label { y: 18; height: 16; anchors.right: parent.right; text: Parse.clock(root.length); font.pixelSize: 12; color: Look.dim; font.features: ({ tnum: 1 }) }
       MouseArea {
@@ -67,11 +76,16 @@ Sheet {
 
     Row {
       anchors.horizontalCenter: parent.horizontalCenter; spacing: 14
-      Knob { anchors.verticalCenter: parent.verticalCenter; glyph: "󰒮"; onClicked: if (root.player) root.player.previous() }
-      Knob { width: 54; height: 54; radius: 27; base: Look.text; hover: Look.text; glyph: Store.playing ? "󰏤" : "󰐊"; size: 28; tone: Commons.Color.background; onClicked: if (root.player) root.player.togglePlaying() }
-      Knob { anchors.verticalCenter: parent.verticalCenter; glyph: "󰒭"; onClicked: if (root.player) root.player.next() }
+      Knob { tip: "previous"; anchors.verticalCenter: parent.verticalCenter; glyph: "󰒮"; onClicked: if (root.player) root.player.previous() }
+      Knob { tip: Store.playing ? "pause" : "play"; width: 54; height: 54; radius: 27; base: Look.text; hover: Look.text; glyph: Store.playing ? "󰏤" : "󰐊"; size: 28; tone: Commons.Color.background; onClicked: if (root.player) root.player.togglePlaying() }
+      Knob { tip: "next"; anchors.verticalCenter: parent.verticalCenter; glyph: "󰒭"; onClicked: if (root.player) root.player.next() }
     }
 
+    Rectangle {
+      width: parent.width; height: 46; radius: 18; color: Look.fill
+      Slide { x: 10; y: 6; width: parent.width - 62; icon: Store.volumeIcon; value: Store.muted ? 0 : Store.volume; onMoved: function(to) { Store.setVolume(to) } onIconClicked: Store.toggleMute() }
+      Roll { anchors.right: parent.right; anchors.rightMargin: 16; anchors.verticalCenter: parent.verticalCenter; text: Math.round(Store.volume * 100) + "%"; size: 12; weight: Font.Normal; color: Store.muted ? Look.dim : Look.text }
+    }
     Column {
       visible: root.others.length > 0
       width: parent.width; spacing: 4
@@ -81,12 +95,12 @@ Sheet {
         Press {
           id: other
           required property var modelData
-          width: parent.width; height: 48; radius: 14; base: Look.fill; activeFocusOnTab: false
+          width: parent.width; height: 48; radius: 14; base: Look.fill
           // One at a time: what was playing stops for this one.
           onClicked: { if (root.player && root.player.isPlaying && !modelData.isPlaying) root.player.pause(); modelData.togglePlaying() }
           Label { x: 14; y: 6; width: parent.width - 60; height: 18; text: other.modelData.trackTitle; font.pixelSize: 13; font.weight: Font.Medium }
           Label { x: 14; y: 24; width: parent.width - 60; height: 16; text: [other.modelData.trackArtist, other.modelData.identity].filter(Boolean).join(", "); font.pixelSize: 11; color: Look.dim }
-          Glyph { anchors.right: parent.right; anchors.rightMargin: 14; width: 20; height: parent.height; text: other.modelData.isPlaying ? "󰏤" : "󰐊"; font.pixelSize: 18; color: Look.dim }
+          Pop { anchors.right: parent.right; anchors.rightMargin: 14; width: 20; height: parent.height; text: other.modelData.isPlaying ? "󰏤" : "󰐊"; font.pixelSize: 18; color: Look.dim }
         }
       }
     }

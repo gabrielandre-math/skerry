@@ -44,7 +44,7 @@ Item {
   function ago(at) {
     if (!at) return ""
     var s = Math.max(0, Store.now.getTime() / 1000 - at)
-    return s < 90 ? Store.t("g.link.now") : s < 3600 ? Math.round(s / 60) + " min" : s < 86400 ? Math.round(s / 3600) + " h" : s < 86400 * 7 ? Math.round(s / 86400) + " d" : Qt.formatDate(new Date(at * 1000), "dd/MM")
+    return s < 90 ? Store.t("g.link.now") : s < 3600 ? Math.round(s / 60) + " min" : s < 86400 ? Math.round(s / 3600) + " h" : s < 86400 * 7 ? Math.round(s / 86400) + " d" : Qt.formatDate(new Date(at * 1000), Look.shortDay)
   }
   function go(url) { if (/^https:\/\//.test(url || "")) Quickshell.execDetached(["xdg-open", url]) }
   function pressed() { look(); go(data_.url) }
@@ -61,19 +61,19 @@ Item {
     x: 56 + title.width; y: 15; height: 20; width: Math.max(20, n.implicitWidth + 12); radius: 10; color: Look.accent
     TextMetrics { id: title; text: gadget.about.name || ""; font.family: Look.font; font.pixelSize: 14; font.weight: Font.DemiBold }
     visible: scale > 0.02; scale: pop.value
-    Spring { id: pop; target: gadget.fresh > 0 && gadget.signed ? 1 : 0; frequency: 20; damping: 0.55; rest: 0.005 }
+    Spring { id: pop; target: gadget.fresh > 0 && gadget.signed ? 1 : 0; kind: Pace.pop; rest: 0.005 }
     Label { id: n; anchors.centerIn: parent; text: gadget.fresh > 9 ? "9+" : gadget.fresh || ""; font.pixelSize: 11; font.weight: Font.Bold; color: Look.accentText; font.features: ({ tnum: 1 }) }
   }
   Beat { visible: beat.running; anchors.right: parent.right; anchors.rightMargin: 20; y: 22 }
   Press {
-    visible: !beat.running && gadget.signed; anchors.right: parent.right; anchors.rightMargin: 10; y: 11; width: when.implicitWidth + 18; height: 28; radius: 9; activeFocusOnTab: false; onClicked: gadget.renew()
+    visible: !beat.running && gadget.signed; anchors.right: parent.right; anchors.rightMargin: 10; y: 11; width: when.implicitWidth + 18; height: 28; radius: 9; activeFocusOnTab: !gadget.preview; onClicked: gadget.renew()
     Label { id: when; anchors.centerIn: parent; font.pixelSize: 11; color: gadget.data_.state === "silent" ? Look.warn : Look.dim; text: gadget.data_.state === "silent" ? Store.t("g.link.silent") : gadget.ago(gadget.data_.at) }
   }
 
   // ---- not signed in
   Label { visible: !gadget.signed; x: 18; y: 48; width: parent.width - 36; wrapMode: Text.Wrap; elide: Text.ElideNone; font.pixelSize: 13; color: Look.dim; text: Store.t("g.link.login").replace("%1", gadget.about.name || "") }
   Press {
-    visible: !gadget.signed; x: 18; y: parent.height - 50; width: enter.implicitWidth + 30; height: 34; radius: 11; activeFocusOnTab: false; base: Look.accent; hover: Qt.lighter(Look.accent, 1.08); onClicked: Services.enter(gadget.link)
+    visible: !gadget.signed; x: 18; y: parent.height - 50; width: enter.implicitWidth + 30; height: 34; radius: 11; activeFocusOnTab: !gadget.preview; base: Look.accent; hover: Qt.lighter(Look.accent, 1.08); onClicked: Services.enter(gadget.link)
     Label { id: enter; anchors.centerIn: parent; text: Store.t("g.link.enter"); font.weight: Font.Medium; color: Look.accentText }
   }
 
@@ -86,9 +86,9 @@ Item {
       Press {
         id: tile
         required property var modelData
-        width: parent.width / Math.max(1, gadget.data_.counts.length); height: 58; radius: 14; activeFocusOnTab: false; onClicked: { gadget.look(); gadget.go(modelData.url) }
+        width: parent.width / Math.max(1, gadget.data_.counts.length); height: 58; radius: 14; activeFocusOnTab: !gadget.preview; onClicked: { gadget.look(); gadget.go(modelData.url) }
         // The number runs to where it goes.
-        Spring { id: run; target: tile.modelData.n; frequency: 9; damping: 1; rest: 0.4 }
+        Spring { id: run; target: tile.modelData.n; kind: Pace.fill; rest: 0.4 }
         Label { x: 8; y: 5; height: 28; text: Math.round(run.value); font.family: Look.display; font.pixelSize: 24; font.weight: Font.DemiBold; color: tile.modelData.n && !tile.modelData.all ? Look.text : Look.dim; font.features: ({ tnum: 1 }) }
         Label { x: 8; y: 34; width: parent.width - 12; height: 16; text: tile.modelData.name; font.pixelSize: 11; color: Look.dim }
       }
@@ -107,12 +107,12 @@ Item {
         required property var modelData
         readonly property bool isNew: modelData.mine === true && modelData.at > gadget.until
         readonly property string who: modelData.who || ""
-        width: parent.width; height: 48; radius: 13; activeFocusOnTab: false
+        width: parent.width; height: 48; radius: 13; activeFocusOnTab: !gadget.preview
         onClicked: { gadget.look(); gadget.go(modelData.url) }
         // One that has just come slides in, with a light that goes out.
         property bool came: !!gadget.born[modelData.id]
         opacity: Math.min(1, slip.value * 1.4); transform: Translate { y: (1 - slip.value) * -22 }
-        Spring { id: slip; target: 1; frequency: 13; damping: 0.7; rest: 0.004; Component.onCompleted: if (row.came) { jump(0); running = true } else jump(1) }
+        Spring { id: slip; target: 1; kind: Pace.arrive; rest: 0.004; Component.onCompleted: if (row.came) { jump(0); running = true } else jump(1) }
         Rectangle { id: glow; anchors.fill: parent; radius: 13; color: Look.accent; opacity: 0; NumberAnimation on opacity { running: row.came; from: 0.3; to: 0; duration: 2600; easing.type: Easing.OutCubic } }
         Rectangle {
           x: 8; anchors.verticalCenter: parent.verticalCenter; width: 28; height: 28; radius: 14; color: Look.fill
@@ -125,7 +125,7 @@ Item {
         Press {
           id: ask
           visible: (row.hovered || hovered) && Services.on && !gadget.preview
-          anchors.right: parent.right; anchors.rightMargin: 6; anchors.verticalCenter: parent.verticalCenter; width: 32; height: 32; radius: 10; activeFocusOnTab: false; base: Look.fill
+          anchors.right: parent.right; anchors.rightMargin: 6; anchors.verticalCenter: parent.verticalCenter; width: 32; height: 32; radius: 10; activeFocusOnTab: !gadget.preview; base: Look.fill
           onClicked: { gadget.look(); Services.chosen = Object.assign({ service: gadget.link, ask: "" }, row.modelData); gadget.wanted() }
           Sigil { anchors.centerIn: parent; size: 17 }
         }

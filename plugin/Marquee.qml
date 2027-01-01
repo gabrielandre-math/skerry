@@ -14,9 +14,14 @@ Item {
   clip: true
   readonly property real extra: Math.max(0, words.implicitWidth - width)
   readonly property bool walks: walking && visible && extra > 2 && !Style.reduceMotion && !Look.prefs.calm
-  onTextChanged: { words.x = 0; if (walks) walk.restart() }
+  // A new line comes up where the other was.
+  property string here: ""
+  property string gone: ""
+  onTextChanged: { if (here !== "" && visible && !Style.reduceMotion) { gone = here; pass.jump(0); pass.running = true } here = text; words.x = 0; if (walks) walk.restart() }
+  Spring { id: pass; value: 1; target: 1; kind: Pace.swap; onRunningChanged: if (!running) line.gone = "" }
+  Label { visible: line.gone !== ""; width: line.width; height: line.height; text: line.gone; color: line.color; font: words.font; opacity: Math.max(0, 1 - pass.value * 2); y: -8 * pass.value }
   onWalksChanged: if (!walks) words.x = 0
-  Label { id: words; width: line.walks ? implicitWidth : line.width; height: line.height; text: line.text; color: line.color; font.pixelSize: line.size; font.weight: line.weight }
+  Label { id: words; width: line.walks ? implicitWidth : line.width; height: line.height; text: line.text; color: line.color; font.pixelSize: line.size; font.weight: line.weight; opacity: line.gone === "" ? 1 : Math.max(0, pass.value * 1.5 - 0.5); y: line.gone === "" ? 0 : 8 * (1 - pass.value) }
   SequentialAnimation {
     id: walk
     running: line.walks; loops: Animation.Infinite

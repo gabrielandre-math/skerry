@@ -46,6 +46,10 @@ Singleton {
 
   // A window has just opened in sight on that screen.
   signal windowCame(string screen)
+  // Esc, whoever has the keyboard: what is in the hand goes back to where it was.
+  signal escaped()
+  // Shift, for what lies on the desktop: that has no keyboard, and a click there does not say it.
+  property bool shifted: false
   // Keys come as Hyprland events: "skerry:windows:next", "skerry:panel:start".
   Connections {
     target: Hyprland
@@ -60,10 +64,14 @@ Singleton {
       if (e.name !== "custom" || e.data.indexOf("skerry:") !== 0) return
       var p = e.data.split(":"), screen = Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : ""
       if (p[1] === "windows") store.switching(p[2], screen)
+      else if (p[1] === "esc") store.escaped()
+      else if (p[1] === "shift") store.shifted = p[2] === "1"
       else if (p[1] === "modes") modesProc.running = true
+      else if (p[1] === "zone" && p[2] === "stays") { store.zoning("", Qt.rect(0, 0, 0, 0)); Knock.play("snap") }
       else if (p[1] === "zone") store.zoning(p.length > 6 ? p.slice(2, -4).join(":") : "", p.length > 6 ? Qt.rect(Number(p[p.length - 4]), Number(p[p.length - 3]), Number(p[p.length - 2]), Number(p[p.length - 1])) : Qt.rect(0, 0, 0, 0))
       else if (p[1] === "panel") { if (p[2] === "assistant" && !store.parked) { store.sit(store.marks[screen]) } store.panelRequested(p[2], screen) }
       else if (p[1] === "notice") store.told(p[2], screen)
+      else if (p[1] === "desk" && p[2] === "up") store.deskLet(Number(p[3]))
       else if (p[1] === "desk" && p.length >= 5) store.pressedDesk(p[2], Number(p[3]), Number(p[4]))
       else if (p[1] === "back" && p[2]) { var back = ToplevelManager.toplevels.values.filter(function(w) { return store.addressOf(w) === p[2] })[0]; if (back) store.show(back) }
       else if (p[1] === "minimize" && p.length >= 8) store.tucking(p[2], Qt.rect(Number(p[3]), Number(p[4]), Number(p[5]), Number(p[6])), p.slice(7).join(":"))
@@ -108,6 +116,11 @@ Singleton {
   property Item visiting: null
   // How far to the right the cards reach: the panel leaves them all in sight.
   property real shore: 0
+  // From a card of the bar: it goes, and what was asked for comes.
+  signal parting()
+  function turnTo(panel, item) { var w = item.QsWindow.window; parting(); panelRequested(panel, w && w.screen ? w.screen.name : homeScreen) }
+  function settings(page) { parting(); run("uwsm-app -- $HOME/.local/bin/skerry-settings " + page) }
+  function watch(page) { parting(); run("uwsm-app -- $HOME/.local/bin/skerry-tasks " + page) }
   function visit(panel, item, screen, reach) { inviting = item; shore = reach; panelRequested(panel, screen); invited.restart() }
   readonly property Timer invited: Timer { interval: 1500; onTriggered: store.inviting = null }
   // What pours things into the bar, one for each screen.
@@ -171,7 +184,10 @@ Singleton {
 
   // ---- short sounds, off until asked for: nothing of them is loaded before
   signal noticed()
-  LazyLoader { active: Look.prefs.sounds === true; component: Component { Sounds {} } }
+  // What happened, by the name of its sound. The helper decides whether it is heard: see sound.rs.
+  function sound(event) { if (Look.prefs.sounds === true) Quickshell.execDetached([home + "/.local/share/skerry/skerry-core", "sound", event, Qt.resolvedUrl("sounds").toString().replace("file://", "")]) }
+  // Only the bar listens for what happens; a window of ours that looks in here does not.
+  LazyLoader { active: Look.prefs.sounds === true && Lights.hosted; component: Component { Sounds {} } }
 
   // ---- the layer of notifications is always there and mostly empty: its blur is on only while something may be showing
   property bool toasting: true
@@ -198,13 +214,25 @@ Singleton {
 
   // ---- changing the wallpaper
   signal deskAsked(string screen, real x, real y)
+  // The button that asked came up again, after the pointer went that far.
+  signal deskLet(real far)
   signal unveil()
   property string veil: ""
   property var covered: ({})
   property string nextPaper: ""
   property double paperSince: Date.now()
   // The islands lie over the desktop: a press on one of them is theirs.
+  // Set by the notifications: whether the pointer is on one of them.
+  property var onNotice: null
+  // How deep the dock lies along an edge of a screen, for what is on the wallpaper to keep out of it.
+  function docked(screen, edge) {
+    var d = screen ? (lands[screen.name] || {}).dock : null
+    if (!d || !(d.width > 0) || Look.prefs.hide) return 0
+    var at = d.height > d.width ? (d.x < screen.width / 2 ? "left" : "right") : d.y < screen.height / 2 ? "top" : "bottom"
+    return at !== edge ? 0 : edge === "left" ? d.x + d.width : edge === "right" ? screen.width - d.x : edge === "top" ? d.y + d.height : screen.height - d.y
+  }
   function pressedDesk(screen, x, y) {
+    if (Pen.over || onNotice && onNotice()) return
     var spots = lands[screen] || {}
     for (var k in spots) { var b = spots[k]; if (x >= b.x && x < b.x + b.width && y >= b.y && y < b.y + b.height) return }
     deskAsked(screen, x, y)
@@ -260,7 +288,7 @@ Singleton {
     if (f.length === 8) {
       var idle = f[3] + f[4], total = f.reduce(function(a, b) { return a + b }, 0)
       if (lastCpu && total > lastCpu.total) {
-        var now = 100 * (1 - (idle - lastCpu.idle) / (total - lastCpu.total))
+        var now = Math.max(0, Math.min(100, 100 * (1 - (idle - lastCpu.idle) / (total - lastCpu.total))))
         // Small wobbles stay unseen: each one would redraw every monitor for half a second.
         steady = steady + 0.5 * (now - steady)
         if (Math.abs(steady - cpu) >= 2.5) cpu = steady
@@ -369,8 +397,10 @@ Singleton {
   readonly property var sink: Pipewire.defaultAudioSink
   readonly property var source: Pipewire.defaultAudioSource
   PwObjectTracker { objects: [store.sink, store.source].concat(store.captures).concat(store.streams).filter(Boolean) }
-  readonly property var streams: (Pipewire.nodes ? Pipewire.nodes.values : []).filter(function(n) { return n.isStream && n.type === PwNodeType.AudioOutStream })
-  readonly property real volume: sink && sink.audio ? sink.audio.volume : 0
+  readonly property var streams: (Pipewire.nodes ? Pipewire.nodes.values : []).filter(function(n) { return n.isStream && n.type === PwNodeType.AudioOutStream && n.name !== "skerry-sound" })
+  // The louder side is the volume. Set by the average, an uneven balance would push that side over the top.
+  readonly property var sides: sink && sink.audio ? Array.from(sink.audio.volumes) : []
+  readonly property real volume: sides.length ? Math.max.apply(null, sides) : 0
   readonly property bool muted: sink && sink.audio ? sink.audio.muted : false
   readonly property bool micMuted: source && source.audio ? source.audio.muted : true
   readonly property string sinkName: deviceName(sink)
@@ -403,14 +433,14 @@ Singleton {
   }
   readonly property string volumeSymbol: muted || volume < 0.005 ? "muted" : volume < 0.34 ? "volume0" : volume < 0.67 ? "volume1" : "volume2"
   readonly property string volumeIcon: muted || volume < 0.005 ? "󰝟" : volume < 0.34 ? "󰕿" : volume < 0.67 ? "󰖀" : "󰕾"
-  function setVolume(v) { if (sink && sink.audio) { if (v > 0) sink.audio.muted = false; sink.audio.volume = Math.max(0, Math.min(1, v)) } }
+  function setVolume(v) { if (sink && sink.audio) { if (v > 0) sink.audio.muted = false; var to = Math.max(0, Math.min(1, v)), top = volume; sink.audio.volumes = sides.map(function(x) { return top > 0.0001 ? x / top * to : to }) } }
   // Programs with sound going out right now, one line for each program.
   readonly property var voices: {
     var by = {}, order = []
     var all = Pipewire.nodes ? Pipewire.nodes.values : []
     for (var i = 0; i < all.length; i++) {
       var n = all[i], p = n.properties || {}
-      if (!n.isStream || n.type !== PwNodeType.AudioOutStream || !n.audio) continue
+      if (!n.isStream || n.type !== PwNodeType.AudioOutStream || !n.audio || n.name === "skerry-sound") continue
       var name = String(p["application.name"] || n.description || n.name || ""), key = name.toLowerCase()
       if (!name || /^(cava|quickshell)$/.test(key)) continue
       if (!by[key]) { by[key] = { key: key, name: name, icon: String(p["application.icon-name"] || p["application.process.binary"] || ""), nodes: [] }; order.push(key) }
@@ -443,11 +473,13 @@ Singleton {
     for (var i = 0; i < list.length; i++) {
       var p = list[i]
       if (!p || !p.trackTitle || /playerctld/i.test(p.dbusName || "")) continue
-      if (!best || (p.isPlaying && !best.isPlaying)) best = p
+      if (!best || (p.isPlaying && !best.isPlaying) || (p.isPlaying === best.isPlaying && p.dbusName === heard)) best = p
     }
     return best
   }
   readonly property bool playing: !!player && player.isPlaying
+  property string heard: ""
+  onPlayingChanged: if (playing) heard = player.dbusName || ""
   property var wave: [0, 0, 0, 0, 0, 0]
   Process {
     running: store.playing
@@ -616,6 +648,12 @@ Singleton {
   Process { id: stayProc; property var next: []; onExited: function(code) { if (code === 0) { store.stays = next; staysFile.setText(JSON.stringify(next)) } } }
 
   // ---- apps and their windows
+  // Reading allApps redraws whoever asks when a program is installed, updated or removed: its old entry is gone by then.
+  // One tile per program, even when an old id still finds the new entry.
+  function entriesOf(ids) {
+    var seen = {}
+    return !allApps ? [] : ids.map(function(id) { return DesktopEntries.byId(id) }).filter(function(e) { return e && !seen[e.id] && (seen[e.id] = true) })
+  }
   function entryFor(appId) { return appId ? DesktopEntries.byId(appId) || DesktopEntries.heuristicLookup(appId) : null }
   // The chosen icon set goes first: a themed lookup prefers a packaged PNG of
   // the right size over the set's drawing.
@@ -647,10 +685,28 @@ Singleton {
   readonly property string packHome: home + "/.local/share/skerry/icon-pack/"
   property var pack: ({})
   // Drawn here, on the same square as the pack.
-  readonly property var ours: ({ "skerry-files": "files.svg", "skerry-wallpapers": "wallpapers.svg" })
+  readonly property var ours: ({
+    "skerry-files": "files.svg", "skerry-wallpapers": "wallpapers.svg",
+    "skerry-settings": "settings.svg", "skerry-tasks": "monitor.svg", "omarchy-terminal": "terminal.svg",
+    // Programs whose own picture is small, loose, or of another time.
+    "kitty": "terminal.svg", "foot": "terminal.svg", "footclient": "terminal.svg", "foot-server": "terminal.svg", "btop": "meters.svg", "omacalc": "calculator.svg", "omaview": "pictures.svg", "omasnap": "screenshot.svg", "omawrite": "writer.svg",
+    "signed": "sign.svg", "gliff": "remote.svg", "disktree": "treemap.svg", "cups": "printer.svg", "system-config-printer": "printer.svg", "nm-connection-editor": "wifi.svg", "blueman-manager": "bluetooth.svg",
+    "org.gnome.papers": "documents.svg", "org.gnome.evince": "documents.svg", "evince": "documents.svg", "fcitx5-configtool": "input.svg",
+    "qv4l2": "capture.svg", "qvidcap": "capture.svg", "limine-snapper-restore": "restore.svg", "ciscopackettracer": "network.svg",
+    "voxtype-configure": "voice.svg", "voxtype-meetings": "voice.svg", "com.github.pintaproject.pinta": "paint.svg", "pinta": "paint.svg", "org.gnome.diskutility": "disks.svg", "uuctl": "services.svg"
+  })
+  // A program with no picture of its own asks the theme for one of these names: it gets ours.
+  readonly property var common: ({
+    "utilities-terminal": "terminal", "accessories-calculator": "calculator", "accessories-text-editor": "editor", "utilities-system-monitor": "monitor", "preferences-system": "settings", "preferences-desktop": "settings", "applications-system": "settings",
+    "system-software-install": "store", "system-software-update": "updates", "software-update-available": "updates", "dialog-password": "passwords", "internet-mail": "mail", "emblem-mail": "mail", "mail-unread": "mail", "x-office-calendar": "calendar",
+    "office-calendar": "calendar", "x-office-address-book": "contacts", "x-office-document": "documents", "application-pdf": "documents", "multimedia-audio-player": "music", "audio-x-generic": "music", "image-x-generic": "pictures", "multimedia-photo-viewer": "pictures",
+    "camera-photo": "camera", "camera-web": "camera", "camera-video": "capture", "audio-input-microphone": "recorder", "printer": "printer", "network-workgroup": "network", "network-wireless": "wifi", "preferences-system-network": "wifi", "bluetooth": "bluetooth",
+    "preferences-system-bluetooth": "bluetooth", "battery": "energy", "preferences-system-power": "energy", "weather-few-clouds": "weather", "weather-clear": "weather", "preferences-system-time": "clock", "alarm-symbolic": "clock", "drive-harddisk": "disks",
+    "input-keyboard": "input", "accessories-dictionary": "notes", "applications-screenshooter": "screenshot", "gnome-maps": "maps", "preferences-desktop-remote-desktop": "remote"
+  })
+  function oursOf(entry) { return ours[String(entry.id || "").toLowerCase().replace(/-\d[\d.]*$/, "")] || (common[entry.icon] ? common[entry.icon] + ".svg" : "") }
   readonly property var alias: ({
-    "skerry-tasks": "utilities-system-monitor", "skerry-settings": "preferences-system",
-    "omarchy-terminal": "terminal", "kitty": "terminal", "omacalc": "calculator", "com.microsoft.vscode": "visual-studio-code", "omarchy-discord": "discord",
+    "com.microsoft.vscode": "visual-studio-code", "omarchy-discord": "discord",
     "x": "", "pinta": "", "com.github.pintaproject.pinta": ""
   })
   FileView { path: store.packHome + "index.json"; printErrors: false; onLoaded: { try { store.pack = JSON.parse(text()) } catch (e) {} } }
@@ -659,12 +715,17 @@ Singleton {
   FileView { path: (Quickshell.env("XDG_CACHE_HOME") || store.home + "/.cache") + "/skerry/shapes.json"; printErrors: false; blockLoading: true; onLoaded: { try { if (!Object.keys(store.airs).length) store.airs = JSON.parse(text()) } catch (e) {} } }
   // An icon with a shape of its own stands by itself, as on a Mac. One that the glass would swallow gets a square.
   function freeOf(entry) {
-    if (!entry || Look.wrap === "all" || /^skerry-/.test(entry.id)) return null
+    if (!entry || Look.wrap === "all" || /^skerry-/.test(entry.id) || Look.prefs.suit !== false && oursOf(entry)) return null
     var a = airs[worn(entry).icon]
     return a && a[0] < 0 && a[Look.pale ? 2 : 1] < 0.45 ? a : null
   }
+  // The plate is of the other tone when this one would swallow the icon too.
+  function darkPlate(entry) {
+    var a = airs[worn(entry).icon]
+    return !a || a[1] > 0.45 === a[2] > 0.45 ? !Look.pale : a[2] > 0.45
+  }
   function airOf(entry) { var a = airs[worn(entry).icon]; return a === undefined ? -1 : a[0] }
-  onAllAppsChanged: airWait.restart()
+  onAllAppsChanged: { airWait.restart(); namesSoon.restart() }
   onPackChanged: airWait.restart()
   onDrawnRevisionChanged: airWait.restart()
   Connections { target: Look; function onPrefsChanged() { airWait.restart() } }
@@ -675,12 +736,13 @@ Singleton {
     stdout: StdioCollector { onStreamFinished: { try { store.airs = JSON.parse(text) } catch (e) {} } }
   }
   function suitOf(entry) {
-    if (Look.prefs.suit === false || !entry || Look.tiles && freeOf(entry)) return ""
+    if (Look.prefs.suit === false || !entry) return ""
+    if (oursOf(entry)) return Qt.resolvedUrl("icons/" + oursOf(entry))
+    if (Look.tiles && freeOf(entry)) return ""
     var e = worn(entry), names = [e.id, e.icon, e.startupClass]
     for (var i = 0; i < names.length; i++) {
       var n = String(names[i] || "").toLowerCase()
       if (!n) continue
-      if (ours[n]) return Qt.resolvedUrl("icons/" + ours[n])
       var to = alias[n]
       if (to === "") return ""
       to = pack[to || n]
@@ -692,7 +754,19 @@ Singleton {
   readonly property var allApps: (DesktopEntries.applications ? DesktopEntries.applications.values : []).filter(function(e) { return e && !e.noDisplay && e.name })
   // Programs taken out of the start panel; they stay installed.
   readonly property var apps: allApps.filter(function(e) { return buried.indexOf(e.id) < 0 })
-    .slice().sort(function(a, b) { return a.name.localeCompare(b.name) })
+    .slice().sort(function(a, b) { return called(a).localeCompare(called(b)) })
+
+  // Names come in the language of the system. Chosen another one here, they are read again in it.
+  readonly property string tongue: Look.prefs.lang && String(Look.prefs.lang).slice(0, 2) !== Qt.locale().name.slice(0, 2) ? String(Look.prefs.lang).replace("-", "_") : ""
+  property var names: ({})
+  function called(entry) { return entry ? names[entry.id] || entry.name : "" }
+  onTongueChanged: namesSoon.restart()
+  Timer { id: namesSoon; interval: 400; onTriggered: if (store.tongue) { namesProc.running = false; namesProc.running = true } else store.names = ({}) }
+  Process {
+    id: namesProc
+    command: ["bash", "-c", "IFS=: read -ra d <<< \"${XDG_DATA_HOME:-$HOME/.local/share}:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}\"; for p in \"${d[@]}\"; do find -L \"$p/applications\" -maxdepth 2 -name '*.desktop' -print0 2>/dev/null; done | xargs -0r awk -v full=\"Name[$1]=\" -v near=\"Name[${1%%_*}]=\" 'function put() { if (!(id in seen)) { seen[id] = 1; w = a ? a : b ? b : (near == \"Name[en]=\" ? c : \"\"); if (w) print id \"\\t\" w } } FNR == 1 { if (id) put(); id = FILENAME; sub(/.*\\/applications\\//, \"\", id); gsub(/\\//, \"-\", id); sub(/\\.desktop$/, \"\", id); a = b = c = \"\"; on = 0 } /^\\[/ { on = $0 == \"[Desktop Entry]\" } on && index($0, full) == 1 { a = substr($0, length(full) + 1) } on && index($0, near) == 1 { b = substr($0, length(near) + 1) } on && index($0, \"Name=\") == 1 { c = substr($0, 6) } END { if (id) put() }'", "bash", store.tongue]
+    stdout: StdioCollector { onStreamFinished: { var n = {}; text.split("\n").forEach(function(l) { var v = l.split("\t"); if (v[1]) n[v[0]] = v[1] }); store.names = n } }
+  }
 
   // Pinned launchers such as omarchy-terminal stand for whatever program the
   // user picked, so its windows belong to that pin.
@@ -710,7 +784,7 @@ Singleton {
     }
   }
   function plain(s) { return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase() }
-  function nameOf(id) { var e = entryFor(id); return e ? e.name : "" }
+  function nameOf(id) { return called(entryFor(id)) }
   function handleOf(top) {
     var list = Hyprland.toplevels.values
     for (var i = 0; i < list.length; i++) if (list[i].wayland === top) return list[i]
@@ -738,6 +812,8 @@ Singleton {
   // A window dragged to an edge: where it would land, or no monitor when it is nowhere.
   signal zoning(string monitor, rect box)
   signal rising(string address, string monitor, var go)
+  property var raised: null
+  Timer { id: raisedLate; interval: 1700; onTriggered: { var go = store.raised; store.raised = null; if (go) go() } }
   function stow(address) {
     if (/^0x[0-9a-f]+$/i.test(address)) Hyprland.dispatch("skerry_windows.hide(\"" + address + "\")")
   }
@@ -745,7 +821,11 @@ Singleton {
     var id = addressOf(top)
     if (!id || !minimized(top) || !kept[id] || !Hyprland.focusedMonitor) { place(top); return }
     var gone = false
-    rising(id, Hyprland.focusedMonitor.name, function() { if (!gone) { gone = true; delete store.kept[id]; store.place(top) } })
+    var go = function() { if (!gone) { gone = true; delete store.kept[id]; store.place(top) } }
+    // Whatever becomes of the animation, the window comes.
+    try { rising(id, Hyprland.focusedMonitor.name, go) } catch (e) { go() }
+    if (raised) raised()
+    raised = go; raisedLate.restart()
   }
   // A minimized window comes back to the workspace in front of the user.
   function place(top) {
@@ -787,6 +867,7 @@ Singleton {
     return false
   }
   readonly property var dockItems: {
+    if (!allApps) return []
     var order = [], by = {}
     function group(id, entry) {
       if (!by[id]) { by[id] = { id: id, entry: entry, windows: [], pinned: false }; order.push(id) }
@@ -814,6 +895,8 @@ Singleton {
     pins = pins.indexOf(id) >= 0 ? pins.filter(function(p) { return p !== id }) : pins.concat([id])
     save()
   }
+  // Another order for some of them; the others keep their places.
+  function repin(ids) { var n = 0, out = pins.map(function(p) { return ids.indexOf(p) >= 0 ? ids[n++] : p }); if (String(out) === String(pins)) return; pins = out; save() }
   signal launched(string id)
   // The order of the recent apps changes once the panel they are in has closed.
   Timer {
@@ -831,12 +914,13 @@ Singleton {
     var all = Object.assign({}, lands), mine = Object.assign({}, all[screen])
     mine[name] = box; all[screen] = mine; lands = all
   }
-  function launch(entry) {
+  // With files, it opens them.
+  function launch(entry, files) {
     if (!entry) return
     launched(entry.id)
     recall.id = entry.id; recall.restart()
-    if (entry.runInTerminal) Quickshell.execDetached(["omarchy-launch-tui"].concat((entry.command || []).filter(function(w) { return !/^%[a-zA-Z]$/.test(w) })))
-    else Quickshell.execDetached(["uwsm-app", "--", "gtk-launch", "--", entry.id + ".desktop"])
+    if (entry.runInTerminal) Quickshell.execDetached(["omarchy-launch-tui"].concat((entry.command || []).filter(function(w) { return !/^%[a-zA-Z]$/.test(w) }), files || []))
+    else Quickshell.execDetached(["uwsm-app", "--", "gtk-launch", "--", entry.id + ".desktop"].concat(files || []))
   }
   function run(command) { Quickshell.execDetached(["bash", "-lc", command]) }
 }

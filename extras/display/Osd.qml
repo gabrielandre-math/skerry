@@ -64,10 +64,10 @@ Item {
   }
 
   readonly property real goal: level ? 316 : Math.min(460, 62 + words.implicitWidth + (message ? 14 : 0))
-  Spring { id: grow; target: root.opened ? 1 : 0; frequency: root.opened ? 21 : 26; damping: root.opened ? 0.62 : 0.95 }
-  Spring { id: wide; target: root.goal; frequency: 24; damping: 0.76; rest: 0.1 }
-  Spring { id: filled; target: root.level ? root.value / root.most : 0; frequency: 26; damping: 0.7 }
-  Spring { id: push; target: 0; frequency: 30; damping: 0.42; rest: 0.05 }
+  Spring { id: grow; target: root.opened ? 1 : 0; kind: root.opened ? Pace.open : Pace.close }
+  Spring { id: wide; target: root.goal; kind: Pace.move; rest: 0.1 }
+  Spring { id: filled; target: root.level ? root.value / root.most : 0; kind: Pace.move }
+  Spring { id: push; target: 0; kind: Pace.hop; rest: 0.05 }
 
   PanelWindow {
     id: win
@@ -92,7 +92,7 @@ Item {
       scale: 0.8 + 0.2 * grow.value
       opacity: Math.min(1, Math.max(0, grow.value * 1.8))
       Glass { anchors.fill: parent; tint: Look.panel; deep: true }
-      Pop { x: 18; width: 26; height: parent.height; text: root.icon; font.pixelSize: 21 }
+      Pop { greets: true; x: 18; width: 26; height: parent.height; text: root.icon; font.pixelSize: 21 }
       Item {
         id: track
         visible: root.level

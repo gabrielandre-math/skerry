@@ -15,6 +15,7 @@ local command = home .. "/.local/bin/skerry"
 
 bind("SUPER + D", "Start", tell("panel:start"))
 bind("SUPER + N", "Day panel", tell("panel:home"))
+bind("SUPER + B", "Overview of the day", tell("panel:daily"))
 bind("SUPER + P", "Quick settings", tell("panel:quick"))
 bind("SUPER + R", "Quick search", tell("panel:search"))
 bind("SUPER + CTRL + V", "Clipboard", tell("panel:clips"))

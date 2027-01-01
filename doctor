@@ -18,7 +18,7 @@ head_ "Files"
 lua=$config/hypr/hyprland.lua
 grep -q "$name/start.lua.*-- $name\$" "$lua" 2>/dev/null && good "$(short "$lua") loads it" || wrong "$(short "$lua") does not load $name/start.lua. Run ./install again"
 for f in start layers keys windows bindings paper snap colors $(part motion && echo look border buttons); do [[ -s $own/$f.lua ]] || wrong "$(short "$own/$f.lua") is not there"; done
-for f in "$plugins/$id" "$plugins/$id-display" "$plugins/$id-notices"; do
+for f in "$plugins/$id" "$plugins/$id-display" "$plugins/$id-notices" $(part lock && echo "$plugins/$id-lock"); do
   if [[ -f $f/manifest.json ]]; then good "plugin ${f##*/}"; else wrong "the plugin ${f##*/} is not there"; fi
 done
 new=$(jq -r .version "$plugins/$id/manifest.json" 2>/dev/null)

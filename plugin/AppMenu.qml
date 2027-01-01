@@ -9,7 +9,13 @@ Item {
   property Item icon: null
   property bool open: false
   visible: false
-  function show(item) { icon = item; open = true }
+  // What was pressed to ask for it, when it was a press.
+  property Item finger: null
+  // Still down: known before the window comes up.
+  property bool held: false
+  function show(item, area) { icon = item; finger = area || null; held = area ? area.pressed : false; open = true; asked() }
+  // Each time, also when it is up already and only goes to another icon.
+  signal asked()
 
   Loader {
     active: root.icon !== null
@@ -33,27 +39,23 @@ Item {
       bar: root.bar
       edge: root.edge
       open: root.open
+      brisk: true
       focusItem: keys
       panelWidth: 220
       panelHeight: actions.length * 38 + 16
       onAnchorItemChanged: place()
       onDismissed: root.open = false
-      Item { id: keys; focus: true; Keys.onEscapePressed: root.open = false }
-      Column {
-        x: 8; y: 8; width: parent.width - 16
-        Repeater {
-          model: view.actions
-          Press {
-            id: line
-            required property var modelData
-            required property int index
-            width: parent.width; height: 38; radius: 12
-            opacity: view.due(index); transform: Translate { x: (1 - view.due(line.index)) * -14 }
-            onClicked: { root.open = false; modelData[2]() }
-            Glyph { x: 11; width: 18; height: parent.height; text: line.modelData[0]; font.pixelSize: 15; color: Look.dim }
-            Label { x: 38; width: parent.width - 48; height: parent.height; text: line.modelData[1] }
-          }
-        }
+      Connections { target: root; function onAsked() { menu.reset(); menu.follow(root.finger) } }
+      held: root.held
+      Item { id: keys; focus: true; Keys.onPressed: function(e) { menu.key(e) } }
+      Choices {
+        id: menu
+        x: 8; y: 8; width: parent.width - 16; tall: 38; round: 12
+        rows: view.actions; due: view.due
+        place: function(item, x, y) { var p = view.spot(item, x, y); return menu.mapFromItem(null, p.x, p.y) }
+        onHeldChanged: if (!held) root.held = false
+        onPicked: root.open = false
+        onAway: root.open = false
       }
     }
   }

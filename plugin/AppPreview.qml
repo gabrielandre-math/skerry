@@ -11,16 +11,21 @@ Item {
   property Item icon: null
   property Item next: null
   property bool open: false
+  // Something else of the dock is open: a preview would come up over it.
+  property bool blocked: false
+  onBlockedChanged: if (blocked) dismiss()
   visible: false
 
   function offer(item) {
+    if (blocked) return
     leave.stop()
     if (!item.count) { next = null; if (open) leave.restart(); return }
     next = item
     if (open) icon = item
     else enter.restart()
   }
-  function release() { enter.stop(); next = null; leave.restart() }
+  // The next icon may be entered before the last one is left: only the one being waited for lets go.
+  function release(item) { if (next && next !== item) return; enter.stop(); next = null; leave.restart() }
   function dismiss() { enter.stop(); open = false }
   Timer { id: enter; interval: 380; onTriggered: if (root.next) { root.icon = root.next; root.open = true } }
   Timer { id: leave; interval: 260; onTriggered: if (!root.next && !haul.active && !(sheet.item && sheet.item.hovered)) root.open = false; else if (!root.next) restart() }
@@ -56,19 +61,24 @@ Item {
             acceptedButtons: Qt.LeftButton | Qt.MiddleButton
             onClicked: function(mouse) { if (mouse.button === Qt.MiddleButton) modelData.close(); else { root.dismiss(); Store.show(modelData) } }
             DragHandler {
+              id: pulls
               target: null; acceptedButtons: Qt.LeftButton
-              onCentroidChanged: if (active) { var p = card.mapToItem(null, centroid.position.x, centroid.position.y); haul.at = Qt.point(view.screen.x + p.x, view.screen.y + p.y) }
+              onCentroidChanged: if (active && !spent) { var p = card.mapToItem(null, centroid.position.x, centroid.position.y); haul.at = Qt.point(view.screen.x + p.x, view.screen.y + p.y) }
+              // Given back with the button still down.
+              property bool spent: false
               onActiveChanged: {
-                if (active) { haul.win = card.modelData; return }
+                if (active) { var c = card.mapToItem(null, card.width / 2, card.height / 2); spent = false; haul.take(card.modelData, view.screen.x + c.x, view.screen.y + c.y); return }
+                if (spent) return
                 var p = Qt.point(haul.at.x - view.screen.x, haul.at.y - view.screen.y), r = view.to
                 var out = p.x < r.x || p.x > r.x + r.width || p.y < r.y || p.y > r.y + r.height
                 haul.drop(out)
                 if (out) root.dismiss()
               }
+              property Connections fled: Connections { target: haul; function onHomingChanged() { if (haul.homing) pulls.spent = true } }
             }
             Label { x: 10; y: 8; width: parent.width - 44; text: card.modelData.title || ""; font.pixelSize: 12 }
             Press {
-              anchors.right: parent.right; anchors.rightMargin: 5; y: 4; width: 24; height: 24; radius: 8; activeFocusOnTab: false
+              tip: "close"; anchors.right: parent.right; anchors.rightMargin: 5; y: 4; width: 24; height: 24; radius: 8; activeFocusOnTab: false
               onClicked: card.modelData.close()
               Glyph { anchors.fill: parent; text: "󰅖"; font.pixelSize: 13; color: Look.dim }
             }

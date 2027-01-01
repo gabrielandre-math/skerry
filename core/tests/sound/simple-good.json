@@ -1,0 +1,38 @@
+{
+ "job": {
+  "ask": "I want more bass",
+  "sound": {
+   "device": "usb:1234:abcd:out",
+   "kind": "headphones",
+   "mode": "simple",
+   "name": "Phones",
+   "profile": null
+  }
+ },
+ "answer": {
+  "title": "More bass",
+  "cause": "You want more weight.",
+  "did": "The bass gets fuller.",
+  "certainty": "likely",
+  "simple": [
+   {
+    "id": "bass",
+    "value": 3
+   }
+  ],
+  "bands": {
+   "change": false,
+   "list": []
+  },
+  "advanced": []
+ },
+ "want": {
+  "state": "plan",
+  "has": {
+   "/sound/profile/simple/bass": 3,
+   "/sound/changes/0/at": "simple.bass",
+   "/sound/profile/kind": "headphones"
+  },
+  "cuts": []
+ }
+}

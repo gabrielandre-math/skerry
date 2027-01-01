@@ -1,0 +1,59 @@
+{
+ "job": {
+  "ask": "more bass",
+  "sound": {
+   "device": "usb:1234:abcd:out",
+   "kind": "headphones",
+   "mode": "simple",
+   "name": "Phones",
+   "profile": {
+    "settings": [
+     {
+      "type": "limiter",
+      "ceiling": -6
+     }
+    ]
+   }
+  }
+ },
+ "answer": {
+  "title": "More bass",
+  "cause": "You want more weight.",
+  "did": "The bass gets fuller.",
+  "certainty": "likely",
+  "simple": [
+   {
+    "id": "bass",
+    "value": 2
+   }
+  ],
+  "bands": {
+   "change": true,
+   "list": [
+    {
+     "shape": "peak",
+     "hz": 100,
+     "db": 6,
+     "q": 1.0
+    }
+   ]
+  },
+  "advanced": [
+   {
+    "type": "limiter",
+    "field": "ceiling",
+    "value": -1
+   }
+  ]
+ },
+ "want": {
+  "state": "plan",
+  "has": {
+   "/sound/profile/settings/0/ceiling": -6,
+   "/sound/profile/settings/1": null
+  },
+  "cuts": [
+   "not-asked"
+  ]
+ }
+}

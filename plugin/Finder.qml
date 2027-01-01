@@ -17,8 +17,8 @@ Item {
   function step(d) { cursor = Math.max(0, Math.min(results.length - 1, cursor + d)) }
 
   function plain(s) { return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase() }
-  function score(entry, q) {
-    var name = plain(entry.name)
+  function score(entry, q) { var here = Store.called(entry); return Math.max(rate(entry, plain(here), q), here === entry.name ? 0 : rate(entry, plain(entry.name), q)) }
+  function rate(entry, name, q) {
     if (name === q) return 100
     if (name.indexOf(q) === 0) return 90 - Math.min(20, name.length / 4)
     if (name.split(/[\s\-_.]+/).some(function(w) { return w.indexOf(q) === 0 })) return 70
@@ -44,7 +44,7 @@ Item {
     }
     var found = Store.apps.map(function(e) { return { e: e, s: finder.score(e, q) + (Store.recent.indexOf(e.id) >= 0 ? 6 : 0) } }).filter(function(x) { return x.s > 6 })
     found.sort(function(a, b) { return b.s - a.s })
-    found.slice(0, 5).forEach(function(x) { out.push({ group: "apps", entry: x.e, name: x.e.name, detail: x.e.genericName || "", run: function() { Store.launch(x.e) } }) })
+    found.slice(0, 5).forEach(function(x) { out.push({ group: "apps", entry: x.e, name: Store.called(x.e), detail: x.e.genericName || "", run: function() { Store.launch(x.e) } }) })
     files.forEach(function(f) { out.push({ group: "files", glyph: /\/$/.test(f) ? "󰉋" : "󰈔", name: f.replace(/\/$/, "").split("/").pop(), detail: f.replace(Store.home, "~"), run: function() { Quickshell.execDetached(["xdg-open", f]) } }) })
     // What reads as a question or an order goes to the assistant first; a name still finds a program.
     if (Services.on) {

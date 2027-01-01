@@ -37,7 +37,7 @@ Item {
     anchors.fill: parent; source: whole
     blurEnabled: true; blur: 1; blurMax: 14; brightness: 0.15
     opacity: mark.drawn < 1 ? 0 : mark.hot ? 0.9 : running.running ? 0.6 : 0.25
-    Behavior on opacity { NumberAnimation { duration: 260 } }
+    Behavior on opacity { NumberAnimation { duration: Pace.turn } }
   }
 
   // The part of a stroke between from and to, in pen widths.
@@ -65,7 +65,7 @@ Item {
     id: whole
     anchors.fill: parent; preferredRendererType: Shape.CurveRenderer; z: 1
     opacity: mark.drawn >= 1 ? 1 : 0
-    Behavior on opacity { enabled: mark.drawn >= 1; NumberAnimation { duration: 320 } }
+    Behavior on opacity { id: veil; enabled: veil.targetValue === 1; NumberAnimation { duration: Pace.slow } }
     ShapePath {
       strokeColor: "transparent"; fillRule: ShapePath.WindingFill
       scale: Qt.size(mark.unit, mark.unit)

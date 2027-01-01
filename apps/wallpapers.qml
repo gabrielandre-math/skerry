@@ -254,7 +254,7 @@ ShellRoot {
       id: bar
       property real done: 0
       height: 4; radius: 2; color: Look.fillHover
-      Rectangle { height: parent.height; radius: 2; color: Look.accent; width: parent.width * run.value; Spring { id: run; target: Math.max(0.02, bar.done); frequency: 14; damping: 1 } }
+      Rectangle { height: parent.height; radius: 2; color: Look.accent; width: parent.width * run.value; Spring { id: run; target: Math.max(0.02, bar.done); kind: Pace.fill } }
     }
     component Picture: ClippingRectangle {
       id: pic
@@ -262,20 +262,22 @@ ShellRoot {
       property int stamp: 0
       property int pixels: 420
       color: Look.fill
-      Image { id: im; anchors.fill: parent; source: pic.file ? app.url(pic.file) + "?" + pic.stamp : ""; asynchronous: true; cache: false; fillMode: Image.PreserveAspectCrop; sourceSize.height: pic.pixels; opacity: status === Image.Ready ? 1 : 0; Behavior on opacity { NumberAnimation { duration: 160 } } }
+      Image { id: im; anchors.fill: parent; source: pic.file ? app.url(pic.file) + "?" + pic.stamp : ""; asynchronous: true; cache: false; fillMode: Image.PreserveAspectCrop; sourceSize.height: pic.pixels; opacity: status === Image.Ready ? 1 : 0; Behavior on opacity { NumberAnimation { duration: Pace.fade } } }
     }
 
     Item {
       id: root
+      Tips {}
       anchors.fill: parent
       focus: true
       TopBar { window: win; middle: 22 }
-      function step(d) { if (!app.shown.length) return; app.cursor = Math.max(0, Math.min(app.shown.length - 1, app.cursor < 0 ? 0 : app.cursor + d)); grid.positionViewAtIndex(app.cursor, GridView.Contain); if (app.large) app.large = app.shown[app.cursor].key }
+      function step(d) { if (!app.shown.length) return; app.cursor = Math.max(0, Math.min(app.shown.length - 1, app.cursor < 0 ? 0 : app.cursor + d)); wheel.see(Math.floor(app.cursor / grid.columns) * grid.cellHeight, grid.cellHeight); if (app.large) app.large = app.shown[app.cursor].key }
       Keys.onPressed: function(e) {
         var ctrl = e.modifiers & Qt.ControlModifier
         e.accepted = true
         if (picker.open || where.item) { if (e.key === Qt.Key_Escape) { picker.close(); app.whereOf = "" } else if (picker.open && (e.key === Qt.Key_Return || e.key === Qt.Key_Enter)) picker.take(); else e.accepted = false; return }
-        if (e.key === Qt.Key_Escape) { if (menu.visible) menu.close(); else if (app.large) app.large = ""; else if (app.cursor >= 0) app.cursor = -1; else if (!app.jobs.length) Qt.quit() }
+        if (menu.up) { menu.key(e); return }
+        if (e.key === Qt.Key_Escape) { if (app.dragging) app.dragging = false; else if (app.large) app.large = ""; else if (app.cursor >= 0) app.cursor = -1; else if (!app.jobs.length) Qt.quit() }
         else if (e.key === Qt.Key_Right) step(1)
         else if (e.key === Qt.Key_Left) step(-1)
         else if (e.key === Qt.Key_Down) step(grid.columns)
@@ -283,11 +285,12 @@ ShellRoot {
         else if (e.key === Qt.Key_Space && app.picked) app.large = app.large ? "" : app.picked.key
         else if ((e.key === Qt.Key_Return || e.key === Qt.Key_Enter) && app.picked) { if (app.picked.found) app.fetch(app.picked); else app.use(app.picked) }
         else if (e.key === Qt.Key_Delete) app.remove(app.picked)
+        else if ((e.key === Qt.Key_Menu || e.key === Qt.Key_F10 && e.modifiers & Qt.ShiftModifier) && app.picked && !app.large) { var at = grid.contentItem.mapToItem(root, (app.cursor % grid.columns + 1) * grid.cellWidth - 38, (Math.floor(app.cursor / grid.columns) + 1) * grid.cellHeight - 8); tileMenu(at.x, at.y, app.picked, null) }
         else if (e.key === Qt.Key_F2 && app.picked && app.picked.key.indexOf("a:") === 0) app.renaming = app.picked.key
         else if (ctrl && e.key === Qt.Key_Z) app.takeBack()
         else if (ctrl && e.key === Qt.Key_O) picker.show()
         else if (ctrl && e.key === Qt.Key_F) { app.place = "search"; seekField.input.forceActiveFocus() }
-        else e.accepted = false
+        else { e.accepted = false; if (!app.large) wheel.key(e) }
       }
 
       // ---- side
@@ -295,8 +298,9 @@ ShellRoot {
       Label { x: 58; y: 46; height: 32; text: app.t("title"); font.pixelSize: 16; font.weight: Font.DemiBold }
       Flickable {
         id: side
+        Reel { flick: side }
         x: 0; y: 98; width: 230; height: parent.height - y; clip: true; contentHeight: menuList.height + 16; boundsBehavior: Flickable.StopAtBounds
-        C.ScrollBar.vertical: C.ScrollBar { policy: C.ScrollBar.AsNeeded }
+        C.ScrollBar.vertical: Rail {}
         component Entry: Press {
           id: entry
           property string to: ""
@@ -304,8 +308,9 @@ ShellRoot {
           property string more: ""
           property string glyph: ""
           property var tones: null
-          x: 12; width: 206; height: 38; radius: 11; activeFocusOnTab: false
+          x: 12; width: 206; height: 38; radius: 11
           base: app.place === to ? Look.fillHover : "transparent"
+          act: function() { app.place = to }
           onClicked: { app.place = to; root.forceActiveFocus() }
           Rectangle { visible: app.place === entry.to; anchors.verticalCenter: parent.verticalCenter; width: 3; height: 18; radius: 1.5; color: Look.accent }
           Glyph { visible: entry.glyph !== ""; x: 13; width: 18; height: parent.height; text: entry.glyph; font.pixelSize: 16; color: app.place === entry.to ? Look.accent : Look.dim }
@@ -362,22 +367,24 @@ ShellRoot {
           visible: app.searching && app.kin !== null; y: 92; height: 34; spacing: 10
           Picture { width: 54; height: 32; radius: 7; pixels: 64; file: app.kin ? app.kin.face : "" }
           Label { height: 32; text: app.kin ? app.t("kin").arg(app.kin.name) : ""; color: Look.dim }
-          Press { width: 28; height: 28; y: 2; radius: 8; onClicked: { app.kin = null; seekField.input.forceActiveFocus() } Glyph { anchors.fill: parent; text: "󰅖"; font.pixelSize: 13; color: Look.dim } }
+          Press { tip: "clear"; width: 28; height: 28; y: 2; radius: 8; onClicked: { app.kin = null; seekField.input.forceActiveFocus() } Glyph { anchors.fill: parent; text: "󰅖"; font.pixelSize: 13; color: Look.dim } }
         }
       }
 
       // ---- the wallpapers
       GridView {
         id: grid
+        Reel { id: wheel; flick: grid }
         readonly property int columns: Math.max(2, Math.floor(width / 236))
         x: 245; y: top.y + top.height + 10; width: parent.width - x - 12; height: works.y - y; clip: true
         cellWidth: Math.floor((width - 2) / columns); cellHeight: Math.round((cellWidth - 14) * 9 / 16) + 60
         boundsBehavior: Flickable.StopAtBounds; cacheBuffer: 200
-        C.ScrollBar.vertical: C.ScrollBar { policy: C.ScrollBar.AsNeeded }
+        C.ScrollBar.vertical: Rail {}
         model: ScriptModel { values: app.shown.map(function(i) { return i.key }) }
-        displaced: Transition { NumberAnimation { properties: "x,y"; duration: 220; easing.type: Easing.OutCubic } NumberAnimation { property: "opacity"; to: 1; duration: 120 } }
-        move: Transition { NumberAnimation { properties: "x,y"; duration: 220; easing.type: Easing.OutCubic } NumberAnimation { property: "opacity"; to: 1; duration: 120 } }
-        add: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 180 } }
+        displaced: Room {}
+        move: Room {}
+        add: Arrive {}
+        remove: Leave {}
         MouseArea { anchors.fill: parent; z: -1; onClicked: { app.cursor = -1; app.renaming = ""; root.forceActiveFocus() } }
         delegate: Item {
           id: tile
@@ -394,7 +401,7 @@ ShellRoot {
             id: card
             x: 7 + tile.off.x; y: 7 + tile.off.y; width: parent.width - 14; height: parent.height - 14
             scale: squeeze.value; opacity: tile.it.hidden ? 0.45 : tile.lifting ? 0.9 : 1
-            Spring { id: squeeze; target: tile.lifting ? 1.04 : area.pressed ? 0.97 : 1; frequency: 34; damping: 0.6 }
+            Spring { id: squeeze; target: tile.lifting ? 1.04 : area.pressed ? 0.97 : 1; kind: Pace.press }
             Picture { id: pic; width: parent.width; height: Math.round(width * 9 / 16); radius: 12; file: tile.it.face || ""; stamp: tile.it.stamp || 0 }
             Loader { anchors.fill: pic; active: app.lively === tile.modelData; sourceComponent: ClippingRectangle { radius: 12; color: "transparent"; AnimatedImage { anchors.fill: parent; cache: false; fillMode: Image.PreserveAspectCrop; source: app.url(app.film) } } }
             Rectangle { anchors.fill: pic; anchors.margins: -3; radius: 15; color: "transparent"; border.width: 2; border.color: tile.it.used ? Look.accent : tile.here ? Look.dim : "transparent" }
@@ -418,9 +425,9 @@ ShellRoot {
             property bool moved: false
             onEntered: app.under = tile.modelData
             onExited: if (app.under === tile.modelData) app.under = ""
-            onPressed: function(m) { from = Qt.point(m.x, m.y); moved = false; if (app.renaming !== tile.modelData) { app.renaming = ""; root.forceActiveFocus() } }
+            onPressed: function(m) { from = Qt.point(m.x, m.y); moved = false; if (app.renaming !== tile.modelData) { app.renaming = ""; root.forceActiveFocus() } if (m.button === Qt.RightButton) { app.cursor = tile.index; var p = mapToItem(root, m.x, m.y); root.tileMenu(p.x, p.y, tile.it, area) } }
             onPositionChanged: function(m) {
-              if (!pressed || !(m.buttons & Qt.LeftButton) || !app.inTheme || app.renaming) return
+              if (!pressed || !(m.buttons & Qt.LeftButton) || !app.inTheme || app.renaming || moved && !app.dragging) return
               if (!moved && Math.hypot(m.x - from.x, m.y - from.y) < 12) return
               moved = true; tile.lifting = true; app.dragging = true; app.lively = ""
               tile.off = Qt.point(m.x - from.x, m.y - from.y)
@@ -428,21 +435,23 @@ ShellRoot {
               if (p.y < 40) grid.contentY = Math.max(0, grid.contentY - 9); else if (p.y > grid.height - 40) grid.contentY = Math.max(0, Math.min(grid.contentHeight - grid.height, grid.contentY + 9))
             }
             onReleased: function(m) {
-              if (!moved) return
+              if (!moved || !app.dragging) return
               var p = mapToItem(grid.contentItem, m.x, m.y), to = Math.floor(p.y / grid.cellHeight) * grid.columns + Math.max(0, Math.min(grid.columns - 1, Math.floor(p.x / grid.cellWidth)))
               tile.lifting = false; tile.off = Qt.point(0, 0); app.dragging = false
               app.move(tile.modelData, Math.max(0, Math.min(app.shown.length - 1, to)))
             }
+            // Given back with the button still down.
+            Connections { target: app; enabled: tile.lifting; function onDraggingChanged() { if (!app.dragging) { tile.lifting = false; home.start() } } }
+            PropertyAnimation { id: home; target: tile; property: "off"; to: Qt.point(0, 0); duration: Pace.fade; easing.type: Easing.OutCubic }
             onCanceled: { tile.lifting = false; tile.off = Qt.point(0, 0); app.dragging = false }
             onClicked: function(m) {
-              if (moved) return
+              if (moved || m.button === Qt.RightButton) return
               app.cursor = tile.index
-              if (m.button === Qt.RightButton) { var p = mapToItem(root, m.x, m.y); root.tileMenu(p.x, p.y, tile.it) }
-              else if (tile.it.found) app.large = tile.modelData
+              if (tile.it.found) app.large = tile.modelData
               else if (!tile.it.hidden) app.use(tile.it)
             }
           }
-          Press { x: tile.width - 38; y: 7 + pic.height + 8; width: 30; height: 30; radius: 9; activeFocusOnTab: false; onClicked: { app.cursor = tile.index; var p = mapToItem(root, 0, height + 2); root.tileMenu(p.x - 200, p.y, tile.it) } Glyph { anchors.fill: parent; text: "󰇙"; font.pixelSize: 16; color: Look.dim } }
+          Press { tip: "options"; id: dots; x: tile.width - 38; y: 7 + pic.height + 8; width: 30; height: 30; radius: 9; activeFocusOnTab: false; opens: true; onClicked: { app.cursor = tile.index; var p = mapToItem(root, 0, height + 2); root.tileMenu(p.x - 200, p.y, tile.it, dots.finger) } Glyph { anchors.fill: parent; text: "󰇙"; font.pixelSize: 16; color: Look.dim } }
           Loader {
             active: app.renaming === tile.modelData
             x: 5; y: 7 + pic.height + 2; width: tile.width - 44; height: 28
@@ -478,8 +487,8 @@ ShellRoot {
         Label { width: parent.width; wrapMode: Text.Wrap; color: Look.dim; lineHeight: 1.25; text: app.t("key.note").arg(app.t("src." + app.source)) }
         Row {
           width: parent.width; spacing: 8
-          Field { id: keyField; width: parent.width - keep.width - 8; height: 36; hint: app.t("key.hint"); input.echoMode: TextInput.Password; onAccepted: keep.clicked({}) }
-          Button { id: keep; height: 36; main: true; enabled: keyField.text.trim() !== "" && !keying.running; text: app.t("key.save"); onClicked: { var k = keyField.text.trim(); keyField.text = ""; keying.go(["key", app.source], function(r) { if (!r.ok) { app.say(app.why(r), true); return } knowing.running = true; later.restart() }, null, k) } }
+          Field { id: keyField; width: parent.width - keep.width - 8; height: 36; hint: app.t("key.hint"); secret: true; onAccepted: if (keep.enabled) keep.clicked({}) }
+          Act { id: keep; height: 36; size: 13; strong: true; enabled: keyField.text.trim() !== "" && !keying.running; busy: keying.running; text: app.t("key.save"); onClicked: { var k = keyField.text.trim(); keying.go(["key", app.source], function(r) { if (!r.ok) { keyField.fail(app.why(r)); return } keyField.text = ""; knowing.running = true; later.restart() }, null, k) } }
           Ask { id: keying }
           Timer { id: later; interval: 300; onTriggered: app.seek() }
         }
@@ -498,9 +507,9 @@ ShellRoot {
             width: works.width; height: 40
             Rectangle { width: parent.width; height: 1; color: Look.line }
             Label { x: 21; width: parent.width * 0.42; height: parent.height; text: job.modelData.name }
-            Label { x: parent.width * 0.46; width: 170; height: parent.height; font.pixelSize: 12; color: Look.dim; text: app.t("stage." + job.modelData.stage) + (job.modelData.done ? " " + job.modelData.done + "%" : "") }
+            Label { x: parent.width * 0.46; width: 170; height: parent.height; font.pixelSize: 12; color: Look.dim; text: app.t("stage." + job.modelData.stage) + (job.modelData.done ? " " + job.modelData.done + "%" : ""); font.features: ({ tnum: 1 }) }
             Bar { x: parent.width * 0.46 + 170; width: parent.width - x - 56; anchors.verticalCenter: parent.verticalCenter; done: job.modelData.done / 100 }
-            Press { id: stop; anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter; width: 28; height: 28; radius: 8; activeFocusOnTab: false; onClicked: app.cancel(job.modelData.id); Glyph { anchors.fill: parent; text: "󰅖"; font.pixelSize: 13; color: Look.dim } Tip { visible: stop.hovered; text: app.t("cancel"); y: -height - 6 } }
+            Press { id: stop; anchors.right: parent.right; anchors.rightMargin: 14; anchors.verticalCenter: parent.verticalCenter; width: 28; height: 28; radius: 8; onClicked: app.cancel(job.modelData.id); Glyph { anchors.fill: parent; text: "󰅖"; font.pixelSize: 13; color: Look.dim } Tip { visible: stop.hovered; text: app.t("cancel"); y: -height - 6 } }
           }
         }
         Label { visible: app.jobs.length > 3; x: 21; height: 26; font.pixelSize: 12; color: Look.dim; text: app.t("more").arg(app.jobs.length - 3) }
@@ -515,8 +524,8 @@ ShellRoot {
           x: 21; height: parent.height; spacing: 10
           Label { visible: app.word === ""; height: parent.height; font.pixelSize: 12; color: Look.dim; text: !app.searching && !app.shown.length ? "" : app.searching ? (app.found.length ? app.t("found").arg(app.found.length) : "") : (app.shown.length === 1 ? app.t("one") : app.t("many").arg(app.shown.length)) + (app.place !== "library" || !app.library.bytes ? "" : app.t("disk").arg(app.size(app.library.bytes))) }
           Label { visible: app.word !== ""; height: parent.height; width: Math.min(implicitWidth, foot.width - right.width - 130 - (hidden.visible ? hidden.width + 10 : 0)); font.pixelSize: 12; color: app.bad ? Look.warn : Look.text; text: app.word }
-          Press { visible: app.word !== "" && app.undoable && app.undo.length > 0; width: undoWord.implicitWidth + 16; height: 28; radius: 8; anchors.verticalCenter: parent.verticalCenter; activeFocusOnTab: false; onClicked: { app.word = ""; app.takeBack() } Label { id: undoWord; anchors.centerIn: parent; font.pixelSize: 12; color: Look.accent; text: app.t("undo") } }
-          Press { id: hidden; visible: !app.searching && app.hiddenCount > 0; width: hid.implicitWidth + 16; height: 28; radius: 8; anchors.verticalCenter: parent.verticalCenter; activeFocusOnTab: false; onClicked: app.showHidden = !app.showHidden; Label { id: hid; anchors.centerIn: parent; font.pixelSize: 12; color: Look.accent; text: app.showHidden ? app.t("hide.hidden") : app.t("show.hidden").arg(app.hiddenCount) } }
+          Act { visible: app.word !== "" && app.undoable && app.undo.length > 0; pad: 16; height: 28; radius: 8; anchors.verticalCenter: parent.verticalCenter; size: 12; ink: Look.accent; text: app.t("undo"); onClicked: { app.word = ""; app.takeBack() } }
+          Act { id: hidden; visible: !app.searching && app.hiddenCount > 0; pad: 16; height: 28; radius: 8; anchors.verticalCenter: parent.verticalCenter; size: 12; ink: Look.accent; text: app.showHidden ? app.t("hide.hidden") : app.t("show.hidden").arg(app.hiddenCount); onClicked: app.showHidden = !app.showHidden }
         }
         Row {
           id: right
@@ -578,7 +587,7 @@ ShellRoot {
             Button { visible: !!stage.it.found; main: true; readonly property var job: app.jobs.find(function(j) { return j.found && j.found.key === app.large }) || null; enabled: !job && !stage.it.kept; text: stage.it.kept ? app.t("kept") : job ? app.t("stage." + job.stage) + (job.done ? " " + job.done + "%" : "") : app.t("download"); onClicked: app.fetch(stage.it) }
           }
         }
-        Press { anchors.right: parent.right; anchors.rightMargin: 14; y: 12; width: 34; height: 34; radius: 17; base: Qt.rgba(0, 0, 0, 0.45); hover: Qt.rgba(0, 0, 0, 0.65); onClicked: app.large = ""; Glyph { anchors.fill: parent; text: "󰅖"; font.pixelSize: 15; color: "#ffffff" } }
+        Press { tip: "close"; anchors.right: parent.right; anchors.rightMargin: 14; y: 12; width: 34; height: 34; radius: 17; base: Qt.rgba(0, 0, 0, 0.45); hover: Qt.rgba(0, 0, 0, 0.65); onClicked: app.large = ""; Glyph { anchors.fill: parent; text: "󰅖"; font.pixelSize: 15; color: "#ffffff" } }
       }
 
       // ---- in which themes
@@ -601,21 +610,23 @@ ShellRoot {
             anchors.centerIn: parent; width: 420; height: Math.min(parent.height - 60, 560); radius: 20; color: Look.solid; border.width: 1; border.color: Look.line
             MouseArea { anchors.fill: parent }
             Label { x: 22; y: 18; width: parent.width - 80; text: app.t("where").arg(sheetWhere.it.name); font.pixelSize: 15; font.weight: Font.DemiBold }
-            Press { anchors.right: parent.right; anchors.rightMargin: 14; y: 12; width: 30; height: 30; radius: 9; onClicked: app.whereOf = ""; Glyph { anchors.fill: parent; text: "󰅖"; font.pixelSize: 14; color: Look.dim } }
+            Press { tip: "close"; anchors.right: parent.right; anchors.rightMargin: 14; y: 12; width: 30; height: 30; radius: 9; onClicked: app.whereOf = ""; Glyph { anchors.fill: parent; text: "󰅖"; font.pixelSize: 14; color: Look.dim } }
             component Line: Press {
               id: lineOf
               property string word: ""
               property bool on: false
-              width: parent ? parent.width : 0; height: 38; radius: 10; activeFocusOnTab: false
+              width: parent ? parent.width : 0; height: 38; radius: 10
               Label { x: 12; width: parent.width - 60; height: parent.height; text: lineOf.word }
               Glyph { anchors.right: parent.right; anchors.rightMargin: 12; width: 20; height: parent.height; visible: lineOf.on; text: "󰄬"; font.pixelSize: 17; color: Look.accent }
             }
             Line { x: 12; y: 54; width: parent.width - 24; word: app.t("everywhere"); on: sheetWhere.every; onClicked: sheetWhere.put(!sheetWhere.every, sheetWhere.it.themes || [], sheetWhere.it.except || []) }
             Rectangle { x: 22; y: 96; width: parent.width - 44; height: 1; color: Look.line }
             Flickable {
-              x: 12; y: 102; width: parent.width - 24; height: parent.height - y - 12; clip: true; contentHeight: lines.height; boundsBehavior: Flickable.StopAtBounds
-              C.ScrollBar.vertical: C.ScrollBar { policy: C.ScrollBar.AsNeeded }
-              Column { id: lines; width: parent.width; Repeater { model: app.groups.reduce(function(all, g) { return all.concat(g[1]) }, []); Line { required property var modelData; word: modelData.name; on: sheetWhere.has(modelData.id); onClicked: sheetWhere.flip(modelData.id) } } }
+              id: where_
+              Reel { flick: where_ }
+              x: 12; y: 102; width: parent.width - 24; height: parent.height - y - 12; clip: true; contentHeight: sheetLines.height; boundsBehavior: Flickable.StopAtBounds
+              C.ScrollBar.vertical: Rail {}
+              Column { id: sheetLines; width: parent.width; Repeater { model: app.groups.reduce(function(all, g) { return all.concat(g[1]) }, []); Line { required property var modelData; word: modelData.name; on: sheetWhere.has(modelData.id); onClicked: sheetWhere.flip(modelData.id) } } }
             }
           }
         }
@@ -645,16 +656,17 @@ ShellRoot {
         Label { x: 22; y: 46; height: 32; text: app.t("pick"); font.pixelSize: 16; font.weight: Font.DemiBold }
         Column {
           x: 12; y: 98; width: 206; spacing: 2
-          Repeater { model: picker.places; Press { id: spot; required property var modelData; width: 206; height: 38; radius: 11; activeFocusOnTab: false; base: picker.path === modelData.path ? Look.fillHover : "transparent"; onClicked: picker.go(modelData.path); Glyph { x: 13; width: 18; height: parent.height; text: ({ pictures: "󰋩", videos: "󰕧", downloads: "󰇚", home: "󰋜" })[spot.modelData.id]; font.pixelSize: 16; color: Look.dim } Label { x: 42; height: parent.height; text: app.t("place." + spot.modelData.id) } } }
+          Repeater { model: picker.places; Press { id: spot; required property var modelData; width: 206; height: 38; radius: 11; base: picker.path === modelData.path ? Look.fillHover : "transparent"; onClicked: picker.go(modelData.path); Glyph { x: 13; width: 18; height: parent.height; text: ({ pictures: "󰋩", videos: "󰕧", downloads: "󰇚", home: "󰋜" })[spot.modelData.id]; font.pixelSize: 16; color: Look.dim } Label { x: 42; height: parent.height; text: app.t("place." + spot.modelData.id) } } }
         }
         Rectangle { x: 230; width: 1; height: parent.height; color: Look.line }
-        Press { x: 250; y: 18; width: 34; height: 34; radius: 10; activeFocusOnTab: false; enabled: picker.path !== "/"; onClicked: picker.go(picker.path.replace(/\/[^/]+$/, "") || "/"); Glyph { anchors.fill: parent; text: "󰁝"; font.pixelSize: 17 } }
+        Press { tip: "up"; x: 250; y: 18; width: 34; height: 34; radius: 10; enabled: picker.path !== "/"; onClicked: picker.go(picker.path.replace(/\/[^/]+$/, "") || "/"); Glyph { anchors.fill: parent; text: "󰁝"; font.pixelSize: 17 } }
         Label { x: 294; y: 18; width: parent.width - x - 20; height: 34; elide: Text.ElideLeft; color: Look.dim; text: picker.path.replace(app.home, "~") }
         GridView {
           id: files
+          Reel { flick: files }
           readonly property int columns: Math.max(3, Math.floor(width / 168))
           x: 245; y: 62; width: parent.width - x - 12; height: parent.height - y - 60; clip: true; cellWidth: Math.floor((width - 2) / columns); cellHeight: Math.round((cellWidth - 12) * 9 / 16) + 36; boundsBehavior: Flickable.StopAtBounds
-          C.ScrollBar.vertical: C.ScrollBar { policy: C.ScrollBar.AsNeeded }
+          C.ScrollBar.vertical: Rail {}
           model: picker.entries
           delegate: Item {
             id: file
@@ -662,7 +674,7 @@ ShellRoot {
             readonly property bool on: !!picker.chosen[modelData.path]
             width: files.cellWidth; height: files.cellHeight
             Press {
-              anchors.fill: parent; anchors.margins: 4; radius: 12; activeFocusOnTab: false; base: file.on ? Look.fillHover : "transparent"
+              anchors.fill: parent; anchors.margins: 4; radius: 12; base: file.on ? Look.fillHover : "transparent"
               onClicked: if (file.modelData.dir) picker.go(file.modelData.path); else picker.flip(file.modelData.path)
               Picture { id: face; x: 4; y: 4; width: parent.width - 8; height: parent.height - 32; radius: 9; pixels: 200; file: file.modelData.video ? picker.faces[file.modelData.path] || "" : file.modelData.face; Icon { visible: file.modelData.dir; anchors.centerIn: parent; width: 52; height: 52; home: app.home; entry: file.modelData } Glyph { visible: !file.modelData.dir && face.file === ""; anchors.centerIn: parent; width: 30; height: 30; text: file.modelData.video ? "󰕧" : "󰋩"; font.pixelSize: 24; color: Look.faint } }
               Badge { visible: !!file.modelData.video; x: 10; y: face.height - 20; text: app.t("video") }
@@ -682,49 +694,33 @@ ShellRoot {
       }
 
       // ---- what each one can do
-      function tileMenu(x, y, i) {
-        if (i.found) { menu.show(x, y, [["󰇚", app.t("download"), function() { app.fetch(i) }], ["󰊓", app.t("large"), function() { app.large = i.key }], null, ["󰖟", app.t("page"), function() { if (/^https:\/\//.test(i.page)) Quickshell.execDetached(["xdg-open", i.page]) }]]); return }
+      function tileMenu(x, y, i, area) {
+        if (i.found) { menu.show(x, y, [["󰇚", app.t("download"), function() { app.fetch(i) }], ["󰊓", app.t("large"), function() { app.large = i.key }], null, ["󰖟", app.t("page"), function() { if (/^https:\/\//.test(i.page)) Quickshell.execDetached(["xdg-open", i.page]) }]], area); return }
         var own = i.key.indexOf("a:") === 0, l = []
         if (!i.hidden) l.push(["󰸉", app.t("use"), function() { app.use(i) }])
         l.push(["󰊓", app.t("large"), function() { app.large = i.key }], ["󰍉", app.t("like"), function() { app.alike(i) }], null)
-        if (app.inTheme && !i.hidden) l.push(["󰏘", app.t("opens"), function() { app.run(["open", app.place, i.key], function() { app.say(app.t("did.open").arg(app.themeName(app.place)).arg(i.name), false, true) }) }])
+        if (app.inTheme && !i.hidden) l.push(["󰋜", app.t("opens"), function() { app.run(["open", app.place, i.key], function() { app.say(app.t("did.open").arg(app.themeName(app.place)).arg(i.name), false, true) }) }])
         if (own) l.push(["󰌨", app.t("where.menu"), function() { app.whereOf = i.key }], ["󰘎", app.t("rename"), function() { app.renaming = i.key }])
         if (l[l.length - 1] !== null) l.push(null)
         if (i.hidden) l.push(["󰈈", app.t("show"), function() { app.remove(i) }])
         else l.push(i.key.indexOf("t:") === 0 ? ["󰈉", app.t("hide"), function() { app.remove(i) }] : own && app.inTheme ? ["󰍴", app.t("take"), function() { app.remove(i) }] : ["󰩺", app.t("trash"), function() { app.remove(i) }])
         if (own && app.inTheme) l.push(["󰩺", app.t("trash"), function() { app.run(["delete", i.key], function(r) { app.say(app.t("did." + r.what).arg(i.name), false, true) }) }])
-        menu.show(x, y, l)
+        menu.show(x, y, l, area)
       }
-      MouseArea { anchors.fill: parent; visible: menu.visible; acceptedButtons: Qt.AllButtons; hoverEnabled: true; onPressed: menu.close() }
+      MouseArea { anchors.fill: parent; visible: menu.up; acceptedButtons: Qt.AllButtons; hoverEnabled: true; onPressed: menu.close() }
       Item {
         id: menu
-        property var rows: []
-        visible: rows.length > 0
+        property bool up: false
+        enabled: up; visible: opacity > 0.01; opacity: up ? 1 : 0
+        Behavior on opacity { id: veil; NumberAnimation { duration: veil.targetValue > 0 ? Pace.lit : Pace.fade } }
+        function key(e) { if (!list.key(e) && e.text) close() }
         width: 250; height: list.height + 12
-        function show(px, py, r) { rows = r; x = Math.max(8, Math.min(root.width - width - 8, px)); y = Math.max(8, Math.min(root.height - list.implicitHeight - 20, py)); grow.jump(0.92); grow.target = 0.921; grow.target = 1 }
-        function close() { rows = [] }
+        function show(px, py, r, area) { list.rows = r; list.reset(); up = true; x = Math.max(8, Math.min(root.width - width - 8, px)); y = Math.max(8, Math.min(root.height - r.reduce(function(sum, e) { return sum + (e ? 34 : 9) }, 20), py)); grow.jump(0.92); grow.target = 0.921; grow.target = 1; list.follow(area) }
+        function close() { up = false }
         scale: grow.value; transformOrigin: Item.TopLeft
-        Spring { id: grow; target: 1; value: 1; frequency: 34; damping: 0.75 }
+        Spring { id: grow; target: 1; value: 1; kind: Pace.quick }
         Glass { anchors.fill: parent; radius: 16; tint: Qt.alpha(Qt.lighter(Commons.Color.background, 1.35), 0.98) }
-        Column {
-          id: list
-          x: 6; y: 6; width: parent.width - 12
-          Repeater {
-            model: menu.rows
-            Item {
-              id: row
-              required property var modelData
-              width: list.width; height: modelData ? 34 : 9
-              Rectangle { visible: !row.modelData; x: 8; y: 4; width: parent.width - 16; height: 1; color: Look.line }
-              Press {
-                visible: !!row.modelData; anchors.fill: parent; radius: 10; activeFocusOnTab: false
-                onClicked: { var f = row.modelData[2]; menu.close(); f() }
-                Glyph { x: 8; width: 20; height: parent.height; text: row.modelData ? row.modelData[0] : ""; font.pixelSize: 15; color: Look.dim }
-                Label { x: 38; width: parent.width - 46; height: parent.height; text: row.modelData ? row.modelData[1] : "" }
-              }
-            }
-          }
-        }
+        Choices { id: list; x: 6; y: 6; width: parent.width - 12; tall: 34; onPicked: menu.close(); onAway: menu.close() }
       }
     }
   }

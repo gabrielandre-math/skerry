@@ -230,14 +230,18 @@ ShellRoot {
 
     Item {
       id: root
+      Tips {}
       anchors.fill: parent
       focus: true
+      // The pages that are only read scroll by the keys of any page.
+      readonly property var read: ({ overview: overview, cooling: chill, health: health, crashes: falls })[app.page] || null
       Keys.onPressed: function(e) {
+        if (read && !app.asking && read.reel.key(e)) return
         e.accepted = true
         var sel = app.order.filter(function(i) { return i.charAt(0) !== "#" }), at = sel.indexOf(app.chosen)
-        if (e.key === Qt.Key_Escape) { if (app.asking) app.asking = null; else if (app.query) { search.text = ""; app.query = "" } else Qt.quit() }
+        if (e.key === Qt.Key_Escape) { if (app.asking) app.asking = null; else if (app.query) { search.text = ""; app.query = "" } else if (app.page === "processes" && app.chosen) app.chosen = ""; else Qt.quit() }
         else if (e.modifiers & Qt.ControlModifier && e.key === Qt.Key_F) { app.page = "processes"; search.input.forceActiveFocus() }
-        else if (e.key === Qt.Key_Tab) app.page = app.pages[(app.at + 1) % app.pages.length][0]
+        else if (e.modifiers & Qt.ControlModifier && (e.key === Qt.Key_Tab || e.key === Qt.Key_Backtab)) app.page = app.pages[(app.at + (e.key === Qt.Key_Tab ? 1 : app.pages.length - 1)) % app.pages.length][0]
         else if (app.page === "performance" && (e.key === Qt.Key_Down || e.key === Qt.Key_Up)) { var g = app.gauges.map(function(x) { return x.id }); app.gauge = g[Math.max(0, Math.min(g.length - 1, g.indexOf(app.shown.id) + (e.key === Qt.Key_Down ? 1 : -1)))] }
         else if (e.key === Qt.Key_Down || e.key === Qt.Key_Up) { app.chosen = sel[Math.max(0, Math.min(sel.length - 1, at + (e.key === Qt.Key_Down ? 1 : -1)))] || ""; list.positionViewAtIndex(app.order.indexOf(app.chosen), ListView.Contain) }
         else if (e.key === Qt.Key_Right || e.key === Qt.Key_Left) root.unfold(app.chosen, e.key === Qt.Key_Right)
@@ -250,7 +254,7 @@ ShellRoot {
 
       // rail
       Rectangle { x: 16; y: 76 + railAt.value * 46; width: 44; height: 42; radius: 12; color: Look.fillHover; Rectangle { x: 0; anchors.verticalCenter: parent.verticalCenter; width: 3; height: 18; radius: 1.5; color: Look.accent } }
-      Spring { id: railAt; target: Math.max(0, app.at); frequency: 24; damping: 0.76 }
+      Spring { id: railAt; target: Math.max(0, app.at); kind: Pace.move }
       Column {
         x: 16; y: 76; width: 44; spacing: 4
         Repeater {
@@ -258,7 +262,8 @@ ShellRoot {
           Press {
             id: tab
             required property var modelData
-            width: 44; height: 42; radius: 12; activeFocusOnTab: false
+            width: 44; height: 42; radius: 12
+            act: function() { app.page = modelData[0] }
             onClicked: { app.page = modelData[0]; root.forceActiveFocus() }
             Glyph { anchors.fill: parent; text: tab.modelData[1]; font.pixelSize: 20; color: app.page === tab.modelData[0] ? Look.accent : Look.dim }
             Tip { visible: tab.hovered; x: tab.width + 8; y: (tab.height - height) / 2; text: app.t(tab.modelData[0]) }
@@ -284,19 +289,19 @@ ShellRoot {
       Turn {
         on: app.page === "cooling"
         x: 77; y: 67; width: parent.width - 77; height: parent.height - y
-        Cooling { anchors.fill: parent; app: app; on: parent.on }
+        Cooling { id: chill; anchors.fill: parent; app: app; on: parent.on }
       }
 
       Turn {
         on: app.page === "health"
         x: 77; y: 67; width: parent.width - 77; height: parent.height - y
-        Health { anchors.fill: parent; app: app; on: parent.on }
+        Health { id: health; anchors.fill: parent; app: app; on: parent.on }
       }
 
       Turn {
         on: app.page === "crashes"
         x: 77; y: 67; width: parent.width - 77; height: parent.height - y
-        Crashes { anchors.fill: parent; app: app; on: parent.on }
+        Crashes { id: falls; anchors.fill: parent; app: app; on: parent.on }
       }
 
       Turn {
@@ -321,7 +326,7 @@ ShellRoot {
           Press {
             id: endButton
             readonly property bool can: !!app.pickedRow && app.pickedRow.mine === true
-            width: endWord.implicitWidth + 28; height: 36; radius: 10; enabled: can; opacity: can ? 1 : 0.4; activeFocusOnTab: false; base: Look.fill
+            width: endWord.implicitWidth + 28; height: 36; radius: 10; enabled: can; opacity: can ? 1 : 0.4; base: Look.fill
             onClicked: app.askEnd(app.pickedRow)
             Label { id: endWord; anchors.centerIn: parent; text: app.pickedRow && !app.pickedRow.mine ? app.t("notYours") : app.t("end") }
           }
@@ -337,7 +342,7 @@ ShellRoot {
               required property var modelData
               readonly property int at: modelData[2]
               x: at === 0 ? 0 : head.width - (at === 1 ? 388 : at === 2 ? 292 : at === 3 ? 188 : 84)
-              width: at === 0 ? head.width - 392 : head.wide[at - 1] - 4; height: 38; radius: 8; activeFocusOnTab: false; enabled: at !== 4
+              width: at === 0 ? head.width - 392 : head.wide[at - 1] - 4; height: 38; radius: 8; enabled: at !== 4
               onClicked: { if (app.sort === modelData[0]) app.rising = !app.rising; else { app.rising = false; app.sort = modelData[0] } }
               Label { x: col.at ? 0 : 10; width: parent.width - 10 - x; height: parent.height; horizontalAlignment: col.at ? Text.AlignRight : Text.AlignLeft; font.pixelSize: 12; color: app.sort === col.modelData[0] ? Look.text : Look.dim
                 text: (app.sort === col.modelData[0] ? (app.rising === (col.at !== 0) ? "↑ " : "↓ ") : "") + (["", app.t("cpu"), app.t("memory"), app.t("diskUse"), "PID"][col.at] || app.t("name")) + (col.modelData[1] ? " " + col.modelData[1] : "") }
@@ -346,6 +351,7 @@ ShellRoot {
         }
         ListView {
           id: list
+          Reel { flick: list }
           x: 12; y: 114; width: parent.width - 24; height: parent.height - y - foot.height
           clip: true; boundsBehavior: Flickable.StopAtBounds; reuseItems: false
           // Rows are places, not processes: a new order only changes what each place shows.
@@ -353,7 +359,7 @@ ShellRoot {
           Connections { target: app; function onOrderChanged() { list.fit() } }
           Component.onCompleted: fit()
           function fit() { var d = app.order.length - places.count; if (d < 0) places.remove(app.order.length, -d); else for (; d > 0; d--) places.append({}) }
-          C.ScrollBar.vertical: C.ScrollBar { policy: C.ScrollBar.AsNeeded }
+          C.ScrollBar.vertical: Rail {}
           delegate: Item {
             id: line
             required property int index
@@ -373,8 +379,8 @@ ShellRoot {
             Item {
               visible: !line.head && !!line.row
               anchors.fill: parent
-              Press { visible: !!line.row && !line.head && line.row.depth === 0 && line.row.list.length > 1; x: 4; anchors.verticalCenter: parent.verticalCenter; width: 22; height: 22; radius: 8; activeFocusOnTab: false; onClicked: root.unfold(line.modelData); Glyph { anchors.fill: parent; text: "󰅂"; font.pixelSize: 14; color: Look.dim; rotation: app.open[line.modelData] ? 90 : 0; Behavior on rotation { NumberAnimation { duration: 130 } } } }
-              Image { id: pic; x: 30; anchors.verticalCenter: parent.verticalCenter; width: 20; height: 20; visible: status === Image.Ready; source: line.row && line.row.icon ? line.row.icon : ""; sourceSize.width: 40; sourceSize.height: 40; mipmap: true }
+              Press { tip: app.open[line.modelData] ? "fold" : "unfold"; visible: !!line.row && !line.head && line.row.depth === 0 && line.row.list.length > 1; x: 4; anchors.verticalCenter: parent.verticalCenter; width: 22; height: 22; radius: 8; activeFocusOnTab: false; onClicked: root.unfold(line.modelData); Glyph { anchors.fill: parent; text: "󰅂"; font.pixelSize: 14; color: Look.dim; rotation: app.open[line.modelData] ? 90 : 0; Behavior on rotation { NumberAnimation { duration: Pace.still(130) } } } }
+              Crisp { id: pic; x: 30; anchors.verticalCenter: parent.verticalCenter; width: 20; height: 20; visible: status === Image.Ready; source: line.row && line.row.icon ? line.row.icon : "" }
               Glyph { visible: !pic.visible && !!line.row && !line.head && line.row.depth === 0; x: 30; width: 20; height: parent.height; text: "󰒓"; font.pixelSize: 15; color: Look.faint }
               Label { x: line.row && line.row.depth ? 58 : 60; width: parent.width - 392 - x; height: parent.height; color: line.row && line.row.depth ? Look.dim : Look.text; text: !line.row || line.head ? "" : line.row.depth ? line.row.name + (line.row.hint ? "   " + line.row.hint.replace(/^\S+\s*/, "") : "") : line.row.name + (line.row.list.length > 1 ? " (" + line.row.list.length + ")" : "") }
               Repeater {
@@ -393,10 +399,10 @@ ShellRoot {
         Item {
           id: foot
           y: parent.height - height; width: parent.width; height: app.word ? 38 : 8
-          Behavior on height { NumberAnimation { duration: 140 } }
+          Behavior on height { NumberAnimation { duration: Pace.still(140) } }
           Rectangle { visible: app.word !== ""; width: parent.width; height: 1; color: Look.line }
           Label { x: 20; height: parent.height; text: app.word; font.pixelSize: 12; color: app.bad ? Look.warn : Look.dim }
-          Press { visible: !!app.stuck && app.word !== ""; anchors.right: parent.right; anchors.rightMargin: 14; y: 5; width: forceWord.implicitWidth + 24; height: 28; radius: 10; base: Look.fill; activeFocusOnTab: false; onClicked: app.end(app.stuck, true); Label { id: forceWord; anchors.centerIn: parent; text: app.t("force"); font.pixelSize: 12 } }
+          Act { visible: !!app.stuck && app.word !== ""; anchors.right: parent.right; anchors.rightMargin: 14; y: 5; pad: 24; height: 28; radius: 10; base: Look.fill; size: 12; text: app.t("force"); onClicked: app.end(app.stuck, true) }
         }
       }
 
@@ -406,14 +412,16 @@ ShellRoot {
         x: 77; y: 67; width: parent.width - 77; height: parent.height - y
         ListView {
           id: gaugeList
+          Reel { flick: gaugeList }
           x: 8; y: 8; width: 236; height: parent.height - 16; clip: true; spacing: 4; boundsBehavior: Flickable.StopAtBounds
           model: Steady { list: app.gauges.map(function(g) { return g.id }) }
           delegate: Press {
             id: item
             required property string modelData
             property var g: app.gauges.filter(function(x) { return x.id === modelData })[0] || g
-            width: gaugeList.width; height: 68; radius: 12; activeFocusOnTab: false
+            width: gaugeList.width; height: 68; radius: 12
             base: app.shown && app.shown.id === modelData ? Look.fillHover : "transparent"
+            act: function() { app.gauge = modelData }
             onClicked: { app.gauge = modelData; root.forceActiveFocus() }
             Graph { x: 8; y: 8; width: 76; height: 52; ids: item.g ? item.g.lines : []; ink: item.g ? item.g.color : Look.accent; ceiling: item.g ? item.g.max : 100 }
             Label { x: 94; y: 15; width: parent.width - 102; text: item.g ? item.g.name : "" }
@@ -422,6 +430,8 @@ ShellRoot {
         }
         Rectangle { x: 252; width: 1; height: parent.height; color: Look.line }
         Flickable {
+          id: sheet_
+          Reel { flick: sheet_ }
           x: 253; width: parent.width - x; height: parent.height; clip: true; contentHeight: body.height + 36; boundsBehavior: Flickable.StopAtBounds
           Column {
             id: body
@@ -443,7 +453,7 @@ ShellRoot {
               width: parent.width; height: 46; spacing: 4
               Repeater {
                 model: app.now ? app.now.cpu.cores.length : 0
-                Rectangle { id: core; required property int index; readonly property real v: app.now.cpu.cores[index] || 0; width: (cores.width - 4 * (app.now.cpu.cores.length - 1)) / app.now.cpu.cores.length; height: 46; radius: 5; color: Look.fill; Rectangle { anchors.bottom: parent.bottom; width: parent.width; radius: 5; height: Math.max(2, parent.height * core.v / 100); color: "#3f97ff"; Behavior on height { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } } } }
+                Rectangle { id: core; required property int index; readonly property real v: app.now.cpu.cores[index] || 0; width: (cores.width - 4 * (app.now.cpu.cores.length - 1)) / app.now.cpu.cores.length; height: 46; radius: 5; color: Look.fill; Rectangle { anchors.bottom: parent.bottom; width: parent.width; radius: 5; height: Math.max(2, parent.height * core.v / 100); color: "#3f97ff"; Behavior on height { NumberAnimation { duration: Pace.slow; easing.type: Easing.OutCubic } } } }
               }
             }
           }
@@ -462,8 +472,8 @@ ShellRoot {
           Label { x: 22; y: 50; width: parent.width - 44; wrapMode: Text.Wrap; color: Look.dim; text: app.t("risky") }
           Row {
             anchors.right: parent.right; anchors.rightMargin: 18; y: 122; spacing: 8
-            Press { width: noWord.implicitWidth + 32; height: 36; radius: 10; base: Look.fill; onClicked: app.asking = null; Label { id: noWord; anchors.centerIn: parent; text: app.t("cancel") } }
-            Press { width: yesWord.implicitWidth + 32; height: 36; radius: 10; base: Look.crit; onClicked: app.end(app.asking, false); Label { id: yesWord; anchors.centerIn: parent; text: app.t("end"); color: "#1a0808" } }
+            Act { pad: 32; height: 36; radius: 10; base: Look.fill; size: 13; text: app.t("cancel"); onClicked: app.asking = null }
+            Act { pad: 32; height: 36; radius: 10; base: Look.crit; size: 13; ink: "#1a0808"; text: app.t("end"); onClicked: app.end(app.asking, false) }
           }
         }
       }

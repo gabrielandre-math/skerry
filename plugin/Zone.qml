@@ -26,8 +26,8 @@ PanelWindow {
   WlrLayershell.layer: WlrLayer.Overlay
   mask: Region {}
 
-  Spring { id: glow; target: zone.on ? 1 : 0; frequency: zone.on ? 26 : 30; damping: 0.95 }
-  component Glide: Spring { frequency: 22; damping: 0.8; rest: 0.1 }
+  Spring { id: glow; target: zone.on ? 1 : 0; kind: zone.on ? Pace.close : Pace.swap }
+  component Glide: Spring { kind: Pace.move; rest: 0.1 }
   Glide { id: left; target: zone.goal.x }
   Glide { id: top; target: zone.goal.y }
   Glide { id: wide; target: zone.goal.width }

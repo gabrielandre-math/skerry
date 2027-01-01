@@ -94,6 +94,7 @@ main() {
     done
   fi
   "$command" accent theme >/dev/null 2>&1
+  [[ -x $share/$name-core ]] && "$share/$name-core" wear --off >/dev/null 2>&1
   if [[ -x $share/$name-core && $(xdg-mime query default inode/directory 2>/dev/null) == "$name-files.desktop" ]]; then "$command" files folio >/dev/null 2>&1; fi
   now=$(cat "$HOME/.local/state/omarchy/current/theme.name" 2>/dev/null)
   theme=$(cat "$kept/theme" 2>/dev/null)
@@ -160,7 +161,7 @@ END
     at=${f#"$kept/before/"}
     is_shared "$at" || { aside "$HOME/$at"; cp -p "$f" "$HOME/$at"; }
   done < <(find "$kept/before" -type f -print0 2>/dev/null)
-  for d in "$plugins/$id-display" "$plugins/$id-notices" "$share" "$config/omarchy/icons/$name" "$cache"; do aside "$d"; done
+  for d in "$plugins/$id-display" "$plugins/$id-notices" "$plugins/$id-lock" "$share" "$config/omarchy/icons/$name" "$cache"; do aside "$d"; done
   # Files of yours inside a theme of ours go along with it, and you are told.
   mine=$(while IFS= read -r at; do
     [[ $at =~ ^\.config/omarchy/themes/$name-[a-z]+$ && -d $HOME/$at && ! -e $HOME/$at/.git ]] && (cd && find "$at" -type f)

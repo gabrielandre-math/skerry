@@ -16,12 +16,18 @@ layer("skerry-desk", { blur = true, xray = false, ignore_alpha = 0.16, order = -
 layer("skerry-files", { blur = false, order = -1 })
 layer("skerry-flight", {})
 layer("skerry-shade", { blur = false })
+-- The bars of the sound lie over the glass of the pill that holds them.
+layer("skerry-beat", { blur = false, order = -2 })
 -- The information group. The dock reserves its edge first (order), so it keeps the full width.
 layer("skerry-side", { blur = true, xray = false, ignore_alpha = 0.16, order = -1 })
 -- The glass here is thinner than the 30% that Omarchy's own glass bar expects.
 hl.layer_rule({ match = { namespace = "^omarchy-bar$" }, blur = true, xray = false, ignore_alpha = 0.16 })
 -- The volume pill comes out of the information group by itself.
 layer("omarchy-osd", { blur = true, xray = false, ignore_alpha = 0.16 })
+-- The notices fade while they are pulled away: the glass stays behind them until the end.
+hl.layer_rule({ match = { namespace = "^omarchy-notifications$" }, ignore_alpha = 0.16 })
+-- The overview of the day covers the screen and blurs the wallpaper by itself.
+layer("skerry-day", { blur = false })
 
 -- The windows bring their own glass.
 o.window("^skerry-.*$", { opacity = "1.0 override 1.0 override" })

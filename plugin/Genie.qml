@@ -35,8 +35,8 @@ PanelWindow {
   // Comes back from its icon to where it was; the window itself only at the end.
   function untuck(id, kept, go, from, side) {
     if (!idle) finish()
-    if (Style.reduceMotion || Look.prefs.calm || !kept || !kept.box) { go(); return }
-    address = id; box = kept.box; goal = from || aim(id); turned = from ? side : undefined; then = go; still = kept.still; way = 1
+    if (Style.reduceMotion || Look.prefs.calm || !kept || !kept.box || !(kept.box.width > 0)) { go(); return }
+    address = id; box = Qt.rect(kept.box.x, kept.box.y, kept.box.width, kept.box.height); goal = from || aim(id); turned = from ? side : undefined; then = go; still = kept.still; way = 1
     phase = "back"; late.interval = 1500; late.restart(); rise.restart()
   }
   function release() { var go = then; then = null; if (go) go() }
@@ -89,7 +89,7 @@ PanelWindow {
     interval: 36
     onTriggered: {
       // A notice does not come back, so its picture is not kept.
-      if (air.address !== "notice") { Store.kept[air.address] = { box: air.box, still: null }; picture(air.address) }
+      if (air.address !== "notice") { Store.kept[air.address] = { box: { x: air.box.x, y: air.box.y, width: air.box.width, height: air.box.height }, still: null }; picture(air.address) }
       air.release()
       pour.restart()
     }

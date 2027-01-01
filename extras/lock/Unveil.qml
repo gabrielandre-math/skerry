@@ -1,0 +1,46 @@
+import QtQuick
+import QtQuick.Effects
+import Quickshell
+import Quickshell.Wayland
+import qs.Commons
+import "../io.github.gabrielandre-math.skerry/plugin"
+
+// What is under the lock when it goes: the same picture and the same hour, which move away and leave the desktop there. The day does that by itself.
+Item {
+  id: root
+  // Put up when somebody touches the locked screen, so that it is there in time.
+  property bool ready: false
+  property bool gone: false
+  Connections {
+    target: Daily
+    function onStirred() { if (!Style.reduceMotion) { root.gone = false; root.ready = true } }
+    function onLockedChanged() { if (!Daily.locked && root.ready) root.gone = true }
+  }
+  Timer { interval: 700; running: root.gone; onTriggered: { root.ready = false; root.gone = false } }
+  Variants {
+    model: Quickshell.screens
+    PanelWindow {
+      id: win
+      required property var modelData
+      screen: modelData
+      visible: root.ready && !Daily.showing
+      color: "transparent"
+      exclusionMode: ExclusionMode.Ignore
+      anchors { top: true; bottom: true; left: true; right: true }
+      mask: Region {}
+      WlrLayershell.namespace: "skerry-day"
+      WlrLayershell.layer: WlrLayer.Overlay
+      property real away: 0
+      NumberAnimation { id: leaving; target: win; property: "away"; from: 0; to: 1; duration: 520 / Look.prefs.speed; easing.type: Easing.InOutCubic }
+      Connections { target: root; function onGoneChanged() { if (root.gone) leaving.restart(); else { leaving.stop(); win.away = 0 } } }
+      Item {
+        anchors.fill: parent
+        opacity: 1 - win.away; scale: 1 + 0.07 * win.away
+        Rectangle { anchors.fill: parent; color: Color.background }
+        Image { id: paper; anchors.fill: parent; visible: false; source: Look.paper; sourceSize.width: 640; fillMode: Image.PreserveAspectCrop; smooth: true }
+        MultiEffect { anchors.fill: parent; source: paper; autoPaddingEnabled: false; blurEnabled: true; blur: 1; blurMax: 128; blurMultiplier: 1.25; contrast: -0.08 }
+      }
+      Hour { anchors.horizontalCenter: parent.horizontalCenter; grown: Math.max(0.72, Math.min(1.3, win.height / 1080)); ink: Look.inkOn(win.screen, 3); y: Math.round(win.height * 0.13) - 70 * win.away; opacity: Math.max(0, 1 - win.away * 1.6); scale: 1 - 0.12 * win.away }
+    }
+  }
+}

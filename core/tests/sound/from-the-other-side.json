@@ -1,0 +1,59 @@
+{
+ "job": {
+  "ask": "wider",
+  "sound": {
+   "device": "usb:1234:abcd:out",
+   "kind": "headphones",
+   "mode": "advanced",
+   "name": "Phones",
+   "profile": null
+  }
+ },
+ "answer": {
+  "title": "More bass",
+  "cause": "You want more weight.",
+  "did": "The bass gets fuller.",
+  "certainty": "likely",
+  "simple": [],
+  "bands": {
+   "change": false,
+   "list": []
+  },
+  "advanced": [
+   {
+    "type": "deesser",
+    "field": "hz",
+    "value": 6000
+   },
+   {
+    "type": "eq",
+    "field": "db",
+    "value": 9
+   },
+   {
+    "type": "shell",
+    "field": "command",
+    "value": 1
+   },
+   {
+    "type": "stereo",
+    "field": "nowhere",
+    "value": 3
+   },
+   {
+    "type": "stereo",
+    "field": "width",
+    "value": 120
+   }
+  ]
+ },
+ "want": {
+  "state": "plan",
+  "has": {
+   "/sound/profile/settings/0/width": 120
+  },
+  "cuts": [
+   "unknown"
+  ]
+ }
+}

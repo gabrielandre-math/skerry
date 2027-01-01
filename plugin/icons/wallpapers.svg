@@ -6,15 +6,12 @@
     <linearGradient id="perto" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#43307c"/><stop offset="1" stop-color="#1f1a4d"/></linearGradient>
     <radialGradient id="luz" cx=".5" cy="0" r=".9"><stop offset="0" stop-color="#fff" stop-opacity=".3"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
     <linearGradient id="aro" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".6"/><stop offset=".45" stop-color="#fff" stop-opacity=".08"/><stop offset="1" stop-color="#fff" stop-opacity=".22"/></linearGradient>
-    <clipPath id="forma"><rect x="10" y="10" width="140" height="140" rx="33"/></clipPath>
   </defs>
-  <g clip-path="url(#forma)">
-    <rect width="160" height="160" fill="url(#ceu)"/>
-    <circle cx="102" cy="70" r="34" fill="url(#sol)"/>
-    <circle cx="102" cy="70" r="14" fill="#fff4cf"/>
-    <path d="M0 108 34 74l15 13 21-24 25 29 13-11 52 38v41H0z" fill="url(#longe)"/>
-    <path d="M0 126l27-20 19 13 28-24 31 27 17-11 38 24v25H0z" fill="url(#perto)"/>
-    <rect width="160" height="160" fill="url(#luz)"/>
-  </g>
+  <rect x="10" y="10" width="140" height="140" rx="33" fill="url(#ceu)"/>
+  <circle cx="102" cy="70" r="34" fill="url(#sol)"/>
+  <circle cx="102" cy="70" r="14" fill="#fff4cf"/>
+  <path d="M10 98l24-24 15 13 21-24 25 29 13-11 42 30.700V117a33 33 0 0 1-33 33H43a33 33 0 0 1-33-33z" fill="url(#longe)"/>
+  <path d="M10.040 118.600L27 106l19 13 28-24 31 27 17-11 26.200 16.600A33 33 0 0 1 117 150H43a33 33 0 0 1-32.960-31.400z" fill="url(#perto)"/>
+  <rect x="10" y="10" width="140" height="140" rx="33" fill="url(#luz)"/>
   <rect x="10.8" y="10.8" width="138.4" height="138.4" rx="32.2" fill="none" stroke="url(#aro)" stroke-width="1.6"/>
 </svg>

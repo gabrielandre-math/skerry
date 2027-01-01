@@ -28,22 +28,24 @@ Sheet {
     x: 20; y: 18; width: parent.width - 40; spacing: 12
     Item {
       width: parent.width; height: 92
-      Label { id: hour; x: -3; height: 66; text: Qt.formatTime(root.now, "HH:mm"); font.family: Look.display; font.pixelSize: 64; font.weight: Font.Light; font.features: ({ tnum: 1 }) }
-      Label { x: hour.implicitWidth + 4; y: 30; height: 28; text: Qt.formatTime(root.now, "ss"); font.family: Look.display; font.pixelSize: 24; font.weight: Font.Light; color: Look.dim; font.features: ({ tnum: 1 }) }
+      Roll { id: hour; x: -3; y: (66 - height) / 2; text: Qt.formatTime(root.now, "HH:mm"); family: Look.display; size: 64; weight: Font.Light }
+      Roll { x: hour.implicitWidth + 4; y: 30 + (28 - height) / 2; text: Qt.formatTime(root.now, "ss"); family: Look.display; size: 24; weight: Font.Light; color: Look.dim }
       Label { y: 70; height: 20; width: parent.width; text: { var s = Store.locale.toString(root.now, Store.t("clock.date")); return s.charAt(0).toUpperCase() + s.slice(1) } color: Look.dim }
     }
     Column {
       width: parent.width; spacing: 8
-      Rectangle { width: parent.width; height: 5; radius: 2.5; color: Look.line; Rectangle { height: 5; radius: 2.5; color: Look.accent; width: parent.width * root.day / root.days } }
+      Rectangle { width: parent.width; height: 5; radius: 2.5; color: Look.line; Rectangle { height: 5; radius: 2.5; color: Look.accent; width: parent.width * long.value; Spring { id: long; target: root.open ? root.day / root.days : 0; kind: Pace.fill } } }
       Item {
         width: parent.width; height: 18
         Label { height: parent.height; font.pixelSize: 12; color: Look.dim; font.features: ({ tnum: 1 }); text: Store.t("clock.day").replace("%1", root.day).replace("%2", root.days) }
         Label { anchors.right: parent.right; height: parent.height; font.pixelSize: 12; color: Look.dim; font.features: ({ tnum: 1 }); text: Store.t("clock.week").replace("%1", root.week) }
       }
     }
-    Rectangle { width: parent.width; height: 1; color: Look.line }
+    Rectangle {
+      x: -6; width: parent.width + 12; height: cities.height + 12; radius: 18; color: Look.fill
     Column {
-      width: parent.width
+      id: cities
+      x: 14; y: 6; width: parent.width - 28
       Repeater {
         model: root.far.length || 4
         Item {
@@ -56,9 +58,10 @@ Sheet {
           width: parent.width; height: 44
           Label { y: 4; height: 19; width: 170; text: place.one ? Store.t("clock." + place.one.id.split("/")[1]) : ""; font.weight: Font.Medium }
           Label { y: 22; height: 16; width: 200; font.pixelSize: 11; color: Look.dim; text: { if (!place.one) return ""; var h = place.gap / 60, d = place.then.getDate() !== root.now.getDate(); return Store.t(d ? (place.gap > 0 ? "clock.tomorrow" : "clock.yesterday") : "clock.same") + (h ? ", " + (h > 0 ? "+" : "−") + Math.abs(h) + " h" : "") } }
-          Label { anchors.right: parent.right; height: parent.height; text: place.one ? Qt.formatTime(place.then, "HH:mm") : ""; font.family: Look.display; font.pixelSize: 26; font.weight: Font.Light; font.features: ({ tnum: 1 }) }
+          Roll { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; text: place.one ? Qt.formatTime(place.then, "HH:mm") : ""; family: Look.display; size: 26; weight: Font.Light }
         }
       }
+    }
     }
   }
 }

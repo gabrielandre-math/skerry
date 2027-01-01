@@ -18,7 +18,7 @@ SideIsland {
     return (p[0] - Store.now.getHours()) * 60 + (p[1] - Store.now.getMinutes()) <= 60
   }
   pad: 14
-  lit: panelOpen
+  lit: panelOpen || single !== ""
   peek: Component { PeekDay {} }
   spacing: flat ? 8 : 4
   onClicked: function(mouse) {
@@ -26,7 +26,9 @@ SideIsland {
     else if (mouse.button === Qt.RightButton && Store.timer) Store.stopTimer()
     else panelOpen = !panelOpen
   }
-  onWheel: function(event) { if (Store.player) { if (event.angleDelta.y > 0) Store.player.previous(); else Store.player.next() } }
+  onWheel: function(event) { if (Store.player && !hold.running) { hold.restart(); if (event.angleDelta.y > 0) Store.player.previous(); else Store.player.next() } }
+  // One turn of the wheel is one track, however many notches it has.
+  Timer { id: hold; interval: 260 }
   Connections {
     target: Store
     function onCaught() { root.gulp() }
@@ -45,7 +47,7 @@ SideIsland {
   component Big: Roll { size: 20 }
   Big { visible: !root.flat; text: Store.locale.toString(Store.now, "HH") }
   Big { visible: !root.flat; text: Store.locale.toString(Store.now, "mm") }
-  Label { text: Store.locale.toString(Store.now, root.bare ? "ddd d MMM" : "ddd d"); font.pixelSize: root.flat ? 13 : 11; font.weight: root.bare ? Font.Medium : Font.Normal; color: root.inkDim }
+  Shift { text: Store.locale.toString(Store.now, root.bare ? "ddd d MMM" : "ddd d"); font.pixelSize: root.flat ? 13 : 11; font.weight: root.bare ? Font.Medium : Font.Normal; color: root.inkDim }
   Roll { visible: root.flat; text: Store.locale.toString(Store.now, "HH:mm"); size: root.bare ? 13 : 14; weight: root.bare ? Font.Medium : Font.DemiBold; color: root.ink }
 
   Item {
@@ -66,28 +68,15 @@ SideIsland {
       RoundImage { anchors.fill: parent; radius: parent.radius; source: Store.player ? Store.player.trackArtUrl || "" : "" }
     }
   }
-  Label { visible: root.mode === "timer"; text: Parse.clock(Math.ceil(Store.left)); color: root.ink; font.pixelSize: root.bare ? 13 : root.flat ? 14 : 11; font.weight: root.bare ? Font.Medium : Font.DemiBold; font.features: ({ tnum: 1 }) }
+  Roll { visible: root.mode === "timer"; text: Parse.clock(Math.ceil(Store.left)); color: root.ink; size: root.bare ? 13 : root.flat ? 14 : 11; weight: root.bare ? Font.Medium : Font.DemiBold }
   // Lying down there is room for the words as well.
-  Label {
+  Shift {
     visible: root.flat && (root.mode === "music" || root.mode === "event")
     width: Math.min(implicitWidth, 180)
     text: root.mode === "music" ? Store.player.trackTitle : root.mode === "event" ? Store.nextEvent.time + "  " + Store.nextEvent.title : ""
     font.weight: Font.Medium; color: root.ink
   }
-  Row {
-    visible: root.mode === "music"
-    height: 14; spacing: 2
-    Repeater {
-      model: 6
-      Rectangle {
-        required property int index
-        width: 2.5; radius: 1.25; color: root.bare ? root.ink : Store.playing ? Look.accent : Look.faint
-        height: 3 + (Store.wave[index] || 0) * 0.11
-        anchors.verticalCenter: parent.verticalCenter
-        Behavior on height { NumberAnimation { duration: 70 } }
-      }
-    }
-  }
+  SoundBars { visible: root.mode === "music"; host: root.host; tint: root.bare ? root.ink : Store.playing ? Look.accent : Look.faint }
 
   LazyPanel { id: panel; host: root.host; anchorItem: root.glass; open: root.panelOpen; source: "HomePanel.qml"; onDismissed: root.panelOpen = false }
   Instantiator {

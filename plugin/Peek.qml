@@ -29,6 +29,7 @@ Item {
   }
   function close() { waiting.stop(); leaving.stop(); open = false }
   onBlockedChanged: if (blocked) close()
+  Connections { target: Store; function onParting() { peek.close() } }
   readonly property Item holder: open ? pill : null
   property Item before: null
   onHolderChanged: { if (before) before.shownCard = null; before = holder; if (holder) holder.shownCard = pane }
@@ -36,10 +37,10 @@ Item {
   Timer { id: waiting; property Item item: null; interval: 170; onTriggered: if (!peek.blocked && item && item.peek) { peek.pill = item; body.snap = true; peek.open = true } }
   Timer { id: leaving; interval: 240; onTriggered: if (!peek.over && !(peek.pill && peek.pill.hovered)) peek.open = false }
 
-  Spring { id: grow; target: peek.open ? 1 : 0; frequency: peek.open ? 19 : 28; damping: peek.open ? 0.74 : 0.95 }
+  Spring { id: grow; target: peek.open ? 1 : 0; kind: peek.open ? Pace.open : Pace.close }
   readonly property real goalX: flat ? Math.max(8, Math.min(room.width - body.width - 8, spot.x + spot.width / 2 - body.width / 2)) : edge === "right" ? spot.x - gap - body.width : spot.x + spot.width + gap
   readonly property real goalY: flat ? (edge === "top" ? spot.y + spot.height + gap : spot.y - gap - tall) : Math.max(8, Math.min(room.height - tall - 8, spot.y + spot.height / 2 - tall / 2))
-  component Glide: Spring { frequency: 22; damping: 0.84; rest: 0.05; onTargetChanged: if (body.snap) jump(target) }
+  component Glide: Spring { kind: Pace.move; rest: 0.05; onTargetChanged: if (body.snap) jump(target) }
   Glide { id: glideX; target: peek.goalX }
   Glide { id: glideY; target: peek.goalY }
   Glide { id: glideW; target: body.width }
@@ -66,6 +67,7 @@ Item {
       amount: 1 - grow.value; opacity: Math.max(0, Math.min(1, grow.value * 1.6 - 0.35))
       Flickable {
         id: roll
+        Reel { flick: roll }
         anchors.fill: parent
         contentWidth: width; contentHeight: body.height
         interactive: body.height > peek.most + 0.5
@@ -79,7 +81,7 @@ Item {
         sourceComponent: peek.content
         width: item ? item.implicitWidth : 280; height: item ? item.implicitHeight : 120
         onItemChanged: if (item) { fade.restart(); Qt.callLater(function() { body.snap = false }) }
-        NumberAnimation { id: fade; target: body; property: "opacity"; from: 0; to: 1; duration: 200 }
+        NumberAnimation { id: fade; target: body; property: "opacity"; from: 0; to: 1; duration: Pace.fade }
       }
       }
     }

@@ -31,9 +31,9 @@ SideIsland {
     Roll { text: Store.weatherTemp; size: root.flat ? 13 : 12; weight: root.bare ? Font.Medium : Font.DemiBold; color: root.ink }
   }
   Symbol { name: Store.netSymbol; lively: true; size: root.bare ? 17 : 18; color: Store.netActive ? root.ink : Look.crit }
-  Symbol { name: Store.volumeSymbol; lively: true; size: root.bare ? 18 : 18; color: root.ink; opacity: Store.muted ? 0.55 : 1 }
+  Symbol { name: Store.volumeSymbol; lively: true; size: root.bare ? 18 : 18; color: root.ink; opacity: Store.muted ? 0.55 : 1; Behavior on opacity { NumberAnimation { duration: Pace.fade } } }
   Symbol { visible: Store.dnd; name: "moon"; size: root.bare ? 16 : 17; lively: true; color: root.inkDim }
-  Label { visible: UPower.displayDevice && UPower.displayDevice.isLaptopBattery; text: UPower.displayDevice ? Math.round(UPower.displayDevice.percentage * 100) + "%" : ""; font.pixelSize: root.bare ? 13 : 11; color: root.inkDim }
+  Roll { visible: UPower.displayDevice && UPower.displayDevice.isLaptopBattery; text: UPower.displayDevice ? Math.round(UPower.displayDevice.percentage * 100) + "%" : ""; weight: Font.Normal; size: root.bare ? 13 : 11; color: root.inkDim }
 
   LazyPanel { id: panel; host: root.host; anchorItem: root.glass; open: root.panelOpen; source: "QuickPanel.qml"; onDismissed: root.panelOpen = false }
   LazyPanel { id: sky; host: root.host; anchorItem: root.glass; open: root.skyOpen; source: "WeatherPanel.qml"; onDismissed: root.skyOpen = false }

@@ -1,0 +1,39 @@
+{
+ "job": {
+  "ask": "my voice is too low",
+  "sound": {
+   "device": "usb:1234:abcd:in",
+   "kind": "headset",
+   "mode": "advanced",
+   "name": "Phones",
+   "profile": null
+  }
+ },
+ "answer": {
+  "title": "More bass",
+  "cause": "You want more weight.",
+  "did": "The bass gets fuller.",
+  "certainty": "likely",
+  "simple": [],
+  "bands": {
+   "change": false,
+   "list": []
+  },
+  "advanced": [
+   {
+    "type": "gain",
+    "field": "db",
+    "value": 12
+   }
+  ]
+ },
+ "want": {
+  "state": "plan",
+  "has": {
+   "/sound/profile/settings/0/db": 6
+  },
+  "cuts": [
+   "step"
+  ]
+ }
+}

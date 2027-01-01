@@ -52,7 +52,7 @@ fn piped(mut a: Command, input: Option<&[u8]>) -> Vec<u8> {
     })
 }
 
-/// Measured only once for each picture, by the same tools as always, so what was kept stays valid.
+/// Measured only once for each picture. The number in the name of what is kept goes up when the way of measuring changes.
 fn measure(file: &Path) -> Option<String> {
     let source = if file.extension().is_some_and(|e| e == "svg") {
         let mut c = Command::new("rsvg-convert");
@@ -64,8 +64,15 @@ fn measure(file: &Path) -> Option<String> {
     let mut c = Command::new("timeout");
     c.args(["5", "magick", "-", "-resize", "96x96", "-background", "none", "-gravity", "center", "-extent", "96x96", "miff:-"]);
     let pic = piped(c, Some(&source));
+    // A part drawn in one faint tone belongs to the picture; a shadow, which fades, does not.
     let mut c = Command::new("magick");
-    c.args(["miff:-", "-alpha", "extract", "-threshold", "50%", "-format", "%[fx:mean] %@ ", "info:"]);
+    c.args(["miff:-", "-alpha", "extract", "-depth", "8", "gray:-"]);
+    let mut tones = [0u32; 256];
+    for p in piped(c, Some(&pic)) { tones[p as usize] += 1 }
+    let faint: u32 = tones[30..=127].iter().sum();
+    let flat = faint > 280 && (30..=127).any(|i| tones[i - 1..=i + 1].iter().sum::<u32>() * 2 > faint);
+    let mut c = Command::new("magick");
+    c.args(["miff:-", "-alpha", "extract", "-threshold", if flat { "11%" } else { "50%" }, "-format", "%[fx:mean] %@ ", "info:"]);
     let shape = piped(c, Some(&pic));
     let mut c = Command::new("magick");
     c.args(["miff:-", "-write", "mpr:p", "+delete", "mpr:p", "-alpha", "off", "-colorspace", "LinearGray", "(", "mpr:p", "-alpha", "extract", "-threshold", "50%", ")", "-compose", "CopyOpacity", "-composite", "-depth", "8", "graya:-"]);
@@ -124,7 +131,7 @@ pub fn run(names: &[String]) -> i32 {
         let Some((i, (name, file))) = work.lock().ok().and_then(|mut w| w.next()) else { return };
         let Some(m) = file.as_ref().and_then(|f| f.metadata().ok()).filter(|m| m.is_file()) else { continue };
         let Some(file) = file else { continue };
-        let note = kept.join(&md5(format!("{} {}", file.display(), m.mtime()).as_bytes())[..24]);
+        let note = kept.join(&md5(format!("2 {} {}", file.display(), m.mtime()).as_bytes())[..24]);
         let text = std::fs::read_to_string(&note).ok().or_else(|| {
             let t = measure(file)?;
             let _ = std::fs::write(&note, &t);

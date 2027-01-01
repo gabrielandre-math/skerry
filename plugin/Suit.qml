@@ -16,7 +16,7 @@ Item {
   readonly property real air: plain || whole || shape || !entry ? -1 : Store.airOf(entry)
   readonly property bool full: air >= 0
 
-  Loader { anchors.fill: parent; active: suit.source !== "" && !suit.plain && !suit.whole && !suit.full && !suit.shape; sourceComponent: Plate {} }
+  Loader { anchors.fill: parent; active: suit.source !== "" && !suit.plain && !suit.whole && !suit.full && !suit.shape; sourceComponent: Plate { dark: suit.entry ? Store.darkPlate(suit.entry) : !Look.pale } }
   Loader {
     id: picture
     // A free shape is drawn a little past the square, or it would look smaller than the squares next to it.
@@ -24,8 +24,6 @@ Item {
     width: side; height: side
     x: suit.shape ? suit.width / 2 - (suit.shape[3] + suit.shape[5] / 2) * side : (suit.width - side) / 2
     y: suit.shape ? suit.height / 2 - (suit.shape[4] + suit.shape[6] / 2) * side : (suit.height - side) / 2
-    sourceComponent: suit.full ? cut : bare
+    sourceComponent: Crisp { source: suit.source; pixels: suit.pixels; trim: suit.full ? suit.air : 0; curve: suit.full ? 0.235 : 0 }
   }
-  Component { id: bare; Image { source: suit.source; sourceSize.width: suit.pixels; sourceSize.height: suit.pixels; smooth: true; mipmap: true; antialiasing: true; asynchronous: true } }
-  Component { id: cut; RoundImage { radius: width * 0.235; source: suit.source; pixels: suit.pixels; trim: suit.air } }
 }

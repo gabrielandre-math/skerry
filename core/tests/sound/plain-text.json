@@ -1,0 +1,16 @@
+{
+ "job": {
+  "ask": "grave",
+  "sound": {
+   "device": "usb:1234:abcd:out",
+   "kind": "headphones",
+   "mode": "simple",
+   "name": "Phones",
+   "profile": null
+  }
+ },
+ "answer": "sure, I raised the bass!",
+ "want": {
+  "error": "shape"
+ }
+}

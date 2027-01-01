@@ -11,6 +11,9 @@ Item {
   property bool spoken: false
   // The height there is for it: with less, fewer things show.
   property real room: 9999
+  // In the bar its things stand on a block, as in the other cards there.
+  property bool block: false
+  readonly property int edge: block ? 4 : 0
   signal wanted()
   // The conversation that came out of here is open.
   property bool open: false
@@ -42,7 +45,7 @@ Item {
     // ---- what it says
     Item {
       width: parent.width; height: voice.height + (aide.going ? 0 : 2)
-      Behavior on height { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+      Behavior on height { NumberAnimation { duration: Pace.turn; easing.type: Easing.OutCubic } }
       Beat { id: beat; visible: aide.going; on: aide.going; y: 8 }
       Label {
         id: voice
@@ -56,9 +59,9 @@ Item {
         onNextChanged: if (visible && text !== "" && text !== next) turn.restart(); else text = next
         SequentialAnimation {
           id: turn
-          NumberAnimation { target: voice; property: "opacity"; to: 0; duration: 110 }
+          NumberAnimation { target: voice; property: "opacity"; to: 0; duration: Pace.ms(110) }
           ScriptAction { script: voice.text = voice.next }
-          NumberAnimation { target: voice; property: "opacity"; to: 1; duration: 220; easing.type: Easing.OutCubic }
+          NumberAnimation { target: voice; property: "opacity"; to: 1; duration: Pace.turn; easing.type: Easing.OutCubic }
         }
       }
       MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: aide.wanted() }
@@ -67,8 +70,10 @@ Item {
     // ---- the things themselves
     ListView {
       id: list
-      width: parent.width + 20; x: -10; height: contentHeight; interactive: false; visible: count > 0 || height > 1
-      Behavior on height { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+      width: parent.width + (aide.block ? 8 : 20); x: aide.block ? -4 : -10; topMargin: aide.block ? 6 : 0; bottomMargin: topMargin; height: count > 0 ? contentHeight + 2 * topMargin : 0; interactive: false
+      Rectangle { parent: list; z: -1; anchors.fill: parent; visible: aide.block; radius: 18; color: Look.fill }
+      visible: count > 0 || height > 1
+      Behavior on height { NumberAnimation { duration: Pace.turn; easing.type: Easing.OutCubic } }
       model: ScriptModel { values: aide.shown.map(function(i) { return Services.keyOf(i) }) }
       delegate: Item {
         id: row
@@ -85,25 +90,25 @@ Item {
           onPicked: aide.pick(one)
         }
       }
-      remove: Transition { ParallelAnimation { NumberAnimation { property: "opacity"; to: 0; duration: 170 } NumberAnimation { property: "x"; to: 46; duration: 200; easing.type: Easing.InCubic } } }
-      displaced: Transition { NumberAnimation { properties: "y"; duration: 260; easing.type: Easing.OutCubic } NumberAnimation { property: "opacity"; to: 1; duration: 120 } }
-      add: Transition { NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 240 } }
+      remove: Transition { ParallelAnimation { NumberAnimation { property: "opacity"; to: 0; duration: Pace.tint } NumberAnimation { property: "x"; to: 46; duration: Pace.fade; easing.type: Easing.InCubic } } }
+      displaced: Room {}
+      add: Arrive {}
     }
     Link { visible: aide.things.length > aide.shown.length; text: aide.t("say.more").replace("%1", aide.things.length - aide.shown.length); onClicked: aide.wanted() }
 
     // ---- talking to it. With the conversation open, here is what it is at.
     Press {
-      width: parent.width; height: 36; radius: 18; base: Look.fill; activeFocusOnTab: false; onClicked: aide.wanted()
-      Label { x: 14; height: parent.height; width: parent.width - 28 - marks.width; font.pixelSize: 12; color: Look.dim; text: aide.t("say"); opacity: aide.open ? 0 : 1; Behavior on opacity { NumberAnimation { duration: 180 } } }
+      x: -aide.edge; width: parent.width + 2 * aide.edge; height: aide.block ? 40 : 36; radius: height / 2; base: Look.fill; onClicked: aide.wanted()
+      Label { x: 14; height: parent.height; width: parent.width - 28 - marks.width; font.pixelSize: 12; color: Look.dim; text: aide.t("say"); opacity: aide.open ? 0 : 1; Behavior on opacity { NumberAnimation { duration: Pace.fade } } }
       Row {
         id: marks
-        opacity: aide.open ? 0 : 1; Behavior on opacity { NumberAnimation { duration: 180 } }
+        opacity: aide.open ? 0 : 1; Behavior on opacity { NumberAnimation { duration: Pace.fade } }
         anchors.right: parent.right; anchors.rightMargin: 12; anchors.verticalCenter: parent.verticalCenter; spacing: 7
         Repeater { model: Services.links.filter(function(l, i, all) { return l.state === "on" && Services.conf.links[l.key + " " + l.id] && all.findIndex(function(o) { return o.id === l.id && Services.conf.links[o.key + " " + o.id] }) === i }).slice(0, 5); ServiceMark { required property var modelData; service: modelData.id; size: 14 } }
       }
       Item {
         anchors.fill: parent; anchors.leftMargin: 14; anchors.rightMargin: 14
-        opacity: aide.open ? 1 : 0; visible: opacity > 0; Behavior on opacity { NumberAnimation { duration: 180 } }
+        opacity: aide.open ? 1 : 0; visible: opacity > 0; Behavior on opacity { NumberAnimation { duration: Pace.fade } }
         readonly property bool busy: Services.task !== ""
         Label { id: now; height: parent.height; width: parent.width - (parent.busy ? 34 : ok.visible ? 24 : 0); font.pixelSize: 12; text: parent.busy ? Services.task : Services.last ? Services.last.ask : aide.t("there"); color: parent.busy ? Look.text : Look.dim }
         Beat { visible: parent.busy && aide.open; on: visible; anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter }

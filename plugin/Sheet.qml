@@ -32,7 +32,8 @@ PanelWindow {
   readonly property string dock: bar ? bar.position : "bottom"
   readonly property bool atBottom: dock !== "top"
   // The edge what was clicked lives on, when it is not a bar lying down.
-  readonly property string side: guest ? "left" : edge || (dock === "left" || dock === "right" ? dock : "")
+  property bool inner: false
+  readonly property string side: guest ? (inner ? "right" : "left") : edge || (dock === "left" || dock === "right" ? dock : "")
   readonly property real barHeight: bar && (dock === "top" || dock === "bottom") ? bar.barSize : 0
   readonly property real strip: edge === "top" || edge === "bottom" ? (edge === "top" ? Store.band : Look.islandHeight + Look.sideMargin) : 0
   readonly property real roomHeight: (screen ? screen.height : 1080) - barHeight - strip - margin * 2
@@ -48,7 +49,7 @@ PanelWindow {
     var w = panelWidth, h = Math.min(panelHeight, roomHeight)
     if (side === "left" || side === "right") {
       var top = Math.max(margin + (guest ? strip : 0), Math.min(from.y + from.height / 2 - h / 2, height - barHeight - margin / 2 - h))
-      return Qt.rect(Math.round(side === "right" ? from.x - margin - w : (guest ? Math.max(from.x + from.width, Store.shore) : from.x + from.width) + margin), Math.round(top), w, h)
+      return Qt.rect(Math.round(side === "right" ? (guest ? Math.min(from.x, Store.shore) : from.x) - margin - w : (guest ? Math.max(from.x + from.width, Store.shore) : from.x + from.width) + margin), Math.round(top), w, h)
     }
     var x = Math.max(margin, Math.min(from.x + from.width / 2 - w / 2, width - w - margin))
     if (edge) return Qt.rect(Math.round(x), Math.round(edge === "top" ? from.y + from.height + margin : from.y - margin - h), w, h)
@@ -61,25 +62,32 @@ PanelWindow {
     guest = Store.inviting; Store.inviting = null
     if (guest) {
       var g = Store.rectOf(guest)
-      if (g.width > 0) { Store.visiting = guest; from = g; heart = Qt.point(g.x + g.width / 2, g.y + g.height / 2); return }
+      if (g.width > 0) { Store.visiting = guest; inner = g.x + g.width / 2 > (screen ? screen.width : width) * 0.6; from = g; heart = Qt.point(g.x + g.width / 2, g.y + g.height / 2); return }
       guest = null
     }
-    var win = anchorItem ? anchorItem.QsWindow.window : null
-    if (!win) return
-    var p = anchorItem.mapToItem(win.contentItem, Qt.rect(0, 0, anchorItem.width, anchorItem.height))
+    if (!anchorItem || !anchorItem.QsWindow.window) return
+    var p = spot(anchorItem, 0, 0), part = seed && seed.width > 0 ? seed : anchorItem
+    from = Qt.rect(p.x, p.y, anchorItem.width, anchorItem.height)
+    heart = spot(part, part.width / 2, part.height / 2)
+  }
+  // Where a point of something in the bar is on the screen, which this window covers from corner to corner.
+  function spot(item, x, y) {
+    var win = item.QsWindow.window, p = item.mapToItem(win.contentItem, x, y)
     var tall = screen ? screen.height : height, wide = screen ? screen.width : width
     // The island beside the dock keeps clear of it; the dock's own window is flush with the screen.
     var kept = function(where) { return edge && !Look.prefs.hide && dock === where && bar ? bar.barSize : 0 }
-    var top = side === "bottom" || !side && atBottom ? tall - kept("bottom") - win.height : kept("top")
-    var left = side === "right" ? wide - kept("right") - win.width : kept("left")
-    from = Qt.rect(p.x + left, top + p.y, p.width, p.height)
-    var part = seed && seed.width > 0 ? seed : anchorItem, c = part.mapToItem(win.contentItem, part.width / 2, part.height / 2)
-    heart = Qt.point(c.x + left, top + c.y)
+    return Qt.point(p.x + (side === "right" ? wide - kept("right") - win.width : kept("left")), p.y + (side === "bottom" || !side && atBottom ? tall - kept("bottom") - win.height : kept("top")))
   }
+  // The press that opened it is still down, and goes on to what is in here. A window that asks for the keyboard is handed
+  // the pointer too, and every button is let go for it: that would cut the gesture in two, so it waits for the button.
+  property bool held: false
+  onHeldChanged: if (!held && open) { primed = false; prime.restart() }
   // 0 to 1 for the piece number n: they arrive one after the other, and leave together with the panel.
   property real wave: 1
-  readonly property real span: 300
-  function due(n) { var x = Math.max(0, Math.min(1, (wave * span - n * 21) / 180)); return 1 - Math.pow(1 - x, 3) }
+  // A menu is asked for all day: the same arrival, in less time.
+  property bool brisk: false
+  readonly property real span: brisk ? 180 : 300
+  function due(n) { var x = Math.max(0, Math.min(1, (wave * span - n * (brisk ? 11 : 21)) / (brisk ? 90 : 180))); return 1 - Math.pow(1 - x, 3) }
   NumberAnimation { id: waving; target: sheet; property: "wave"; from: 0; to: 1; duration: sheet.span / Look.prefs.speed }
   // Columns whose blocks rise into place one after the other.
   property list<Item> cascades
@@ -98,7 +106,7 @@ PanelWindow {
     property int seen: 0
     running: sheet.open && !sheet.away
     onRunningChanged: seen = 0
-    onTriggered: if (++seen > 14 || (seen > 1 && sheet.backingWindowVisible)) sheet.go()
+    onTriggered: if (++seen > 14 || sheet.backingWindowVisible) sheet.go()
   }
 
   onOpenChanged: {
@@ -122,13 +130,13 @@ PanelWindow {
   WlrLayershell.layer: WlrLayer.Overlay
   // Exclusive only long enough to take the keyboard; held, it would also
   // keep the pointer from every other monitor.
-  WlrLayershell.keyboardFocus: !open || !modal ? WlrKeyboardFocus.None : primed ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.Exclusive
+  WlrLayershell.keyboardFocus: !open || !modal || held ? WlrKeyboardFocus.None : primed ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.Exclusive
   readonly property var spots: { var s = screen ? Store.lands[screen.name] : null; return ["dock", "side", "middle"].map(function(n) { return s && s[n] || Qt.rect(0, 0, 0, 0) }) }
   component Hole: Region { property rect box; intersection: Intersection.Subtract; x: sheet.modal ? box.x : 0; y: sheet.modal ? box.y : 0; width: sheet.modal ? box.width : 0; height: sheet.modal ? box.height : 0 }
   mask: Region { item: !sheet.open ? null : sheet.modal ? everything : card; Hole { box: sheet.spots[0] } Hole { box: sheet.spots[1] } Hole { box: sheet.spots[2] } }
   // A click anywhere else closes it, on the other monitors too.
   HyprlandFocusGrab {
-    active: sheet.open && sheet.modal && sheet.primed
+    active: sheet.open && sheet.modal && sheet.primed && !sheet.held
     // The dock comes in a moment later: a grab that starts with both may hand the keyboard to the dock, and then nothing
     // typed reaches the search while the pointer rests on the button that opened it.
     windows: sheet.joined ? [sheet].concat(sheet.near) : [sheet]
@@ -144,11 +152,11 @@ PanelWindow {
   Timer { id: join; interval: 90; onTriggered: sheet.joined = true }
   Timer { id: fresh; interval: 700 }
   // Exclusive until the keyboard is really here: a window that takes long to come up used to let go before it had it.
-  Timer { id: prime; property int tries: 0; interval: 60; repeat: true; onRunningChanged: tries = 0; onTriggered: if ((++tries > 1 && here.Window.active) || tries > 25) { stop(); sheet.primed = true } }
+  Timer { id: prime; property int tries: 0; interval: 60; repeat: true; onRunningChanged: tries = 0; onTriggered: if (sheet.held) tries = 0; else if ((++tries > 1 && here.Window.active) || tries > 25) { stop(); sheet.primed = true } }
   Item { id: here }
-  Spring { id: grow; target: sheet.away ? 1 : 0; frequency: sheet.open ? 17 : 21; damping: sheet.open ? 0.77 : 0.97 }
+  Spring { id: grow; target: sheet.away ? 1 : 0; kind: !sheet.open ? Pace.close : sheet.brisk ? Pace.quick : Pace.open }
   // Seen before it is big, gone before it is small.
-  Spring { id: mist; target: sheet.away ? 1 : 0; frequency: sheet.open ? 40 : 25; damping: 0.98 }
+  Spring { id: mist; target: sheet.away ? 1 : 0; kind: sheet.open ? Pace.swap : Pace.close }
 
   Item {
     id: everything
@@ -163,8 +171,12 @@ PanelWindow {
     width: Math.max(1, sheet.to.width * sheet.size)
     height: Math.max(1, sheet.to.height * sheet.size)
     // Under a third the blur behind is gone and only a ghost is left: out quickly.
-    opacity: { var m = Math.max(0, Math.min(1, mist.value)); return m < 0.34 ? m * m / 0.34 : m }
+    // While it opens it is there from the very first frame, so that whoever asked sees at once that it was heard.
+    opacity: { var m = Math.max(0, Math.min(1, mist.value)); return sheet.open && !sheet.loose ? Math.max(0.34, m) : m < 0.34 ? m * m / 0.34 : m }
     HoverHandler { id: hover }
+    Tips {}
+    // Whatever inside has the keyboard, an Esc that nothing took closes the panel.
+    Keys.onEscapePressed: sheet.dismissed()
 
     Glass {
       anchors.fill: parent
@@ -207,6 +219,7 @@ PanelWindow {
         contentWidth: width; contentHeight: holder.height
         interactive: contentHeight > height + 0.5; clip: interactive
         boundsBehavior: Flickable.StopAtBounds
+        Reel { flick: scroll }
         Item {
           id: holder
           width: sheet.panelWidth

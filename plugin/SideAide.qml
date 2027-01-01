@@ -26,10 +26,10 @@ SideIsland {
     Rectangle {
       visible: scale > 0.02; x: parent.width - 6; y: -1; width: 8; height: 8; radius: 4; color: Services.waiting ? Look.warn : Look.accent
       scale: come.value
-      Spring { id: come; target: Services.fresh > 0 || Services.waiting > 0 ? 1 : 0; frequency: 16; damping: 0.55 }
+      Spring { id: come; target: Services.fresh > 0 || Services.waiting > 0 ? 1 : 0; kind: Pace.pop }
     }
   }
-  Label { visible: root.flat && root.away && root.host.screen.width > 1500; width: Math.min(150, implicitWidth); font.pixelSize: 12; color: root.ink; text: Services.task }
+  Shift { visible: root.flat && root.away && root.host.screen.width > 1500; width: Math.min(150, implicitWidth); font.pixelSize: 12; color: root.ink; text: Services.task }
   Beat { visible: root.away; on: root.away; spacing: root.flat ? 4 : 3 }
-  Glyph { visible: root.done; text: "󰄬"; font.pixelSize: 14; color: Look.accent }
+  Pop { visible: root.done; greets: true; text: "󰄬"; font.pixelSize: 14; color: Look.accent }
 }

@@ -1,23 +1,36 @@
 // One small program behind the islands. Each subcommand does one job and leaves, except `load` and `guard`.
+mod going;
+mod devices;
 mod accent;
+mod tuner;
 mod assistant;
+mod folders;
+mod audio;
 mod finder;
 mod shapes;
 mod load;
 mod connector;
+mod controls;
 mod colors;
+mod day;
 mod end;
 mod team;
 mod figure;
+mod gadgets;
+mod graph;
 mod gtk;
 mod guard;
 mod history;
 mod command;
+mod lights;
 mod machine;
 mod level;
 mod nvml;
 mod files;
+mod profile;
 mod preview;
+mod programs;
+mod hearing;
 mod repair;
 mod sentinel;
 mod sound;
@@ -32,24 +45,31 @@ fn main() {
     }
     let rest = words.get(1..).unwrap_or(&[]);
     let code = match words.first().map(String::as_str) {
+        Some("devices") => devices::run(rest),
+        Some("gadgets") => gadgets::run(rest),
         Some("load") => load::run(),
         Some("end") => end::run(rest),
+        Some("folders") => folders::run(&args[1..]),
         Some("files") => files::run(&args[1..]),
         Some("colors") => colors::run(rest),
         Some("accent") => accent::run(rest),
         Some("shapes") => shapes::run(rest),
         Some("preview") => preview::run(rest),
         Some("gtk") => gtk::run(),
+        Some("wear") => programs::wear(&words[1..].iter().map(String::as_str).collect::<Vec<_>>()),
         Some("lighten") => level::lighten(rest),
+        Some("lights") => lights::run(rest),
         Some("machine") => machine::run(),
         Some("sound") => sound::run(rest),
         Some("skerry") => command::run(rest),
         Some("guard") => guard::run(rest),
         Some("repair") => repair::run(rest),
+        Some("audio") => audio::run(rest),
         Some("team") => team::run(rest),
         Some("sentinel") => sentinel::run(rest),
+        Some("day") => day::run(&rest.iter().map(String::as_str).collect::<Vec<_>>()),
         _ => {
-            eprintln!("usage: skerry-core load | end [--force] pid:start... | files <action> ... | colors auto|exact|monitor | accent <picture> [light] | shapes <icon>... | guard | team ... | sentinel ... | repair ... | preview ... | gtk | machine | lighten <video> <picture> | skerry ...");
+            eprintln!("usage: skerry-core load | end [--force] pid:start... | files <action>|live ... | folders [size|trash|find|children|list|card|programs|disks|mount|unmount|eject] ... | colors auto|exact|monitor | accent <picture> [light] | shapes <icon>... | guard | team ... | sentinel ... | day ... | repair ... | preview ... | gtk | wear <program>... | gadgets | devices | lights ... | machine | audio ... | lighten <video> <picture> | skerry ...");
             2
         }
     };

@@ -66,8 +66,8 @@ PanelWindow {
       if (ready || org.waited > 18) org.away = true
     }
   }
-  Spring { id: grow; target: org.open && !org.quick && org.away ? 1 : 0; frequency: org.open ? 17 : 21; damping: org.open ? 0.9 : 0.97 }
-  Spring { id: slip; target: org.open && (org.quick || org.away || value > 0.5) ? 1 : 0; frequency: org.open ? 19 : 21; damping: org.open ? 0.82 : 0.97 }
+  Spring { id: grow; target: org.open && !org.quick && org.away ? 1 : 0; kind: org.open ? Pace.unfold : Pace.close }
+  Spring { id: slip; target: org.open && (org.quick || org.away || value > 0.5) ? 1 : 0; kind: org.open ? Pace.open : Pace.close }
   onOpenChanged: {
     if (open) { quick = Store.hurried; was = null; turn = -1; layout = ""; if (quick) tidy(); else begin() }
     else { away = false; soon.stop() }
@@ -224,6 +224,8 @@ PanelWindow {
 
   // A picture in the hand.
   property var pulled: null
+  // Given back with the button still down.
+  property bool spent: false
   property point hand: Qt.point(0, 0)
   function over(item) { if (!pulled || !item) return false; var p = item.mapFromItem(keys, hand.x, hand.y); return p.x >= 0 && p.y >= 0 && p.x < item.width && p.y < item.height }
   function drop() {
@@ -238,20 +240,22 @@ PanelWindow {
 
   Item {
     id: keys
-    anchors.fill: parent; focus: true
+    // Tab goes along the windows, then along the workspaces and the choices under them, and back here.
+    anchors.fill: parent; focus: true; activeFocusOnTab: true
     Keys.onPressed: function(e) {
       e.accepted = true
-      if (e.key === Qt.Key_Escape) { if (org.layout) org.layout = ""; else org.dismissed() }
+      if (e.key === Qt.Key_Escape) { if (org.pulled) { org.spent = true; org.pulled = null } else if (org.layout) org.layout = ""; else org.dismissed() }
       else if (e.key === Qt.Key_Left) org.step(-1, 0)
       else if (e.key === Qt.Key_Right) org.step(1, 0)
       else if (e.key === Qt.Key_Up) org.step(0, -1)
       else if (e.key === Qt.Key_Down) org.step(0, 1)
-      else if (e.key === Qt.Key_Tab && org.wins.length) org.at = (org.at + 1) % org.wins.length
+      else if (e.key === Qt.Key_Tab) { if (org.at < org.wins.length - 1) org.at++; else { org.at = 0; var n = keys.nextItemInFocusChain(true); if (n && n !== keys) n.forceActiveFocus(Qt.TabFocusReason) } }
       else if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter) { if (org.layout) org.lay(org.layout); else org.pick(org.at) }
       else if (e.key === Qt.Key_Delete && org.wins[org.at]) org.wins[org.at].wayland.close()
       else if (e.key >= Qt.Key_1 && e.key < Qt.Key_1 + org.layouts.length) { var id = org.layouts[e.key - Qt.Key_1].id; if (org.layout === id) org.lay(id); else org.layout = id }
     }
     MouseArea { anchors.fill: parent; onClicked: org.dismissed() }
+    Tips {}
 
     // The wallpaper hides the real windows while their pictures fly over it.
     Item {
@@ -268,7 +272,7 @@ PanelWindow {
       x: r.x; y: r.y; width: r.width; height: r.height; radius: 18
       color: Qt.rgba(1, 1, 1, 0.06); border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.16)
       opacity: org.chosen && org.open ? org.t : 0; visible: opacity > 0.01
-      Behavior on opacity { NumberAnimation { duration: 160 } }
+      Behavior on opacity { NumberAnimation { duration: Pace.fade } }
     }
 
     Repeater {
@@ -284,16 +288,17 @@ PanelWindow {
         readonly property bool out: org.chosen !== null && zone < 0
         readonly property rect goal: zone >= 0 ? org.shrunk(org.real(org.chosen.zones[zone])) : org.spread[index] || home
         readonly property bool held: org.pulled === modelData
-        readonly property bool here: org.at === index && !org.chosen && !org.pulled
-        Spring { id: gx; target: card.goal.x; frequency: 20; damping: 0.84; rest: 0.1 }
-        Spring { id: gy; target: card.goal.y; frequency: 20; damping: 0.84; rest: 0.1 }
-        Spring { id: gw; target: card.goal.width; frequency: 20; damping: 0.9; rest: 0.1 }
-        Spring { id: gh; target: card.goal.height; frequency: 20; damping: 0.9; rest: 0.1 }
+        // One ring at a time: with the keyboard on the strip above, only the pointer marks a window.
+        readonly property bool here: org.at === index && !org.chosen && !org.pulled && (keys.focus || touch.containsMouse)
+        Spring { id: gx; target: card.goal.x; kind: Pace.open; rest: 0.1 }
+        Spring { id: gy; target: card.goal.y; kind: Pace.open; rest: 0.1 }
+        Spring { id: gw; target: card.goal.width; kind: Pace.unfold; rest: 0.1 }
+        Spring { id: gh; target: card.goal.height; kind: Pace.unfold; rest: 0.1 }
         Component.onCompleted: if (!org.settled) snap()
         onGoalChanged: if (!org.settled) snap()
         function snap() { gx.jump(goal.x); gy.jump(goal.y); gw.jump(goal.width); gh.jump(goal.height) }
         // In the hand it shrinks around the point it was taken by.
-        Spring { id: lift; target: card.held ? 1 : 0; frequency: 22; damping: 0.8 }
+        Spring { id: lift; target: card.held ? 1 : 0; kind: Pace.move }
         property point took: Qt.point(0.5, 0.5)
         property point last: Qt.point(0, 0)
         readonly property real small: 1 - lift.value * (1 - Math.min(1, 170 / Math.max(1, gw.value)))
@@ -305,11 +310,11 @@ PanelWindow {
         // Pictures have no glass, so they trade places with the real windows little by little.
         opacity: Math.max(0, Math.min(1, org.t * 7)) * (1 - leave) * (1 - 0.28 * lift.value)
         property real leave: out ? 1 : 0
-        Behavior on leave { NumberAnimation { duration: 150 } }
+        Behavior on leave { NumberAnimation { duration: Pace.still(150) } }
         transform: Scale { origin.x: card.took.x * card.width; origin.y: card.took.y * card.height; xScale: card.small; yScale: card.small }
         readonly property real fold: home.width > 0 ? width / home.width : 1
         readonly property real corner: 20 * Math.max(0.5, Math.min(1, fold)) * (org.info(modelData).fullscreen ? org.t : 1)
-        Rectangle { anchors.fill: parent; anchors.margins: -5; radius: card.corner + 5; color: "transparent"; border.width: 3; border.color: Look.accent; opacity: card.here ? Math.max(0, org.t * 2 - 1) : 0; Behavior on opacity { NumberAnimation { duration: 120 } } }
+        Rectangle { anchors.fill: parent; anchors.margins: -5; radius: card.corner + 5; color: "transparent"; border.width: 3; border.color: Look.accent; opacity: card.here ? Math.max(0, org.t * 2 - 1) : 0; Behavior on opacity { NumberAnimation { duration: Pace.tint } } }
         Rectangle { anchors.fill: parent; radius: card.corner; color: Look.solid; layer.enabled: true; layer.effect: MultiEffect { shadowEnabled: true; shadowColor: "#000000"; shadowOpacity: 0.42; shadowBlur: 1; blurMax: 40; shadowVerticalOffset: 10 } }
         ClippingRectangle {
           id: face
@@ -334,14 +339,14 @@ PanelWindow {
           anchors.fill: parent; hoverEnabled: true; acceptedButtons: Qt.LeftButton | Qt.MiddleButton; cursorShape: card.held ? Qt.ClosedHandCursor : Qt.PointingHandCursor
           property point from: Qt.point(0, 0)
           onContainsMouseChanged: if (containsMouse && !org.pulled) org.at = card.index
-          onPressed: function(e) { from = Qt.point(e.x, e.y) }
+          onPressed: function(e) { org.spent = false; from = Qt.point(e.x, e.y) }
           onPositionChanged: function(e) {
-            if (!(pressedButtons & Qt.LeftButton)) return
+            if (!(pressedButtons & Qt.LeftButton) || org.spent) return
             var p = mapToItem(keys, e.x, e.y)
             if (!card.held) { if (Math.abs(e.x - from.x) + Math.abs(e.y - from.y) < 10) return; card.took = Qt.point(from.x / card.width, from.y / card.height); org.layout = ""; org.pulled = card.modelData }
             card.last = p; org.hand = p
           }
-          onReleased: function(e) { if (card.held) org.drop(); else if (e.button === Qt.MiddleButton) card.modelData.wayland.close(); else if (containsMouse) org.pick(card.index) }
+          onReleased: function(e) { if (org.spent) return; if (card.held) org.drop(); else if (e.button === Qt.MiddleButton) card.modelData.wayland.close(); else if (containsMouse) org.pick(card.index) }
           onCanceled: org.pulled = null
         }
         // Its name under it.
@@ -354,9 +359,9 @@ PanelWindow {
           Label { id: name; x: 27; width: Math.min(implicitWidth, label.width - 28); height: 26; text: card.modelData.title || Store.nameOf(card.modelData.wayland ? card.modelData.wayland.appId : ""); color: "#ffffff"; font.pixelSize: 12; font.weight: card.here ? Font.DemiBold : Font.Normal; style: Text.Raised; styleColor: Qt.rgba(0, 0, 0, 0.5) }
         }
         Press {
-          x: -9; y: -9; width: 26; height: 26; radius: 13; base: Look.solid; hover: Look.solid; activeFocusOnTab: false
+          tip: "close"; x: -9; y: -9; width: 26; height: 26; radius: 13; base: Look.solid; hover: Look.solid; activeFocusOnTab: false
           visible: opacity > 0.01; opacity: card.here && !org.pulled && (touch.containsMouse || hovered) ? Math.max(0, org.t * 2 - 1) : 0
-          Behavior on opacity { NumberAnimation { duration: 120 } }
+          Behavior on opacity { NumberAnimation { duration: Pace.tint } }
           onClicked: card.modelData.wayland.close()
           Rectangle { anchors.fill: parent; radius: 13; color: "transparent"; border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.24) }
           Glyph { anchors.fill: parent; text: "󰅖"; font.pixelSize: 13 }
@@ -376,15 +381,28 @@ PanelWindow {
         Item {
           id: one
           required property var modelData
+          required property int index
           readonly property var ws: { var all = Hyprland.workspaces.values; for (var i = 0; i < all.length; i++) if (all[i].id === modelData.id) return all[i]; return null }
           readonly property bool current: !!org.space && org.space.id === modelData.id
           readonly property real k: org.chip / org.height
           readonly property bool aimed: org.pulled !== null && !current && org.over(one)
           function take(h) { Hyprland.dispatch("hl.dsp.window.move({ workspace = \"" + modelData.key + "\", follow = false, window = \"address:0x" + h.address.replace(/^0x/, "") + "\" })"); again.restart() }
           width: Math.round(org.width * k); height: org.chip + 22
-          scale: puff.value
-          Spring { id: puff; target: one.aimed ? 1.09 : 1; frequency: 26; damping: 0.7 }
-          Rectangle { anchors.fill: pane; anchors.margins: -4; radius: 14; color: "transparent"; border.width: 2.5; border.color: one.aimed ? Look.accent : "#ffffff"; opacity: one.current || one.aimed ? 1 : 0; Behavior on opacity { NumberAnimation { duration: 140 } } }
+          scale: puff.value * sink.value
+          Give { id: sink; touch: chipTouch }
+          activeFocusOnTab: org.open
+          function go() { if (!current) Hyprland.dispatch("hl.dsp.focus({ workspace = \"" + modelData.key + "\" })"); org.dismissed() }
+          // The arrows go along the strip; what is not for it goes on to the windows.
+          Keys.onPressed: function(e) {
+            var by = e.key === Qt.Key_Right ? 1 : e.key === Qt.Key_Left ? -1 : 0
+            if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space) { if (!e.isAutoRepeat) go() }
+            else if (by) { var to = chips.itemAt(index + by); if (to) to.forceActiveFocus(Qt.TabFocusReason) }
+            else return
+            e.accepted = true
+          }
+          Halo { on: one.activeFocus; anchors.fill: pane; gap: 7; radius: 10 }
+          Spring { id: puff; target: one.aimed ? 1.09 : 1; kind: Pace.move }
+          Rectangle { anchors.fill: pane; anchors.margins: -4; radius: 14; color: "transparent"; border.width: 2.5; border.color: one.aimed ? Look.accent : "#ffffff"; opacity: one.current || one.aimed ? 1 : 0; Behavior on opacity { NumberAnimation { duration: Pace.fade } } }
           ClippingRectangle {
             id: pane
             width: parent.width; height: org.chip; radius: 10; color: "#101014"
@@ -399,10 +417,10 @@ PanelWindow {
                 ScreencopyView { y: org.crown(bit.modelData) * one.k; width: parent.width; height: parent.height - y; captureSource: bit.modelData.wayland; live: false; constraintSize: Qt.size(width, height) }
               }
             }
-            Rectangle { anchors.fill: parent; radius: 10; color: chipTouch.containsMouse && !one.current ? Qt.rgba(1, 1, 1, 0.12) : "transparent"; border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.2); Behavior on color { ColorAnimation { duration: 120 } } }
+            Rectangle { anchors.fill: parent; radius: 10; color: chipTouch.containsPress ? Qt.rgba(0, 0, 0, 0.16) : chipTouch.containsMouse && !one.current ? Qt.rgba(1, 1, 1, 0.12) : "transparent"; border.width: 1; border.color: Qt.rgba(1, 1, 1, 0.2); Behavior on color { ColorAnimation { duration: Pace.tint } } }
           }
           Label { anchors.horizontalCenter: parent.horizontalCenter; y: org.chip + 5; height: 18; text: one.modelData.name; color: "#ffffff"; opacity: one.current ? 1 : 0.75; font.pixelSize: 12; font.weight: one.current ? Font.DemiBold : Font.Normal }
-          MouseArea { id: chipTouch; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: { if (!one.current) Hyprland.dispatch("hl.dsp.focus({ workspace = \"" + one.modelData.key + "\" })"); org.dismissed() } }
+          MouseArea { id: chipTouch; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: one.go() }
         }
       }
     }
@@ -433,8 +451,20 @@ PanelWindow {
               var p = board.mapFromItem(keys, org.hand.x, org.hand.y)
               return modelData.zones.findIndex(function(z) { return p.x >= z[0] * board.width && p.x < (z[0] + z[2]) * board.width && p.y >= z[1] * board.height && p.y < (z[1] + z[3]) * board.height })
             }
-            width: 88; height: 72
-            Rectangle { anchors.fill: parent; radius: 16; color: tile.on || tileTouch.containsMouse ? Look.fillHover : "transparent"; Behavior on color { ColorAnimation { duration: 120 } } }
+            width: 88; height: 72; scale: tileSink.value
+            Give { id: tileSink; touch: tileTouch }
+            // With the keyboard it does what the pointer over it does: it is tried on the windows before it is chosen.
+            activeFocusOnTab: org.open && !org.quick
+            onActiveFocusChanged: if (org.open && !org.quick && !landing.running) { if (activeFocus) org.layout = modelData.id; else if (org.layout === modelData.id) org.layout = "" }
+            Keys.onPressed: function(e) {
+              var by = e.key === Qt.Key_Right ? 1 : e.key === Qt.Key_Left ? -1 : 0
+              if (e.key === Qt.Key_Return || e.key === Qt.Key_Enter || e.key === Qt.Key_Space) { if (!e.isAutoRepeat) org.lay(org.layout || modelData.id) }
+              else if (by) { var to = tiles.itemAt(index + by); if (to) to.forceActiveFocus(Qt.TabFocusReason) }
+              else return
+              e.accepted = true
+            }
+            Halo { on: tile.activeFocus; anchors.fill: parent; gap: 0; radius: 16 }
+            Rectangle { anchors.fill: parent; radius: 16; color: tile.on || tileTouch.containsMouse ? Look.fillHover : "transparent"; Behavior on color { ColorAnimation { duration: Pace.tint } } }
             Item {
               id: board
               x: 14; y: 8; width: 60; height: 36
@@ -445,7 +475,7 @@ PanelWindow {
                   required property int index
                   x: modelData[0] * board.width + 1; y: modelData[1] * board.height + 1; width: modelData[2] * board.width - 2; height: modelData[3] * board.height - 2; radius: 4
                   color: tile.cell === index ? Look.accent : tile.on || tileTouch.containsMouse ? Qt.alpha(Look.accent, index === 0 ? 0.95 : 0.6) : Qt.alpha(Look.text, index === 0 ? 0.5 : 0.3)
-                  Behavior on color { ColorAnimation { duration: 120 } }
+                  Behavior on color { ColorAnimation { duration: Pace.tint } }
                 }
               }
             }
@@ -458,8 +488,9 @@ PanelWindow {
           Item {
             id: extra
             required property var modelData
-            width: 88; height: 72
-            Rectangle { anchors.fill: parent; radius: 16; color: extraTouch.containsMouse ? Look.fillHover : "transparent"; Behavior on color { ColorAnimation { duration: 120 } } }
+            width: 88; height: 72; scale: extraSink.value
+            Give { id: extraSink; touch: extraTouch }
+            Rectangle { anchors.fill: parent; radius: 16; color: extraTouch.containsMouse ? Look.fillHover : "transparent"; Behavior on color { ColorAnimation { duration: Pace.tint } } }
             Glyph { x: 14; y: 8; width: 60; height: 36; text: extra.modelData[0]; font.pixelSize: 22; color: extraTouch.containsMouse ? Look.accent : Qt.alpha(Look.text, 0.65) }
             Label { anchors.horizontalCenter: parent.horizontalCenter; y: 49; height: 18; text: Store.t(extra.modelData[1]); font.pixelSize: 11; color: extraTouch.containsMouse ? Look.text : Look.dim }
             MouseArea { id: extraTouch; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: if (extra.modelData[1] === "org.back") org.undo(); else org.begin() }

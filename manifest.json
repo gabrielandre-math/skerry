@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "io.github.gabrielandre-math.skerry",
   "name": "Skerry",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "author": "Gabriel Andre",
   "license": "MIT",
   "description": "A glass dock and an information group for the bar, with live panels, window previews and a window organizer",

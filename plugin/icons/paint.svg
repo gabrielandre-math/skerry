@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160">
+  <defs>
+    <linearGradient id="base" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="0.5" stop-color="#f6efe4"/><stop offset="1" stop-color="#ecdcc4"/></linearGradient>
+    <radialGradient id="light" cx=".5" cy="0" r=".9"><stop offset="0" stop-color="#fff" stop-opacity=".3"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".6"/><stop offset=".45" stop-color="#fff" stop-opacity=".08"/><stop offset="1" stop-color="#fff" stop-opacity=".22"/></linearGradient>
+    <linearGradient id="white" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e4ebf5"/></linearGradient><linearGradient id="trace" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ff5d5d"/><stop offset="0.5" stop-color="#ffb13d"/><stop offset="1" stop-color="#35b6ff"/></linearGradient><linearGradient id="wood" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff8d4d"/><stop offset="1" stop-color="#d9532c"/></linearGradient>
+  </defs>
+  <rect x="10" y="10" width="140" height="140" rx="33" fill="url(#base)"/>
+  <rect x="10" y="10" width="140" height="140" rx="33" fill="url(#light)"/>
+  <path d="M32 113c13-25 29 9 44-9s22-7 27-1" fill="none" stroke="url(#trace)" stroke-width="15" stroke-linecap="round"/>
+  <path d="M70 90L117 36a8.500 8.500 0 0 1 12.500 11.500L79 99z" fill="#000" fill-opacity=".14" transform="translate(2 4)"/>
+  <path d="M84 75L117 36a8.500 8.500 0 0 1 12.500 11.500L93 84.500z" fill="url(#wood)"/><path d="M76 83.500l8.500-9 9.500 9-9 9z" fill="#c8d0dc"/>
+  <path d="M76 83.500l9 9c-3 9-12 14-25 13 6-5 5-17 16-22z" fill="#3a2b57"/>
+  <rect x="10.8" y="10.8" width="138.4" height="138.4" rx="32.2" fill="none" stroke="url(#rim)" stroke-width="1.6"/><rect x="10.8" y="10.8" width="138.4" height="138.4" rx="32.2" fill="none" stroke="#1b2740" stroke-opacity=".16" stroke-width="1.6"/>
+</svg>

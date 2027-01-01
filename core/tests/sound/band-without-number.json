@@ -1,0 +1,34 @@
+{
+ "job": {
+  "ask": "grave",
+  "sound": {
+   "device": "usb:1234:abcd:out",
+   "kind": "headphones",
+   "mode": "advanced",
+   "name": "Phones",
+   "profile": null
+  }
+ },
+ "answer": {
+  "title": "More bass",
+  "cause": "You want more weight.",
+  "did": "The bass gets fuller.",
+  "certainty": "likely",
+  "simple": [],
+  "bands": {
+   "change": true,
+   "list": [
+    {
+     "shape": "peak",
+     "hz": null,
+     "db": 3,
+     "q": 1
+    }
+   ]
+  },
+  "advanced": []
+ },
+ "want": {
+  "error": "number"
+ }
+}

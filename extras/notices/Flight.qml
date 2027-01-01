@@ -35,7 +35,7 @@ PanelWindow {
   }
   readonly property real fit: photo.implicitWidth > 0 ? Math.min(1 / (screen ? screen.devicePixelRatio || 1 : 1), width * 0.62 / photo.implicitWidth, height * 0.62 / photo.implicitHeight) : 0
   readonly property real t: way.value
-  Spring { id: way; target: 1; frequency: 7.2; damping: 0.92; onValueChanged: if (air.flying && value > 0.97) Qt.callLater(air.finish) }
+  Spring { id: way; target: 1; kind: Pace.drift; onValueChanged: if (air.flying && value > 0.97) Qt.callLater(air.finish) }
 
   Item {
     id: card

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160">
+  <defs>
+    <linearGradient id="base" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="0.5" stop-color="#eef2f7"/><stop offset="1" stop-color="#d3dbe6"/></linearGradient>
+    <radialGradient id="light" cx=".5" cy="0" r=".9"><stop offset="0" stop-color="#fff" stop-opacity=".3"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".6"/><stop offset=".45" stop-color="#fff" stop-opacity=".08"/><stop offset="1" stop-color="#fff" stop-opacity=".22"/></linearGradient>
+    <linearGradient id="white" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e4ebf5"/></linearGradient><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3f9df5"/><stop offset="1" stop-color="#8fd6ff"/></linearGradient><linearGradient id="hill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#54d08c"/><stop offset="1" stop-color="#1f9d6c"/></linearGradient>
+  </defs>
+  <rect x="10" y="10" width="140" height="140" rx="33" fill="url(#base)"/>
+  <rect x="10" y="10" width="140" height="140" rx="33" fill="url(#light)"/>
+  <rect x="30" y="44" width="100" height="80" rx="13" fill="#1a3556" fill-opacity=".16"/><rect x="30" y="40" width="100" height="80" rx="13" fill="url(#sky)"/><circle cx="104" cy="62" r="10" fill="#ffe48a"/><path d="M30 97l26-27a5 5 0 0 1 7 0l31 32 14-14a5 5 0 0 1 7 0l15 15.500V107a13 13 0 0 1-13 13H43a13 13 0 0 1-13-13z" fill="url(#hill)"/><path d="M69.500 120l24.500-18 14-14a5 5 0 0 1 7 0l15 15.500V107a13 13 0 0 1-13 13z" fill="#178a63"/>
+  <rect x="10.8" y="10.8" width="138.4" height="138.4" rx="32.2" fill="none" stroke="url(#rim)" stroke-width="1.6"/><rect x="10.8" y="10.8" width="138.4" height="138.4" rx="32.2" fill="none" stroke="#1b2740" stroke-opacity=".16" stroke-width="1.6"/>
+</svg>

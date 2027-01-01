@@ -8,7 +8,7 @@ SideIsland {
   readonly property real disk: 1 - Store.diskFree / Store.diskTotal
   spacing: bare ? 15 : flat ? 14 : 9
   peek: Component { PeekLoad {} }
-  onClicked: Store.run("uwsm-app -- $HOME/.local/bin/skerry-tasks overview")
+  onClicked: Store.watch("overview")
 
   component Meter: Line {
     id: meter

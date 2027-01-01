@@ -35,12 +35,12 @@ Item {
         width: 13; height: 13
         Rectangle {
           anchors.fill: parent; radius: width / 2; antialiasing: true
-          color: !edge.front && !near.hovered ? "#998f95a4" : area.pressed ? Qt.darker(dot.modelData[1], 1.25) : dot.modelData[1]
-          Behavior on color { ColorAnimation { duration: 120 } }
+          color: !edge.front && !near.hovered ? "#998f95a4" : area.containsPress ? Qt.darker(dot.modelData[1], 1.35) : dot.modelData[1]
+          Behavior on color { id: tone; enabled: !(tone.targetValue && Qt.colorEqual(tone.targetValue, Qt.darker(dot.modelData[1], 1.35))); ColorAnimation { duration: Pace.tint } }
         }
         Shape {
           anchors.fill: parent; opacity: near.hovered ? 0.65 : 0; preferredRendererType: Shape.CurveRenderer
-          Behavior on opacity { NumberAnimation { duration: 90 } }
+          Behavior on opacity { NumberAnimation { duration: Pace.tint } }
           ShapePath {
             strokeWidth: dot.kind === "maximize" ? 0 : 1.5; strokeColor: dot.kind === "maximize" ? "transparent" : "#000000"; fillColor: dot.kind === "maximize" ? "#000000" : "transparent"; capStyle: ShapePath.RoundCap
             PathMultiline {

@@ -19,6 +19,10 @@ Sheet {
   property int minutes: 10
   property string day: Store.today
   property int offset: 0
+  // Another page of days. Said before they change, so that the chosen day does not fade over the one that took its place.
+  property bool paging: false
+  function page(to, whole) { paging = true; paged.restart(); month = whole; offset = to }
+  Timer { id: paged; interval: 30; onTriggered: root.paging = false }
   property bool month: false
   readonly property bool short_: roomHeight < 720
 
@@ -50,8 +54,8 @@ Sheet {
         text: { var h = Store.now.getHours(); return Store.t(h < 5 ? "greet.night" : h < 12 ? "greet.morning" : h < 18 ? "greet.afternoon" : "greet.evening").arg(owner.first) }
         font.family: Look.display; font.pixelSize: 19; font.weight: Font.DemiBold
       }
-      Label { y: 26; text: Store.locale.toString(Store.now, "dddd, d MMMM"); color: Look.dim }
-      Label { anchors.right: parent.right; y: -3; text: Store.locale.toString(Store.now, "HH:mm"); font.family: Look.display; font.pixelSize: 32; font.weight: Font.DemiBold; font.features: ({ tnum: 1 }) }
+      Label { y: 26; text: Store.locale.toString(Store.now, Store.t("cal.day")); color: Look.dim }
+      Roll { anchors.right: parent.right; y: -7; text: Store.locale.toString(Store.now, "HH:mm"); family: Look.display; size: 40; weight: Font.Light }
     }
 
     Column {
@@ -63,32 +67,35 @@ Sheet {
         visible: Store.player !== null
         height: 108
         clip: true
-        RoundImage { id: art; x: 12; y: 12; width: 84; height: 84; radius: 12; source: Store.player ? Store.player.trackArtUrl || "" : "" }
+        RoundImage { id: art; melts: true; x: 12; y: 12; width: 84; height: 84; radius: 12; source: Store.player ? Store.player.trackArtUrl || "" : "" }
         Rectangle { x: 12; y: 12; width: 84; height: 84; radius: 12; color: Look.fill; visible: !art.visible; Glyph { anchors.centerIn: parent; text: "󰝚"; font.pixelSize: 30; color: Look.faint } }
         Marquee { x: 110; y: 13; width: parent.width - 122; text: Store.player ? Store.player.trackTitle || "" : ""; size: 14; weight: Font.DemiBold; walking: root.open }
-        Label { x: 110; y: 32; width: parent.width - 122; text: Store.player ? Store.player.trackArtist || Store.player.identity : ""; color: Look.dim }
+        Shift { x: 110; y: 32; width: parent.width - 122; text: Store.player ? Store.player.trackArtist || Store.player.identity : ""; color: Look.dim }
         Item {
           id: progress
           x: 110; y: 54; width: parent.width - 122; height: 12
           readonly property real length: Store.player && Store.player.lengthSupported ? Store.player.length : 0
           property real at: 0
-          function read() { at = Store.player && Store.player.positionSupported ? Store.player.position : 0 }
+          // A second of music is less than a pixel: gliding over it would draw the whole panel without rest. Only a leap glides.
+          property bool leap: false
+          function read() { var to = Store.player && Store.player.positionSupported ? Store.player.position : 0; leap = Math.abs(to - at) > 2; at = to }
           Timer { interval: 500; repeat: true; triggeredOnStart: true; running: root.open && Store.player !== null; onTriggered: progress.read() }
           Rectangle { anchors.verticalCenter: parent.verticalCenter; width: parent.width; height: 4; radius: 2; color: Look.line }
-          Rectangle { anchors.verticalCenter: parent.verticalCenter; width: progress.length > 0 ? parent.width * Math.min(1, progress.at / progress.length) : 0; height: 4; radius: 2; color: Look.accent; Behavior on width { NumberAnimation { duration: Style.duration(300) } } }
+          Rectangle { anchors.verticalCenter: parent.verticalCenter; width: progress.length > 0 ? parent.width * Math.min(1, progress.at / progress.length) : 0; height: 4; radius: 2; color: Look.accent; Behavior on width { enabled: progress.leap; NumberAnimation { duration: Pace.slow } } }
           MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: function(m) { if (Store.player && Store.player.canSeek && progress.length > 0) { Store.player.position = progress.length * m.x / width; progress.read() } } }
         }
         Label { x: 110; y: 74; text: Parse.clock(progress.at); font.pixelSize: 12; color: Look.dim; font.features: ({ tnum: 1 }) }
         Label { anchors.right: parent.right; anchors.rightMargin: 12; y: 74; text: progress.length > 0 ? Parse.clock(progress.length) : ""; font.pixelSize: 12; color: Look.dim; font.features: ({ tnum: 1 }) }
         Row {
           y: 68; x: 110 + (parent.width - 122 - width) / 2; spacing: 8
-          IconButton { glyph: "󰒮"; size: 18; tone: Look.text; onClicked: if (Store.player) Store.player.previous() }
+          IconButton { tip: "previous"; glyph: "󰒮"; size: 18; tone: Look.text; onClicked: if (Store.player) Store.player.previous() }
           Press {
+            tip: Store.playing ? "pause" : "play"
             width: 30; height: 30; radius: 15; base: Look.text; hover: Look.text
             onClicked: if (Store.player) Store.player.togglePlaying()
-            Glyph { anchors.fill: parent; text: Store.playing ? "󰏤" : "󰐊"; font.pixelSize: 17; color: Commons.Color.background }
+            Pop { anchors.fill: parent; text: Store.playing ? "󰏤" : "󰐊"; font.pixelSize: 17; color: Commons.Color.background }
           }
-          IconButton { glyph: "󰒭"; size: 18; tone: Look.text; onClicked: if (Store.player) Store.player.next() }
+          IconButton { tip: "next"; glyph: "󰒭"; size: 18; tone: Look.text; onClicked: if (Store.player) Store.player.next() }
         }
       }
 
@@ -98,9 +105,9 @@ Sheet {
           x: 7; y: 7; spacing: 7; visible: Store.timer === null
           Rectangle {
             width: 142; height: 36; radius: 18; color: Look.fill
-            IconButton { x: 3; y: 3; radius: 16; glyph: "󰍴"; onClicked: root.minutes = Math.max(1, root.minutes - (root.minutes > 10 ? 5 : 1)) }
-            Label { anchors.centerIn: parent; text: Store.t("minutes").arg(root.minutes); font.pixelSize: 14; font.weight: Font.DemiBold }
-            IconButton { x: parent.width - 33; y: 3; radius: 16; glyph: "󰐕"; onClicked: root.minutes = Math.min(180, root.minutes + (root.minutes >= 10 ? 5 : 1)) }
+            IconButton { tip: "less"; x: 3; y: 3; radius: 16; glyph: "󰍴"; repeats: true; enabled: root.minutes > 1; opacity: enabled ? 1 : 0.35; onClicked: function(m) { root.minutes = Math.max(1, root.minutes - (m.modifiers & Qt.ShiftModifier ? 10 : 1) * (root.minutes > 10 ? 5 : 1)) } }
+            Roll { anchors.centerIn: parent; text: Store.t("minutes").arg(root.minutes); size: 14 }
+            IconButton { tip: "more"; x: parent.width - 33; y: 3; radius: 16; glyph: "󰐕"; repeats: true; enabled: root.minutes < 180; opacity: enabled ? 1 : 0.35; onClicked: function(m) { root.minutes = Math.min(180, root.minutes + (m.modifiers & Qt.ShiftModifier ? 10 : 1) * (root.minutes >= 10 ? 5 : 1)) } }
           }
           Press { width: 110; height: 36; radius: 18; base: Look.fill; onClicked: Store.startTimer(root.minutes, false)
             Row { anchors.centerIn: parent; spacing: 7; Glyph { height: 18; text: "󰐊"; font.pixelSize: 15 } Label { height: 18; text: Store.t("timer.start"); font.weight: Font.Medium } } }
@@ -110,17 +117,22 @@ Sheet {
         Item {
           anchors.fill: parent; visible: Store.timer !== null
           Ring { x: 14; anchors.verticalCenter: parent.verticalCenter; value: Store.timer ? Store.left / Store.timer.total : 0 }
-          Label { x: 48; height: parent.height; text: Parse.clock(Math.ceil(Store.left)); font.pixelSize: 18; font.weight: Font.DemiBold; font.features: ({ tnum: 1 }) }
+          Roll { x: 48; anchors.verticalCenter: parent.verticalCenter; text: Parse.clock(Math.ceil(Store.left)); size: 18 }
           Label { x: 118; height: parent.height; text: Store.timer && Store.timer.focus ? Store.t("focus.on") : ""; color: Look.dim }
-          Press { anchors.right: parent.right; anchors.rightMargin: 7; y: 7; width: 92; height: 36; radius: 18; base: Look.fill; onClicked: Store.stopTimer(); Label { anchors.centerIn: parent; text: Store.t("timer.stop"); font.weight: Font.Medium } }
+          Act { anchors.right: parent.right; anchors.rightMargin: 7; y: 7; width: 92; height: 36; radius: 18; base: Look.fill; size: 13; weight: Font.Medium; text: Store.t("timer.stop"); onClicked: Store.stopTimer() }
         }
       }
 
       Rectangle {
+        id: tabs
         width: parent.width; height: 38; radius: 16; color: Look.fill
         readonly property real cell: (width - 6) / 3
+        activeFocusOnTab: true
+        Keys.onLeftPressed: root.tab = Math.max(0, root.tab - 1)
+        Keys.onRightPressed: root.tab = Math.min(2, root.tab + 1)
+        Halo { on: tabs.activeFocus; radius: 16 }
         Rectangle { x: 3 + slide.value; y: 3; width: parent.cell; height: 32; radius: 10; color: Look.fillHover }
-        Spring { id: slide; target: root.tab * parent.cell; frequency: 26; damping: 0.84; rest: 0.1 }
+        Spring { id: slide; target: root.tab * tabs.cell; kind: Pace.move; rest: 0.1 }
         Repeater {
           model: [Store.t("tab.clips"), Store.t("tab.todos"), Store.t("tab.notes")]
           Item {
@@ -131,10 +143,11 @@ Sheet {
             x: 3 + index * parent.cell; width: parent.cell; height: 38
             Row {
               anchors.centerIn: parent; spacing: 6
-              Label { text: tabItem.modelData; font.weight: Font.Medium; color: root.tab === tabItem.index ? Look.text : Look.dim }
-              Label { visible: tabItem.n > 0; text: tabItem.n; color: Look.faint }
+              scale: give.value; Spring { id: give; target: touch.containsPress ? 0.94 : 1; kind: Pace.press }
+              Label { text: tabItem.modelData; font.weight: Font.Medium; color: root.tab === tabItem.index || touch.containsMouse ? Look.text : Look.dim; Behavior on color { ColorAnimation { duration: Pace.tint } } }
+              Roll { visible: tabItem.n > 0; text: tabItem.n; weight: Font.Normal; color: Look.faint }
             }
-            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.tab = tabItem.index }
+            MouseArea { id: touch; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onPressed: if (root.tab !== tabItem.index) root.tab = tabItem.index }
           }
         }
       }
@@ -151,7 +164,7 @@ Sheet {
         id: todoField
         visible: root.tab === 1
         width: parent.width; hint: Store.t("todo.add"); icon: "󰐕"
-        onAccepted: { if (text.trim()) { Store.todos = [{ id: Date.now(), text: text.trim().slice(0, 200), done: false }].concat(Store.todos); Store.save(); text = "" } }
+        onAccepted: { if (Keep.addTodo(text)) text = "" }
         Keys.onEscapePressed: root.dismissed()
       }
       ListView {
@@ -159,14 +172,18 @@ Sheet {
         property int was: 0
         width: parent.width; y: root.tab === 1 ? 44 : 0; height: parent.height - y
         x: (1 - side.value) * 60 * (root.tab >= was ? 1 : -1); opacity: Math.min(1, side.value * 1.4)
-        Spring { id: side; target: 1; frequency: 21; damping: 0.82 }
+        Spring { id: side; target: 1; kind: Pace.open }
         Connections { target: root; function onTabAboutToChange(old) { list.was = old; side.jump(0); side.running = true } }
         spacing: 2
         clip: true
         boundsBehavior: Flickable.StopAtBounds
-        model: root.tab === 0 ? Store.clips.slice(0, 30) : root.tab === 1 ? Store.todos : Store.notes
-        add: Transition { NumberAnimation { properties: "opacity"; from: 0; to: 1; duration: Style.duration(160) } }
-        displaced: Transition { NumberAnimation { properties: "y"; duration: Style.duration(200); easing.type: Easing.OutCubic } }
+        model: root.tab === 1 ? tasks : root.tab === 0 ? Store.clips.slice(0, 30) : Store.notes
+        // By its number, so that a tick changes the line and not the list.
+        Steady { id: tasks; objectProp: "id"; list: Store.todos }
+        add: Arrive {}
+        remove: Leave {}
+        displaced: Room {}
+        Reel { flick: list }
         delegate: Press {
           id: rowItem
           required property var modelData
@@ -174,19 +191,18 @@ Sheet {
           readonly property int kind: root.tab
           readonly property bool image: kind === 0 && modelData.type === "image"
           width: list.width; height: kind === 2 && !!modelData.body ? 52 : 44
-          activeFocusOnTab: false
           onClicked: {
             if (kind === 0) {
               if (image) Quickshell.execDetached(["bash", "-c", "wl-copy --type image/png < \"$1\"", "bash", modelData.path || ""])
               else Quickshell.clipboardText = modelData.text || ""
               root.dismissed()
             } else if (kind === 1) {
-              Store.todos = Store.todos.map(function(t) { return t.id === rowItem.modelData.id ? { id: t.id, text: t.text, done: !t.done } : t }); Store.save()
+              Keep.turnTodo(rowItem.modelData.id)
             }
           }
           Rectangle {
             x: 6; anchors.verticalCenter: parent.verticalCenter; width: 32; height: 32; radius: 10; color: Look.fill
-            Glyph {
+            Pop {
               anchors.fill: parent; font.pixelSize: 15; color: rowItem.kind === 1 && rowItem.modelData.done ? Look.accent : Look.dim
               text: rowItem.kind === 0 ? (rowItem.image ? "󰋩" : /^https?:\/\//.test(rowItem.modelData.text || "") ? "󰌹" : "󰊄") : rowItem.kind === 1 ? (rowItem.modelData.done ? "󰄲" : "󰄱") : (rowItem.modelData.glyph || "󰂚")
             }
@@ -201,7 +217,7 @@ Sheet {
           }
           Label { visible: rowItem.kind === 2; x: 48; y: 27; width: parent.width - 48 - 16; text: String(rowItem.modelData.body || "").replace(/\s+/g, " ").slice(0, 200); font.pixelSize: 12; color: Look.dim }
           Label { visible: rowItem.kind === 2; anchors.right: parent.right; anchors.rightMargin: 12; y: rowItem.modelData.body ? 8 : (parent.height - height) / 2; text: root.ago(rowItem.modelData.ts); font.pixelSize: 12; color: Look.faint }
-          IconButton { visible: rowItem.kind === 1 && rowItem.hovered; anchors.right: parent.right; anchors.rightMargin: 6; anchors.verticalCenter: parent.verticalCenter; glyph: "󰅖"; size: 14; onClicked: { Store.todos = Store.todos.filter(function(t) { return t.id !== rowItem.modelData.id }); Store.save() } }
+          IconButton { tip: "remove"; visible: rowItem.kind === 1; opacity: rowItem.hovered || hovered || rowItem.activeFocus || activeFocus ? 1 : 0; anchors.right: parent.right; anchors.rightMargin: 6; anchors.verticalCenter: parent.verticalCenter; glyph: "󰅖"; size: 14; onClicked: { Store.todos = Store.todos.filter(function(t) { return t.id !== rowItem.modelData.id }); Store.save() } }
         }
       }
       Label {
@@ -221,15 +237,19 @@ Sheet {
         width: parent.width; height: 28
         Press {
           x: -4; height: 28; width: monthName.implicitWidth + 40; radius: 10
-          onClicked: { root.month = !root.month; root.offset = 0 }
-          Label { id: monthName; x: 8; height: parent.height; text: { var s = Store.locale.toString(calendar.first, "MMMM yyyy"); return s.charAt(0).toUpperCase() + s.slice(1) } font.pixelSize: 14; font.weight: Font.DemiBold }
-          Glyph { anchors.right: parent.right; anchors.rightMargin: 7; width: 16; height: parent.height; text: root.month ? "󰅃" : "󰅀"; font.pixelSize: 15; color: Look.dim }
+          onClicked: root.page(0, !root.month)
+          Shift { id: monthName; x: 8; height: parent.height; sideways: true; way: calendar.way; text: { var s = Store.locale.toString(calendar.first, "MMMM yyyy"); return s.charAt(0).toUpperCase() + s.slice(1) } font.pixelSize: 14; font.weight: Font.DemiBold }
+          Glyph { anchors.right: parent.right; anchors.rightMargin: 7; width: 16; height: parent.height; text: "󰅀"; font.pixelSize: 15; color: Look.dim; rotation: flip.value; Spring { id: flip; target: root.month ? 180 : 0; kind: Pace.move; rest: 0.1 } }
         }
-        Row { anchors.right: parent.right; IconButton { height: 28; glyph: "󰅁"; onClicked: root.offset-- } IconButton { height: 28; glyph: "󰅂"; onClicked: root.offset++ } }
+        Row { anchors.right: parent.right; IconButton { tip: "month.previous"; height: 28; glyph: "󰅁"; onClicked: root.page(root.offset - 1, root.month) } IconButton { tip: "month.next"; height: 28; glyph: "󰅂"; onClicked: root.page(root.offset + 1, root.month) } }
       }
 
       Grid {
         id: calendar
+        property int way: 1
+        property int was: 0
+        Connections { target: root; function onOffsetChanged() { calendar.way = root.offset > calendar.was ? 1 : -1; calendar.was = root.offset } }
+        Fresh { on: Parse.dayKey(calendar.start) + root.month; way: calendar.way }
         readonly property int weekStart: Store.locale.firstDayOfWeek % 7
         readonly property date base: { var n = Store.now; return root.month ? new Date(n.getFullYear(), n.getMonth() + root.offset, 1) : Parse.addDays(n, root.offset * 7) }
         readonly property date start: Parse.addDays(base, -((base.getDay() - weekStart + 7) % 7))
@@ -252,7 +272,7 @@ Sheet {
             width: calendar.width / 7; height: root.month ? 34 : 40
             Press {
               anchors.centerIn: parent; width: 36; height: root.month ? 32 : 38; radius: 10
-              selected: root.day === cell.key
+              selected: root.day === cell.key; still: root.paging
               onClicked: root.day = cell.key
               Label { anchors.horizontalCenter: parent.horizontalCenter; y: (parent.height - height) / 2 - (cell.n ? 3 : 0); text: cell.date.getDate(); font.weight: Font.DemiBold; color: root.day === cell.key ? Look.accentText : cell.now ? Look.accent : root.month && cell.date.getMonth() !== calendar.base.getMonth() ? Look.faint : Look.text }
               Row { anchors.horizontalCenter: parent.horizontalCenter; y: parent.height - 9; spacing: 2; Repeater { model: Math.min(3, cell.n); Rectangle { width: 4; height: 4; radius: 2; color: root.day === cell.key ? Look.accentText : Look.accent } } }
@@ -271,7 +291,7 @@ Sheet {
           Rectangle { x: 0; anchors.verticalCenter: parent.verticalCenter; width: 3; height: 20; radius: 1.5; color: Look.accent }
           Label { x: 14; height: parent.height; text: ev.modelData.time || Store.t("event.allDay"); color: Look.dim; font.weight: Font.DemiBold; font.features: ({ tnum: 1 }) }
           Label { x: 78; width: parent.width - 116; height: parent.height; text: ev.modelData.title }
-          IconButton { visible: ev.hovered; anchors.right: parent.right; anchors.rightMargin: 4; anchors.verticalCenter: parent.verticalCenter; glyph: "󰅖"; size: 14; onClicked: Store.removeEvent(ev.modelData.id) }
+          IconButton { tip: "remove"; visible: ev.hovered; anchors.right: parent.right; anchors.rightMargin: 4; anchors.verticalCenter: parent.verticalCenter; glyph: "󰅖"; size: 14; onClicked: Store.removeEvent(ev.modelData.id) }
         }
       }
 

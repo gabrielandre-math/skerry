@@ -217,18 +217,19 @@ Scope {
       y: (from ? (quick.origin.y + quick.origin.height / 2) * (1 - t) + air.height / 2 * t : air.height / 2) - height / 2
       opacity: Math.max(0, Math.min(1, t * (from ? 5 : 1.8)))
 
+      Tips {}
       Glass { anchors.fill: parent; radius: 22; tint: Look.panel; deep: true }
       MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; onPressed: keys.forceActiveFocus() }
 
       // head
-      Press { id: shut; x: 9; y: 8; width: 30; height: 30; radius: 15; activeFocusOnTab: false; base: Look.fill; onClicked: quick.close(); Glyph { anchors.fill: parent; text: "󰅖"; font.pixelSize: 14; color: Look.dim } }
+      Press { tip: "close"; id: shut; x: 9; y: 8; width: 30; height: 30; radius: 15; base: Look.fill; onClicked: quick.close(); Glyph { anchors.fill: parent; text: "󰅖"; font.pixelSize: 14; color: Look.dim } }
       Label { id: name; x: 50; y: 8; height: 30; width: Math.min(implicitWidth, doors.x - 62 - extra.implicitWidth); text: quick.entry ? quick.entry.name : ""; elide: Text.ElideMiddle; font.weight: Font.DemiBold }
       Label { id: extra; x: name.x + name.width + 10; y: 8; height: 30; color: Look.dim; font.pixelSize: 12; visible: x + width < doors.x
         text: { var f = quick.facts, l = []; if (/^(image|film)$/.test(quick.face) && f.wide) l.push(f.wide + " x " + f.high); if (/^(image|film|pdf|text)$/.test(quick.face) && quick.entry) l.push(quick.app.bytes(quick.entry.size)); return l.join("   ") } }
       Press {
         id: doors
         visible: !quick.app.inTrash
-        x: parent.width - width - 9; y: 8; width: opens.implicitWidth + 26; height: 30; radius: 15; activeFocusOnTab: false; base: Look.fill
+        x: parent.width - width - 9; y: 8; width: opens.implicitWidth + 26; height: 30; radius: 15; base: Look.fill
         onClicked: quick.enter()
         Label { id: opens; anchors.centerIn: parent; text: quick.app.t("open"); font.pixelSize: 12 }
       }
@@ -289,9 +290,9 @@ Scope {
       Stand { anchors.fill: parent; visible: shot.status !== Image.Ready && quick.guess > 0; source: quick.entry ? "file://" + quick.app.home + "/.cache/thumbnails/large/" + Qt.md5(quick.app.uri(cinema.path)) + ".png" : "" }
       // Nothing of the player is loaded until it is asked for.
       Loader { id: film; anchors.fill: parent; active: cinema.playing; source: "Film.qml"; onLoaded: { item.film = true; item.source = quick.app.uri(cinema.path); item.play() } }
-      Press {
+      Press { tip: "play"
         visible: !cinema.playing
-        anchors.centerIn: parent; width: 68; height: 68; radius: 34; activeFocusOnTab: false; base: Qt.rgba(0, 0, 0, 0.45); hover: Qt.rgba(0, 0, 0, 0.6)
+        anchors.centerIn: parent; width: 68; height: 68; radius: 34; base: Qt.rgba(0, 0, 0, 0.45); hover: Qt.rgba(0, 0, 0, 0.6)
         onClicked: cinema.playing = true
         Glyph { anchors.fill: parent; text: "󰐊"; font.pixelSize: 34; color: "#ffffff" }
       }
@@ -314,9 +315,9 @@ Scope {
       Rectangle {
         visible: quick.pages > 1; opacity: near.hovered ? 1 : 0.75
         anchors.horizontalCenter: parent.horizontalCenter; y: parent.height - 46; width: count.implicitWidth + 84; height: 34; radius: 17; color: Qt.rgba(0.08, 0.08, 0.09, 0.78)
-        Press { x: 3; y: 3; width: 28; height: 28; radius: 14; activeFocusOnTab: false; enabled: quick.page > 1; opacity: enabled ? 1 : 0.35; hover: Qt.rgba(1, 1, 1, 0.18); onClicked: quick.turn(-1); Glyph { anchors.fill: parent; text: "󰅁"; color: "#ffffff" } }
+        Press { tip: "page.previous"; x: 3; y: 3; width: 28; height: 28; radius: 14; enabled: quick.page > 1; opacity: enabled ? 1 : 0.35; hover: Qt.rgba(1, 1, 1, 0.18); onClicked: quick.turn(-1); Glyph { anchors.fill: parent; text: "󰅁"; color: "#ffffff" } }
         Label { id: count; anchors.centerIn: parent; text: quick.app.t("p.page").arg(quick.page).arg(quick.pages); font.pixelSize: 12; color: "#ffffff" }
-        Press { x: parent.width - 31; y: 3; width: 28; height: 28; radius: 14; activeFocusOnTab: false; enabled: quick.page < quick.pages; opacity: enabled ? 1 : 0.35; hover: Qt.rgba(1, 1, 1, 0.18); onClicked: quick.turn(1); Glyph { anchors.fill: parent; text: "󰅂"; color: "#ffffff" } }
+        Press { tip: "page.next"; x: parent.width - 31; y: 3; width: 28; height: 28; radius: 14; enabled: quick.page < quick.pages; opacity: enabled ? 1 : 0.35; hover: Qt.rgba(1, 1, 1, 0.18); onClicked: quick.turn(1); Glyph { anchors.fill: parent; text: "󰅂"; color: "#ffffff" } }
       }
     }
   }
@@ -355,7 +356,7 @@ Scope {
           var e = quick.entry, a = quick.app, f = quick.facts, l = []
           if (!e) return l
           l.push([a.t("kind"), a.kindOf(e)])
-          if (e.dir) { if (!quick.locked) l.push([a.t("p.contents"), f.items === undefined ? a.t("p.counting") : a.t("p.items").arg(Number(f.items).toLocaleString(Qt.locale("pt_BR"), "f", 0)) + (f.done ? "" : "...")], [a.t("size"), f.items === undefined ? "" : a.bytes(f.size) + (f.done ? "" : "...")]) }
+          if (e.dir) { if (!quick.locked) l.push([a.t("p.contents"), f.items === undefined ? a.t("p.counting") : a.t("p.items").arg(a.local.toString(Number(f.items), "f", 0)) + (f.done ? "" : "...")], [a.t("size"), f.items === undefined ? "" : a.bytes(f.size) + (f.done ? "" : "...")]) }
           else l.push([a.t("size"), a.bytes(e.size)])
           if (f.long) l.push([a.t("p.long"), quick.clock(f.long)])
           l.push([a.t("modified"), a.when(e.time)])

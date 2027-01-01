@@ -5,6 +5,8 @@ import "Kit"
 // The whole machine on one screen. Every card opens its own detail.
 Flickable {
   id: see
+  Reel { id: reel_; flick: see }
+  readonly property alias reel: reel_
   required property var app
   property Component graph
   signal wanted(string gauge)
@@ -19,7 +21,7 @@ Flickable {
   readonly property real rowC: full - strip - gap * 3 - rowA - rowB
   contentHeight: full + 28
   clip: true; boundsBehavior: Flickable.StopAtBounds
-  C.ScrollBar.vertical: C.ScrollBar { policy: C.ScrollBar.AsNeeded }
+  C.ScrollBar.vertical: Rail {}
 
   function heat(v) { return v >= 90 ? Look.crit : v >= 75 ? Look.warn : Look.dim }
   readonly property var net: { var l = d ? d.nets.filter(function(n) { return n.live }) : []; return l.sort(function(a, b) { return b.total - a.total })[0] || null }
@@ -43,7 +45,7 @@ Flickable {
     opacity: here
     transform: Translate { y: (1 - card.here) * 22 }
     Press {
-      anchors.fill: parent; radius: 18; base: Look.fill; hover: card.gauge ? Qt.alpha(Look.text, 0.105) : Look.fill; activeFocusOnTab: false
+      anchors.fill: parent; radius: 18; base: Look.fill; hover: card.gauge ? Qt.alpha(Look.text, 0.105) : Look.fill; activeFocusOnTab: card.gauge !== ""
       cursorShape: card.gauge ? Qt.PointingHandCursor : Qt.ArrowCursor
       onClicked: if (card.gauge) see.wanted(card.gauge)
     }
@@ -60,13 +62,13 @@ Flickable {
     height: 6; radius: 3; color: Look.line
     Rectangle { height: 6; radius: 3; color: Qt.alpha(track.ink, 0.35); width: parent.width * Math.min(1, first.value + track.second); visible: track.second > 0 }
     Rectangle { height: 6; radius: 3; color: track.ink; width: Math.max(track.share > 0 ? 6 : 0, parent.width * first.value) }
-    Spring { id: first; target: Math.max(0, Math.min(1, track.share)); frequency: 10; damping: 0.92 }
+    Spring { id: first; target: Math.max(0, Math.min(1, track.share)); kind: Pace.fill }
   }
   component Fact: Row { id: fact; property string name: ""; property string value: ""; property color tone: Look.text; spacing: 6; Label { text: fact.name; font.pixelSize: 12; color: Look.dim } Label { text: fact.value; font.pixelSize: 12; color: fact.tone; font.features: ({ tnum: 1 }) } }
   component Plot: Loader { id: plot; property var ids: []; property color ink: Look.accent; property real ceiling: 100; sourceComponent: see.graph; onLoaded: { item.ids = Qt.binding(function() { return plot.ids }); item.ink = Qt.binding(function() { return plot.ink }); item.ceiling = Qt.binding(function() { return plot.ceiling }); item.bare = true } }
 
   property bool on: true
-  Spring { id: arrive; target: see.on && see.d ? 1 : 0; frequency: 9; damping: 0.95 }
+  Spring { id: arrive; target: see.on && see.d ? 1 : 0; kind: Pace.fill }
 
   Item {
     x: 14; y: 14; width: see.width - 28; height: see.full
@@ -99,7 +101,7 @@ Flickable {
             readonly property real warmth: see.d.cpu.temps[index] || 0
             width: (cores.width - 6 * (cores.columns - 1)) / cores.columns; height: (cores.height - 18) / 4; radius: 8; color: Look.fill; clip: true
             Rectangle { anchors.bottom: parent.bottom; width: parent.width; radius: 8; height: parent.height * level.value; color: Qt.alpha("#3f97ff", 0.55) }
-            Spring { id: level; target: core.use / 100; frequency: 12; damping: 0.85 }
+            Spring { id: level; target: core.use / 100; kind: Pace.fill }
             Label { x: 9; height: parent.height; width: parent.width - 11; elide: Text.ElideNone; font.pixelSize: core.width < 48 ? 11 : 12; font.weight: Font.DemiBold; font.features: ({ tnum: 1 }); text: see.app.num(core.use) + "%" }
             Label { visible: core.warmth > 0 && core.width > 66; anchors.right: parent.right; anchors.rightMargin: 9; height: parent.height; font.pixelSize: 11; color: see.heat(core.warmth); text: core.warmth + "°" }
           }
@@ -169,9 +171,9 @@ Flickable {
           id: heavyRow
           required property int index
           readonly property var p: see.heavy[index] || null
-          x: 8; y: 40 + index * 28; width: weights.width - 16; height: 28; radius: 8; activeFocusOnTab: false
+          x: 8; y: 40 + index * 28; width: weights.width - 16; height: 28; radius: 8
           onClicked: if (p) see.picked(p.id)
-          Image { id: face; x: 9; anchors.verticalCenter: parent.verticalCenter; width: 18; height: 18; visible: status === Image.Ready; source: heavyRow.p ? heavyRow.p.icon : ""; sourceSize.width: 36; sourceSize.height: 36; mipmap: true }
+          Crisp { id: face; x: 9; anchors.verticalCenter: parent.verticalCenter; width: 18; height: 18; visible: status === Image.Ready; source: heavyRow.p ? heavyRow.p.icon : "" }
           Glyph { visible: !face.visible; x: 9; width: 18; height: parent.height; text: "󰒓"; font.pixelSize: 14; color: Look.faint }
           Label { x: 36; width: parent.width * 0.4 - x; height: parent.height; text: heavyRow.p ? heavyRow.p.name : "" }
           Track { x: parent.width * 0.42; anchors.verticalCenter: parent.verticalCenter; width: Math.min(parent.width * 0.3, parent.width * 0.58 - 146); height: 4; ink: see.by === "cpu" ? "#3f97ff" : "#8f74f2"; share: !heavyRow.p || !see.heavy.length ? 0 : heavyRow.p[see.by] / Math.max(see.by === "cpu" ? 5 : 1, see.heavy[0][see.by]) }

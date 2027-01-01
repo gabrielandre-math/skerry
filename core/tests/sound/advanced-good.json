@@ -1,0 +1,56 @@
+{
+ "job": {
+  "ask": "clearer voices in movies",
+  "sound": {
+   "device": "usb:1234:abcd:out",
+   "kind": "headphones",
+   "mode": "advanced",
+   "name": "Phones",
+   "profile": null
+  }
+ },
+ "answer": {
+  "title": "More bass",
+  "cause": "You want more weight.",
+  "did": "The bass gets fuller.",
+  "certainty": "likely",
+  "simple": [],
+  "bands": {
+   "change": true,
+   "list": [
+    {
+     "shape": "peak",
+     "hz": 250,
+     "db": -2.5,
+     "q": 0.9
+    },
+    {
+     "shape": "peak",
+     "hz": 3000,
+     "db": 2,
+     "q": 0.8
+    }
+   ]
+  },
+  "advanced": [
+   {
+    "type": "compressor",
+    "field": "threshold",
+    "value": -28
+   },
+   {
+    "type": "compressor",
+    "field": "ratio",
+    "value": 2.2
+   }
+  ]
+ },
+ "want": {
+  "state": "plan",
+  "has": {
+   "/sound/profile/settings/1/threshold": -28,
+   "/sound/profile/settings/1/attack": 10
+  },
+  "cuts": []
+ }
+}

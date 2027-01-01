@@ -5,7 +5,7 @@ here=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 
 usage() {
   cat <<END
-usage: ./install [--parts bar,motion,apps,themes,gtk,video,crashes] [--yes] [--no-packages] [--videos] [--theme NAME] [--dry-run]
+usage: ./install [--parts bar,motion,apps,themes,gtk,lock,video,crashes] [--yes] [--no-packages] [--videos] [--theme NAME] [--dry-run]
 
   --parts        what to install. The bar always comes. Without this, it asks
   --yes          takes the usual answer to every question
@@ -15,8 +15,8 @@ usage: ./install [--parts bar,motion,apps,themes,gtk,video,crashes] [--yes] [--n
   --dry-run      says what it would do, and leaves
 END
 }
-all=(bar motion apps themes gtk video crashes)
-usual=(bar motion apps themes gtk)
+all=(bar motion apps themes gtk lock video crashes)
+usual=(bar motion apps themes gtk lock)
 yes= parts= packages=y theme= dry= videos=
 while (($#)); do
   case $1 in
@@ -51,6 +51,16 @@ head_ "$title$([[ -n $again ]] && echo ", again")"
 say "Omarchy $(version_of omarchy), Hyprland $(version_of hyprland)"
 
 # ---- 2. what to install
+words=(
+  "bar      the dock, the information group and the panels"
+  "motion   springs, shadow, light on the border, buttons on the left of the title bar"
+  "apps     Settings, Files, Task Manager and Wallpapers"
+  "themes   eleven themes with their pictures"
+  "gtk      GTK programs in the colors of the theme, and OBS, Kdenlive, LocalSend and Moonlight"
+  "lock     the clock, the day and the music around the password of Omarchy's own lock screen"
+  "video    video wallpaper, with the player owe"
+  "crashes  opens again a program that crashed, and tells you about memory, processor, disk and services"
+)
 if [[ -n $parts ]]; then
   IFS=, read -ra chosen <<<"$parts"
   for p in "${chosen[@]}"; do [[ " ${all[*]} " == *" $p "* ]] || die "There is no part called $p. They are: ${all[*]}"; done
@@ -58,21 +68,21 @@ elif [[ -n $again ]]; then
   mapfile -t chosen <"$kept/parts"
   say "Parts already here: ${chosen[*]}"
   if [[ -z $yes ]] && ask "Choose the parts again?" n; then chosen=(); fi
+  # What this version brought is offered once. Before the list of known parts was kept, the lock screen did not exist.
+  known=$(cat "$kept/known" 2>/dev/null || echo "bar motion apps themes gtk video crashes")
+  for w in "${words[@]}"; do
+    p=${w%% *}; ((${#chosen[@]})) || break
+    [[ " ${chosen[*]} $known " == *" $p "* ]] && continue
+    about=$(sed 's/^[a-z]* *//' <<<"$w")
+    if [[ -n $yes ]]; then say "New, and left out: $p ($about). To add it: ./install --parts $(IFS=,; echo "${chosen[*]}"),$p"
+    elif ask "New in this version: $about. Install it?" "$([[ " ${usual[*]} " == *" $p "* ]] && echo y || echo n)"; then chosen+=("$p"); fi
+  done
 elif [[ -n $yes ]]; then
   chosen=("${usual[@]}")
 fi
 if ((${#chosen[@]} == 0)); then
-  words=(
-    "bar      the dock, the information group and the panels"
-    "motion   springs, shadow, light on the border, buttons on the left of the title bar"
-    "apps     Settings, Files, Task Manager and Wallpapers"
-    "themes   eleven themes with their pictures"
-    "gtk      GTK programs in the colors of the theme"
-    "video    video wallpaper, with the player owe"
-    "crashes  opens again a program that crashed, and tells you about memory, processor, disk and services"
-  )
   if has gum && [[ -t 0 ]]; then
-    marked=("${words[@]:0:5}"); marked=("${marked[@]//,/\\,}") # gum takes a list with commas
+    marked=("${words[@]:0:6}"); marked=("${marked[@]//,/\\,}") # gum takes a list with commas
     mapfile -t chosen < <(printf '%s\n' "${words[@]}" | gum choose --no-limit --header "What do you want? Space marks, Enter goes on" --selected "$(IFS=,; echo "${marked[*]}")" | cut -d' ' -f1)
     ((${#chosen[@]})) || die "Nothing was chosen. Nothing was changed."
   else
@@ -100,7 +110,7 @@ else
   fi
 fi
 if [[ -z $rust ]]; then
-  chosen=($(printf '%s\n' "${chosen[@]}" | grep -vxE "apps|video|crashes|gtk"))
+  chosen=($(printf '%s\n' "${chosen[@]}" | grep -vxE "apps|video|crashes|gtk|lock"))
   warn "Without Rust only these parts can be installed: ${chosen[*]}."
   say "The meters stay empty. To have the rest later: omarchy-pkg-add rust, and run ./install again."
 fi
@@ -112,6 +122,7 @@ takes=(); while IFS='|' read -r keys what; do
 done <<'END'
 SUPER + D|Start
 SUPER + N|day panel
+SUPER + B|overview of the day
 SUPER + P|quick settings
 SUPER + R|search
 SUPER + CTRL + V|clipboard
@@ -130,7 +141,9 @@ say "Files of yours that get lines of ours, with a copy kept first:"
 say "  $(short "$lua")  one line, or two"
 say "  $(short "$config/omarchy/shell.json")  the layout of the bar"
 say "  $(short "$config/omarchy/shell.toml")  the height of the bar$(wants motion && echo ", and glass in the menus")"
-wants gtk && say "  $(short "$config")/gtk-3.0/gtk.css and gtk-4.0/gtk.css  two lines at the top"
+wants gtk && say "  $(short "$config")/gtk-3.0/gtk.css and gtk-4.0/gtk.css  three lines at the top"
+wants gtk && say "  the color setting of OBS, Kdenlive and LocalSend, where it is still the one they came with, and the launcher of Moonlight"
+wants lock && say "The password is still taken and checked by Omarchy. If the screen does not answer, the one of Omarchy comes back by itself."
 say "The rest goes to folders of its own: $(short "$own"), $(short "$share"), $(short "$state") and $(short "$plugins/$id")"
 [[ -n $rust ]] && say "Rust downloads the libraries listed in core/Cargo.lock$(wants video || wants apps && echo " and engine/Cargo.lock") from crates.io."
 say "The weather in the day panel comes from wttr.in, for the place set in Omarchy."
@@ -163,6 +176,7 @@ else
 fi
 mirror "$here/extras/display" "$plugins/$id-display"
 mirror "$here/extras/notices" "$plugins/$id-notices"
+wants lock && mirror "$here/extras/lock" "$plugins/$id-lock"
 
 folder "$share"; folder "$bin"
 if [[ -n $rust ]]; then
@@ -220,10 +234,11 @@ fi
 if wants gtk; then
   for v in 3 4; do
     place "$here/themed/$name-gtk$v.css.tpl" "$config/omarchy/themed/$name-gtk$v.css.tpl"
+    place "$here/setup/gtk/gtk$v-touch.css" "$config/omarchy/$name/gtk$v-touch.css"
     css=$config/gtk-$v.0/gtk.css
     keep "$css"
     # The colors of the theme first: what the person wrote comes after and wins.
-    { printf '%s\n' "/* $name: colors of the theme */" "@import url(\"../../.local/state/omarchy/current/theme/$name-gtk$v.css\");" "@import url(\"../omarchy/$name/gtk$v-accent.css\");" "/* end $name */"
+    { printf '%s\n' "/* $name: colors of the theme */" "@import url(\"../../.local/state/omarchy/current/theme/$name-gtk$v.css\");" "@import url(\"../omarchy/$name/gtk$v-accent.css\");" "@import url(\"../omarchy/$name/gtk$v-touch.css\");" "/* end $name */"
       [[ -f $css ]] && without "$css"; } | write "$css"
   done
   place "$here/setup/hooks/$name-gtk" "$config/omarchy/hooks/theme-set.d/20-$name-gtk"
@@ -298,11 +313,14 @@ keep "$config/omarchy/shell.json"
 keep "$HOME/.local/state/omarchy/$name.json"
 [[ -z $again ]] && plain_bar "$shell" | write "$own/without.json"
 [[ -s $own/with.json ]] || our_bar "$shell" | write "$own/with.json"
+our_lock "$own/with.json" "$(wants lock && echo on)" | write "$own/with.json"
 jq empty "$own/with.json" "$own/without.json" 2>/dev/null || die "The layout of the bar could not be written. Run skerry uninstall to go back."
 printf '%s\n' "${chosen[@]}" >"$kept/parts"
-printf '%s\n' "0.2.0" >"$kept/version"
+echo "${all[*]}" >"$kept/known"
+printf '%s\n' "0.3.0" >"$kept/version"
 if [[ -z $again || -n $was_on ]]; then
-  write "$config/omarchy/shell.json" <"$own/with.json"
+  if [[ -n $was_on ]]; then our_lock "$config/omarchy/shell.json" "$(wants lock && echo on)" | write "$config/omarchy/shell.json"
+  else write "$config/omarchy/shell.json" <"$own/with.json"; fi
   "$command" height >/dev/null 2>&1
 fi
 

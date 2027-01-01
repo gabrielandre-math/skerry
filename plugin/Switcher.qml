@@ -29,6 +29,9 @@ Stage {
     plan.spots.forEach(function(s, i) { if (s.row !== here.row + way) return; var d = Math.abs(s.x + s.w / 2 - here.x - here.w / 2); if (d < far) { far = d; best = i } })
     return best
   }
+  // The card that comes up under a pointer at rest is not the chosen one: only a pointer that moves chooses.
+  property var lain: null
+  function stirs(p) { var was = lain; lain = p; return !!was && Math.hypot(p.x - was.x, p.y - was.y) > 0.5 }
   held: true
   Timer { id: soon; interval: 90; onTriggered: sw.held = false }
   readonly property var shown: {
@@ -53,13 +56,13 @@ Stage {
   }
   function pick(i) { var w = shown[i]; dismissed(); if (w) Store.show(w) }
   // A quick tap changes window without showing anything.
-  onOpenChanged: if (!open) soon.stop(); else { held = true; soon.restart(); filter = ""; gather(); at = Math.min(1, order.length - 1); spotX.jump(goal.x); spotY.jump(goal.y); spotW.jump(goal.width) }
+  onOpenChanged: if (!open) soon.stop(); else { held = true; lain = null; soon.restart(); filter = ""; gather(); at = Math.min(1, order.length - 1); spotX.jump(goal.x); spotY.jump(goal.y); spotW.jump(goal.width) }
   Connections { target: ToplevelManager.toplevels; enabled: sw.open; function onValuesChanged() { var v = ToplevelManager.toplevels.values; sw.order = sw.order.filter(function(w) { return v.indexOf(w) >= 0 }); if (!sw.order.length) sw.dismissed() } }
 
   readonly property rect goal: { var s = plan.spots[at]; return s ? Qt.rect(s.x, s.y, s.w, pic + 52) : Qt.rect(10, 10, 300, 200) }
-  Spring { id: spotX; target: sw.goal.x; frequency: 28; damping: 0.78; rest: 0.1 }
-  Spring { id: spotY; target: sw.goal.y; frequency: 28; damping: 0.78; rest: 0.1 }
-  Spring { id: spotW; target: sw.goal.width; frequency: 28; damping: 0.82; rest: 0.1 }
+  Spring { id: spotX; target: sw.goal.x; kind: Pace.quick; rest: 0.1 }
+  Spring { id: spotY; target: sw.goal.y; kind: Pace.quick; rest: 0.1 }
+  Spring { id: spotW; target: sw.goal.width; kind: Pace.quick; rest: 0.1 }
 
   Item {
     id: keys
@@ -90,18 +93,19 @@ Stage {
         readonly property var entry: Store.entryFor(modelData.appId)
         readonly property var spot: sw.plan.spots[index] || ({ x: 10, y: 10, w: 200 })
         x: slipX.value; y: slipY.value; width: spot.w; height: sw.pic + 52
-        opacity: here; scale: 0.84 + 0.16 * here
-        Spring { id: slipX; target: card.spot.x; frequency: 24; damping: 0.82; rest: 0.1 }
-        Spring { id: slipY; target: card.spot.y; frequency: 24; damping: 0.82; rest: 0.1 }
-        MouseArea { id: over; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onPositionChanged: sw.at = card.index; onClicked: sw.pick(card.index) }
-        Image { x: 14; y: 12; width: 20; height: 20; source: card.entry ? Store.iconOf(card.entry) : ""; sourceSize.width: 40; sourceSize.height: 40; mipmap: true }
+        opacity: here; scale: (0.84 + 0.16 * here) * sink.value
+        Give { id: sink; touch: over }
+        Spring { id: slipX; target: card.spot.x; kind: Pace.move; rest: 0.1 }
+        Spring { id: slipY; target: card.spot.y; kind: Pace.move; rest: 0.1 }
+        MouseArea { id: over; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onPositionChanged: function(m) { if (sw.stirs(mapToItem(null, m.x, m.y))) sw.at = card.index } onClicked: sw.pick(card.index) }
+        Crisp { x: 14; y: 12; width: 20; height: 20; source: card.entry ? Store.iconOf(card.entry) : "" }
         Label { x: 42; y: 11; width: parent.width - 42 - 40; height: 22; text: card.modelData.title || card.modelData.appId; font.pixelSize: 12; font.weight: sw.at === card.index ? Font.DemiBold : Font.Normal }
         Rectangle { visible: card.index < 9 && !over.containsMouse; anchors.right: parent.right; anchors.rightMargin: 13; y: 12; width: 20; height: 20; radius: 8; color: Look.fill; Label { anchors.centerIn: parent; text: card.index + 1; font.pixelSize: 11; color: Look.dim } }
-        Press { visible: over.containsMouse || hovered; anchors.right: parent.right; anchors.rightMargin: 11; y: 10; width: 24; height: 24; radius: 8; activeFocusOnTab: false; onClicked: card.modelData.close(); Glyph { anchors.fill: parent; text: "󰅖"; font.pixelSize: 13; color: Look.dim } }
+        Press { tip: "close"; visible: opacity > 0.01; opacity: over.containsMouse || hovered ? 1 : 0; Behavior on opacity { NumberAnimation { duration: Pace.tint } } anchors.right: parent.right; anchors.rightMargin: 11; y: 10; width: 24; height: 24; radius: 8; activeFocusOnTab: false; onClicked: card.modelData.close(); Glyph { anchors.fill: parent; text: "󰅖"; font.pixelSize: 13; color: Look.dim } }
         Item {
           x: 12; y: 40; width: parent.width - 24; height: parent.height - 52
           ScreencopyView { id: shot; anchors.centerIn: parent; captureSource: sw.open ? card.modelData : null; live: true; constraintSize: Qt.size(parent.width, parent.height) }
-          Image { anchors.centerIn: parent; visible: !shot.hasContent; width: 48; height: 48; opacity: 0.6; source: card.entry ? Store.iconOf(card.entry) : ""; sourceSize.width: 96; sourceSize.height: 96 }
+          Crisp { anchors.centerIn: parent; visible: !shot.hasContent; width: 48; height: 48; opacity: 0.6; source: card.entry ? Store.iconOf(card.entry) : "" }
         }
       }
     }

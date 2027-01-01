@@ -16,6 +16,7 @@ Item {
   Veil { screen: root.host.screen; screenName: root.host.screenName }
   DeskMenu { screen: root.host.screen; screenName: root.host.screenName }
   DeskFiles { screen: root.host.screen; screenName: root.host.screenName }
+  DeskGround { monitor: root.host.screen; screenName: root.host.screenName }
   Gallery { screen: root.host.screen; screenName: root.host.screenName }
   // A breath of shade on the wallpaper, so that the menu bar reads over a bright sky.
   PanelWindow {
@@ -52,7 +53,12 @@ Item {
     anchors { top: win.edge !== "bottom"; bottom: win.edge !== "top"; left: win.edge !== "right"; right: win.edge !== "left" }
     // Room for the card that slides out of a pill.
     implicitWidth: 470
-    implicitHeight: Math.min(tall - 40, 760)
+    readonly property int full: Math.min(tall - 40, 760)
+    // At the top it has that room only from when the pointer comes: each number that turns draws the whole window again.
+    implicitHeight: edge === "top" && !roomy ? Math.ceil(depth + 24) : full
+    property bool roomy: false
+    property Item touched: null
+    Timer { interval: 900; repeat: true; running: win.roomy; onTriggered: if (!win.touched && !peek.open && !peek.showing) win.roomy = false }
     exclusionMode: ExclusionMode.Normal
     readonly property real depth: edge === "top" ? Store.band : (flat ? Look.islandHeight : Look.sideWidth) + Look.sideMargin
     exclusiveZone: Look.prefs.hide ? 0 : depth
@@ -81,10 +87,12 @@ Item {
       readonly property var screen: root.host.screen
       readonly property string screenName: root.host.screenName
       readonly property string edge: win.edge
+      readonly property point origin: win.origin
       readonly property bool flat: win.flat
       readonly property bool bare: win.bare
       function setting(key, fallback) { return root.host.setting(key, fallback) }
       function hint(item, on) {
+        if (on) { win.touched = item; win.roomy = true } else if (win.touched === item) win.touched = null
         if (!on || item.panelOpen !== true) peek.offer(item, on)
       }
       // A drag, in coordinates of this window.
@@ -118,9 +126,11 @@ Item {
     }
     readonly property rect ground: Qt.rect(origin.x + group.x, origin.y + group.y, group.width, group.height)
     readonly property rect heart: middle.active ? Qt.rect(middle.x, middle.y, middle.width, middle.height) : Qt.rect(0, 0, 0, 0)
+    readonly property rect ahead: lead.visible ? Qt.rect(origin.x + lead.x, origin.y + lead.y, lead.width, lead.height) : Qt.rect(0, 0, 0, 0)
     onGroundChanged: grounded.restart()
+    onAheadChanged: grounded.restart()
     onHeartChanged: grounded.restart()
-    Timer { id: grounded; interval: 250; running: true; onTriggered: { Store.land(root.host.screenName, "side", win.ground); Store.land(root.host.screenName, "middle", win.heart) } }
+    Timer { id: grounded; interval: 250; running: true; onTriggered: { Store.land(root.host.screenName, "side", win.ground); Store.land(root.host.screenName, "middle", win.heart); Store.land(root.host.screenName, "lead", win.ahead) } }
 
     Line {
       id: group
@@ -128,7 +138,7 @@ Item {
       // On a menu bar the sound and the network end it, at the corner of the screen.
       layoutDirection: win.bare ? Qt.RightToLeft : Qt.LeftToRight
       opacity: carrying.active ? 0.35 : 1
-      Behavior on opacity { NumberAnimation { duration: 140 } }
+      Behavior on opacity { NumberAnimation { duration: Pace.fade } }
       HoverHandler { id: groupHover; enabled: Look.prefs.hide }
       x: win.bare ? win.width - width - 6 : win.flat ? Math.round((win.width - width) / 2) : win.edge === "right" ? win.width - width - Look.sideMargin + win.slip : Look.sideMargin - win.slip
       // Upright, the window ends above the bottom bar; this is the middle of the whole screen.
@@ -165,8 +175,8 @@ Item {
     Peek {
       id: peek
       edge: win.edge
-      room: Qt.size(win.width, win.height)
-      blocked: carrying.active || (pill !== null && pill.panelOpen === true)
+      room: Qt.size(win.width, win.flat ? win.full : win.height)
+      blocked: carrying.active || (pill !== null && (pill.panelOpen === true || pill.lit === true))
       readonly property Item seat: !pill ? null : pill.parent === group ? pill : pill.parent
       readonly property point base: seat === middle ? Qt.point(0, 0) : Qt.point(group.x, group.y)
       spot: pill && seat ? Qt.rect(base.x + seat.x + pill.glass.x, base.y + seat.y + pill.glass.y, pill.glass.width, pill.glass.height) : Qt.rect(0, 0, 0, 0)

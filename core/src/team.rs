@@ -11,9 +11,9 @@ use std::time::Duration;
 
 const GLYPH: &str = "\u{f06a9}";
 /// Everything there is to take care of: the name, whether it starts by itself, and whether it may change settings.
-pub const DUTIES: [(&str, bool, bool); 16] = [
+pub const DUTIES: [(&str, bool, bool); 17] = [
     ("crashes", true, true), ("update", true, true), ("config", true, true), ("services", true, true), ("memory", true, false), ("cpu", true, false), ("disk", true, false), ("heat", true, false), ("boot", true, false), ("health", true, true),
-    ("ask", false, true), ("screen", false, false), ("text", false, false), ("files", false, false), ("brief", true, false), ("news", true, false),
+    ("ask", false, true), ("screen", false, false), ("text", false, false), ("files", false, false), ("sound", false, false), ("brief", true, false), ("news", true, false),
 ];
 /// Work that starts by itself: at most this many a day, and this many about the same thing.
 const A_DAY: usize = 8;
@@ -141,7 +141,7 @@ fn picked(duty: &str) -> String {
             s => s,
         },
         "ask" => main(),
-        "screen" | "text" | "files" => picked("ask"),
+        "screen" | "text" | "files" | "sound" => picked("ask"),
         _ => "off".into(),
     }
 }
@@ -506,6 +506,11 @@ fn carry(m: &Member, job: &Value) {
         return;
     }
     if kind == "brief" { return give_up("answer"); }
+    // Judged and kept apart: the page offers it, and only the person puts it on.
+    if kind == "sound" {
+        let Some(v) = crate::tuner::tune(&m, &job, &dir, &desk, lang, &step) else { return give_up("answer") };
+        return close(&w, &id, &dir, &job, v);
+    }
     let job = &job;
     let m = &m;
     let Some(mut told) = errand(m, job, &dir, lang, &step) else { return give_up("answer") };

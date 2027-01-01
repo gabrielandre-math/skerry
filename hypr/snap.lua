@@ -122,7 +122,7 @@ local function drop()
   drag = nil
   clock:set_timeout(120)
   if not a then return end
-  if a.zone then hl.dispatch(hl.dsp.event("skerry:zone")) end
+  if a.zone then hl.dispatch(hl.dsp.event("skerry:zone:stays")) end
   local window = hl.get_window("address:" .. a.address)
   if not window then return end
   local was = before[a.address]

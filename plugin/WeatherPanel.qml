@@ -14,7 +14,6 @@ Sheet {
     var from = Store.now.getTime() - 5400000
     return w.hours.filter(function(h) { return new Date(h.d + "T" + ("0" + h.h).slice(-2) + ":00").getTime() > from }).slice(0, 9)
   }
-  readonly property color wet: Look.pale ? "#2f7fd6" : "#6db3ff"
   function say(k, a) { return Store.t("wx." + k).replace("%1", a === undefined ? "" : a) }
   readonly property var today: w.days[0] || ({})
 
@@ -30,8 +29,8 @@ Sheet {
     Item {
       width: parent.width; height: 92
       Label { width: 250; text: root.w.place; font.family: Look.display; font.pixelSize: 17; font.weight: Font.DemiBold }
-      Label { y: 22; x: -2; text: Store.weatherTemp; font.family: Look.display; font.pixelSize: 54; font.weight: Font.Light }
-      Symbol { anchors.right: parent.right; y: 2; name: Store.weatherName; size: 44; stroke: 1.5; color: Look.warn }
+      Roll { y: 22; x: -2; text: Store.weatherTemp; family: Look.display; size: 54; weight: Font.Light }
+      Symbol { anchors.right: parent.right; y: 2; lively: true; name: Store.weatherName; size: 44; stroke: 1.5; color: Sense.tone(name) }
       Column {
         anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.bottomMargin: 4; spacing: 2
         Label { anchors.right: parent.right; font.pixelSize: 13; font.weight: Font.Medium; text: Store.t("feels").arg(root.w.feel) }
@@ -80,8 +79,8 @@ Sheet {
           x: ahead.px(index) - ahead.step / 2; width: ahead.step; height: parent.height
           Label { width: parent.width; y: ahead.py(Number(hour.one.t)) - 24; horizontalAlignment: Text.AlignHCenter; font.pixelSize: 12; font.weight: Font.DemiBold; text: hour.one.t + "°" }
           Rectangle { visible: hour.index === 0; x: parent.width / 2 - 4; y: ahead.py(Number(hour.one.t)) - 4; width: 8; height: 8; radius: 4; color: Look.warn }
-          Symbol { width: parent.width; y: 110; height: 20; name: Store.weatherSymbol(hour.one.c, hour.one.h); size: 18; color: hour.wet ? root.wet : Look.dim }
-          Dim { width: parent.width; y: 133; horizontalAlignment: Text.AlignHCenter; font.pixelSize: 10; font.weight: Font.DemiBold; color: root.wet; text: hour.wet ? hour.one.r + "%" : "" }
+          Symbol { width: parent.width; y: 110; height: 20; name: Store.weatherSymbol(hour.one.c, hour.one.h); size: 18; color: Sense.tone(name) }
+          Dim { width: parent.width; y: 133; horizontalAlignment: Text.AlignHCenter; font.pixelSize: 10; font.weight: Font.DemiBold; color: Sense.wet; text: hour.wet ? hour.one.r + "%" : "" }
           Dim { width: parent.width; y: 149; horizontalAlignment: Text.AlignHCenter; font.pixelSize: 10; text: hour.index === 0 ? root.say("now") : hour.one.h + " h" }
         }
       }
@@ -107,14 +106,14 @@ Sheet {
             width: parent.width; height: 38
             Rectangle { visible: day.index > 0; width: parent.width; height: 1; color: Look.line }
             Label { height: parent.height; width: 112; font.weight: Font.Medium; text: day.index === 0 ? Store.t("today") : day.named.charAt(0).toUpperCase() + day.named.slice(1) }
-            Symbol { x: 116; width: 22; height: parent.height; name: Store.weatherSymbol(day.one.c, 12); size: 19; color: Number(day.one.r) >= 20 ? root.wet : Look.warn }
-            Dim { x: 144; height: parent.height; width: 36; font.weight: Font.DemiBold; color: root.wet; text: Number(day.one.r) >= 20 ? day.one.r + "%" : "" }
+            Symbol { x: 116; width: 22; height: parent.height; name: Store.weatherSymbol(day.one.c, 12); size: 19; color: Sense.tone(name) }
+            Dim { x: 144; height: parent.height; width: 36; font.weight: Font.DemiBold; color: Sense.wet; text: Number(day.one.r) >= 20 ? day.one.r + "%" : "" }
             Label { x: 182; width: 30; height: parent.height; horizontalAlignment: Text.AlignRight; color: Look.dim; text: day.one.lo + "°" }
             Rectangle {
               id: track
               x: 222; width: parent.width - x - 38; height: 5; radius: 2.5; anchors.verticalCenter: parent.verticalCenter; color: Look.fillHover
               readonly property real span: Math.max(1, days.high - days.low)
-              Rectangle { height: 5; radius: 2.5; color: Look.warn; x: parent.width * (day.one.lo - days.low) / track.span; width: Math.max(6, parent.width * (day.one.hi - day.one.lo) / track.span) }
+              Rectangle { height: 5; radius: 2.5; gradient: Gradient { orientation: Gradient.Horizontal; GradientStop { position: 0; color: Sense.wet } GradientStop { position: 1; color: Look.warn } } x: parent.width * (day.one.lo - days.low) / track.span; width: Math.max(6, parent.width * (day.one.hi - day.one.lo) / track.span) }
             }
             Label { anchors.right: parent.right; height: parent.height; font.weight: Font.DemiBold; text: day.one.hi + "°" }
           }

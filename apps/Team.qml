@@ -62,7 +62,7 @@ Item {
 
   function when(at) {
     var d = new Date(at * 1000), now = new Date(), days = Math.round((new Date(now.getFullYear(), now.getMonth(), now.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 86400000)
-    return (days === 0 ? app.t("cr.today") : days === 1 ? app.t("cr.yesterday") : d.toLocaleDateString(Qt.locale(), Locale.ShortFormat)) + ", " + Qt.formatTime(d, "HH:mm")
+    return (days === 0 ? app.t("cr.today") : days === 1 ? app.t("cr.yesterday") : d.toLocaleDateString(app.loc, Locale.ShortFormat)) + ", " + Qt.formatTime(d, "HH:mm")
   }
 
   component Plain: Label { font.pixelSize: 11; color: Look.dim }
@@ -106,7 +106,7 @@ Item {
           Plain { text: page.t("selected").replace("%1", page.words.length) }
           Label { width: parent.width; elide: Text.ElideRight; maximumLineCount: 1; textFormat: Text.PlainText; text: page.words.replace(/\s+/g, " ") }
         }
-        Press { anchors.right: parent.right; width: 32; height: 32; radius: 10; onClicked: { page.words = ""; page.picture = "" } Glyph { anchors.centerIn: parent; text: "󰅖"; font.pixelSize: 14; color: Look.dim } }
+        Press { tip: "detach"; anchors.right: parent.right; width: 32; height: 32; radius: 10; onClicked: { page.words = ""; page.picture = "" } Glyph { anchors.centerIn: parent; text: "󰅖"; font.pixelSize: 14; color: Look.dim } }
       }
       Item {
         width: parent.width; height: 40
@@ -140,9 +140,10 @@ Item {
   // ---- what they were given
   ListView {
     id: view
+    Reel { flick: view }
     anchors { left: parent.left; right: parent.right; top: desk.bottom; bottom: parent.bottom; leftMargin: 14; rightMargin: 14; topMargin: 10; bottomMargin: 14 }
     clip: true; spacing: 10; boundsBehavior: Flickable.StopAtBounds; cacheBuffer: 1200
-    C.ScrollBar.vertical: C.ScrollBar { policy: C.ScrollBar.AsNeeded }
+    C.ScrollBar.vertical: Rail {}
     // A number, so that news about one task does not rebuild the others.
     model: page.list.length
     delegate: Rectangle {
@@ -199,11 +200,11 @@ Item {
             anchors.right: parent.right; spacing: 6
             Button { visible: row.over && row.more !== ""; text: page.t(copied.running ? "copied" : "copy"); onClicked: { Quickshell.clipboardText = row.more; copied.restart() } Timer { id: copied; interval: 1600 } }
             // What waits for a yes in the conversation is answered there.
-            Button { visible: row.job.state === "plan" && !row.moves.length; strong: true; text: page.t("review"); onClicked: Quickshell.execDetached([Quickshell.env("HOME") + "/.local/bin/skerry-ask"]) }
+            Button { visible: row.job.state === "plan" && !row.moves.length && row.job.kind !== "sound"; strong: true; text: page.t("review"); onClicked: Quickshell.execDetached([Quickshell.env("HOME") + "/.local/bin/skerry-ask"]) }
             Button { visible: row.job.state === "plan" && row.moves.length > 0; strong: true; enabled: !doing.running; text: page.t("move").replace("%1", row.moves.length); onClicked: page.run(["do", row.job.id]) }
             Button { visible: row.job.state === "fixed" && (row.files.length > 0 || (row.job.back || []).length > 0 || (row.job.moved || []).length > 0); enabled: !doing.running; text: app.t("cr.undo"); onClicked: page.run(["undo", row.job.id]) }
             Button { visible: !row.over; enabled: !doing.running; text: page.t("cancel"); onClicked: page.run(["cancel", row.job.id]) }
-            Press { visible: row.over; width: 34; height: 34; radius: 10; onClicked: page.run(["delete", row.job.id]); Glyph { anchors.centerIn: parent; text: "󰅖"; font.pixelSize: 14; color: Look.dim } }
+            Press { tip: "remove"; visible: row.over; width: 34; height: 34; radius: 10; onClicked: page.run(["delete", row.job.id]); Glyph { anchors.centerIn: parent; text: "󰅖"; font.pixelSize: 14; color: Look.dim } }
           }
         }
         Said { visible: text !== "" && row.over; text: row.job.state === "failed" ? page.t("failed.more") : row.job.cause || "" }
@@ -213,7 +214,7 @@ Item {
           visible: row.over && row.folds; width: more.implicitWidth + 40; height: 26; radius: 8; x: -8; hover: Look.fillHover
           onClicked: page.unfold(row.job.id, !row.wide)
           Label { id: more; x: 8; height: parent.height; font.pixelSize: 12; color: Look.dim; text: page.t(row.wide ? "less" : "more") }
-          Glyph { anchors.right: parent.right; anchors.rightMargin: 8; height: parent.height; text: "󰅀"; font.pixelSize: 14; color: Look.dim; rotation: fold.value; Spring { id: fold; target: row.wide ? 180 : 0; frequency: 24; damping: 0.8; rest: 0.5 } }
+          Glyph { anchors.right: parent.right; anchors.rightMargin: 8; height: parent.height; text: "󰅀"; font.pixelSize: 14; color: Look.dim; rotation: fold.value; Spring { id: fold; target: row.wide ? 180 : 0; kind: Pace.move; rest: 0.5 } }
         }
         Column {
           visible: row.over && row.folds && row.wide; width: parent.width; spacing: 10

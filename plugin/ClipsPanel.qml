@@ -61,7 +61,7 @@ PanelWindow {
     chip.text = e.image ? "" : e.text.replace(/\s+/g, " ").trim().slice(0, 60)
     var shape = e.image ? thumb : chip
     shape.grabToImage(function(r) {
-      if (!row.down) return
+      if (!row.gripped) return
       bundle.Drag.mimeData = e.image ? { "text/uri-list": Util.fileUrl(e.path).toString() } : e.link ? { "text/uri-list": e.text.trim(), "text/plain": e.text.trim() } : { "text/plain": e.text }
       bundle.Drag.imageSource = r.url; panel.away = bundle.gone = true; bundle.Drag.active = true
     }, e.image ? Qt.size(96, 96) : Qt.size(chip.width, chip.height))
@@ -78,11 +78,17 @@ PanelWindow {
     property bool gone: false
     Drag.dragType: Drag.Automatic; Drag.supportedActions: Qt.CopyAction; Drag.proposedAction: Qt.CopyAction
     // Qt reports no taker here even when there was one, so the panel closes either way.
-    Drag.onDragFinished: { Drag.active = false; panel.dismissed(); panel.away = false }
+    // Given up with Esc, the panel is there again.
+    property bool fled: false
+    property real since: 0
+    Connections { target: Store; enabled: panel.away; function onEscaped() { bundle.fled = true; bundle.since = Date.now() } }
+    Drag.onDragFinished: { Drag.active = false; ended.restart() }
+    // The word about the key may come just after.
+    Timer { id: ended; interval: 50; onTriggered: { if (bundle.fled) bundle.gone = false; else panel.dismissed(); panel.away = bundle.fled = false } }
   }
   Region { id: nothing }
   mask: away ? nothing : null
-  function step(d) { at = Math.max(0, Math.min(shown.length - 1, at + d)); list.positionViewAtIndex(at, ListView.Contain) }
+  function step(d) { at = Math.max(0, Math.min(shown.length - 1, at + d)) }
 
   screen: anchorItem && anchorItem.QsWindow.window ? anchorItem.QsWindow.window.screen : null
   visible: open || grow.value > 0.01
@@ -91,11 +97,11 @@ PanelWindow {
   anchors { top: true; bottom: true; left: true; right: true }
   WlrLayershell.namespace: "skerry"
   WlrLayershell.layer: WlrLayer.Overlay
-  WlrLayershell.keyboardFocus: !open || away ? WlrKeyboardFocus.None : primed ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.Exclusive
+  WlrLayershell.keyboardFocus: !open ? WlrKeyboardFocus.None : primed ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.Exclusive
   // Exclusive until the keyboard is really here, however long the window takes to come up.
   Timer { id: prime; property int tries: 0; interval: 60; repeat: true; onRunningChanged: tries = 0; onTriggered: if ((++tries > 1 && here.Window.active) || tries > 25) { stop(); panel.primed = true } }
   Item { id: here }
-  Spring { id: grow; target: panel.open ? 1 : 0; frequency: panel.open ? 24 : 30; damping: panel.open ? 0.78 : 0.95 }
+  Spring { id: grow; target: panel.open ? 1 : 0; kind: panel.open ? Pace.move : Pace.close }
   MouseArea { anchors.fill: parent; onPressed: panel.dismissed() }
 
   Item {
@@ -103,6 +109,7 @@ PanelWindow {
     width: Math.min(820, panel.width - 40); height: Math.min(560, panel.height - 120)
     scale: 0.94 + 0.06 * grow.value
     opacity: panel.away || !panel.open && bundle.gone ? 0 : Math.min(1, Math.max(0, grow.value * 1.6))
+    Tips {}
     Glass { anchors.fill: parent; radius: Look.panelRadius; tint: Look.panel; deep: true }
     MouseArea { anchors.fill: parent }
 
@@ -111,7 +118,7 @@ PanelWindow {
       x: 16; y: 16; width: parent.width - 32 - tabs.width - 10; height: 42; icon: "󰍉"; hint: Store.t("clips.find")
       input.Keys.onPressed: function(e) {
         e.accepted = true
-        if (e.key === Qt.Key_Escape) panel.dismissed()
+        if (e.key === Qt.Key_Escape) { if (!panel.away && Date.now() - bundle.since > 300) panel.dismissed() }
         else if (e.key === Qt.Key_Down) panel.step(1)
         else if (e.key === Qt.Key_Up) panel.step(-1)
         else if (e.key === Qt.Key_PageDown) panel.step(7)
@@ -130,6 +137,7 @@ PanelWindow {
 
     ListView {
       id: list
+      Reel { flick: list }
       x: 16; y: 70; width: Math.round(parent.width * 0.54) - 16; height: parent.height - y - 48
       clip: true; spacing: 2; boundsBehavior: Flickable.StopAtBounds
       model: panel.shown
@@ -149,7 +157,7 @@ PanelWindow {
         Glyph { visible: !row.modelData.image && !/^#[0-9a-fA-F]{6}$/.test(row.modelData.text); x: 8; width: 38; height: parent.height; text: row.modelData.link ? "󰌹" : "󰈙"; font.pixelSize: 18; color: Look.dim }
         Label { x: 58; y: under.text ? 9 : 18; width: parent.width - 104; text: row.modelData.image ? Store.t("clips.image") : row.modelData.text.replace(/\s+/g, " ").trim().slice(0, 160) }
         Label { id: under; x: 58; y: 29; width: parent.width - 104; font.pixelSize: 11; color: Look.dim; text: row.modelData.when + (row.modelData.image || row.modelData.text.length < 60 ? "" : (row.modelData.when ? "    " : "") + Store.t("clips.chars").arg(row.modelData.text.length)) }
-        Glyph { anchors.right: parent.right; width: 44; height: parent.height; opacity: row.modelData.stay >= 0 || row.hovered || panel.at === row.index ? 1 : 0; text: row.modelData.stay >= 0 ? "󰐃" : "󰤱"; font.pixelSize: 15; color: row.modelData.stay >= 0 ? Look.accent : Look.dim; Behavior on opacity { NumberAnimation { duration: 120 } } }
+        Pop { anchors.right: parent.right; width: 44; height: parent.height; opacity: row.modelData.stay >= 0 || row.hovered || panel.at === row.index ? 1 : 0; text: row.modelData.stay >= 0 ? "󰐃" : "󰤱"; font.pixelSize: 15; color: row.modelData.stay >= 0 ? Look.accent : Look.dim; Behavior on opacity { NumberAnimation { duration: Pace.tint } } }
       }
     }
     Label { visible: panel.shown.length === 0; x: list.x; y: list.y; width: list.width; height: list.height; horizontalAlignment: Text.AlignHCenter; color: Look.dim; text: Store.t("clips.none") }
@@ -158,6 +166,8 @@ PanelWindow {
       x: list.x + list.width + 12; y: 70; width: parent.width - x - 16; height: list.height; radius: 16; color: Look.fill
       Image { visible: !!panel.item && panel.item.image; x: 12; y: 12; width: parent.width - 24; height: parent.height - 78; fillMode: Image.PreserveAspectFit; asynchronous: true; sourceSize.width: 700; source: visible ? Util.fileUrl(panel.item.path) : "" }
       Flickable {
+        id: reading
+        Reel { flick: reading }
         visible: !!panel.item && !panel.item.image
         x: 16; y: 14; width: parent.width - 32; height: parent.height - 82; clip: true; contentHeight: full.implicitHeight; boundsBehavior: Flickable.StopAtBounds
         Label { id: full; width: parent.width; wrapMode: Text.Wrap; elide: Text.ElideNone; lineHeight: 1.2; color: panel.item && panel.item.link ? Look.accent : Look.text; text: panel.item && !panel.item.image ? panel.item.text.slice(0, 6000) : "" }
@@ -165,9 +175,9 @@ PanelWindow {
       Row {
         visible: !!panel.item
         x: 12; y: parent.height - 52; spacing: 8
-        Press { width: 118; height: 40; radius: 12; base: Look.accent; hover: Qt.lighter(Look.accent, 1.1); onClicked: panel.use(false); Label { anchors.centerIn: parent; text: Store.t("clips.paste"); font.weight: Font.DemiBold; color: Look.accentText } }
-        Press { width: copyWord.implicitWidth + 28; height: 40; radius: 12; base: Look.fill; onClicked: panel.use(true); Label { id: copyWord; anchors.centerIn: parent; text: Store.t("clips.copy") } }
-        Press { width: openWord.implicitWidth + 28; height: 40; radius: 12; base: Look.fill; onClicked: panel.show(); Label { id: openWord; anchors.centerIn: parent; text: Store.t("clips.open") } }
+        Act { strong: true; width: 118; height: 40; radius: 12; size: 13; weight: Font.DemiBold; text: Store.t("clips.paste"); onClicked: panel.use(false) }
+        Act { pad: 28; height: 40; radius: 12; base: Look.fill; size: 13; text: Store.t("clips.copy"); onClicked: panel.use(true) }
+        Act { pad: 28; height: 40; radius: 12; base: Look.fill; size: 13; text: Store.t("clips.open"); onClicked: panel.show() }
       }
     }
 
@@ -184,6 +194,6 @@ PanelWindow {
         }
       }
     }
-    Label { anchors.right: parent.right; anchors.rightMargin: 20; y: parent.height - 40; height: 28; font.pixelSize: 11; color: Look.dim; text: Store.t("clips.count").arg(panel.shown.length) }
+    Roll { anchors.right: parent.right; anchors.rightMargin: 20; y: parent.height - 40 + (28 - height) / 2; size: 11; weight: Font.Normal; color: Look.dim; text: Store.t("clips.count").arg(panel.shown.length) }
   }
 }

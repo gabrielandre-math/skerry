@@ -26,5 +26,5 @@ Item {
   onCrowdedChanged: weigh()
   function weigh() { if (near || held) { leaving.stop(); wanted = true } else leaving.restart() }
   Timer { id: leaving; interval: 520; running: true; onTriggered: tuck.wanted = false }
-  Spring { id: shift; target: tuck.away ? 1 : 0; frequency: tuck.away ? 17 : 21; damping: tuck.away ? 0.95 : 0.66 }
+  Spring { id: shift; target: tuck.away ? 1 : 0; kind: tuck.away ? Pace.unfold : Pace.open }
 }

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160">
+  <defs>
+    <linearGradient id="base" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb072"/><stop offset="0.5" stop-color="#f2703a"/><stop offset="1" stop-color="#c8431c"/></linearGradient>
+    <radialGradient id="light" cx=".5" cy="0" r=".9"><stop offset="0" stop-color="#fff" stop-opacity=".3"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".6"/><stop offset=".45" stop-color="#fff" stop-opacity=".08"/><stop offset="1" stop-color="#fff" stop-opacity=".22"/></linearGradient>
+    <linearGradient id="white" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e4ebf5"/></linearGradient>
+  </defs>
+  <rect x="10" y="10" width="140" height="140" rx="33" fill="url(#base)"/>
+  <rect x="10" y="10" width="140" height="140" rx="33" fill="url(#light)"/>
+  <rect x="37" y="41" width="40" height="40" rx="12" fill="#000" fill-opacity=".17"/><rect x="83" y="41" width="40" height="40" rx="12" fill="#000" fill-opacity=".17"/><rect x="37" y="87" width="40" height="40" rx="12" fill="#000" fill-opacity=".17"/><rect x="83" y="87" width="40" height="40" rx="12" fill="#000" fill-opacity=".17"/><rect x="37" y="37" width="40" height="40" rx="12" fill="url(#white)"/><rect x="83" y="37" width="40" height="40" rx="12" fill="url(#white)"/><rect x="37" y="83" width="40" height="40" rx="12" fill="url(#white)"/><rect x="83" y="83" width="40" height="40" rx="12" fill="#7e2410"/><path d="M57 47v20M47 57h20M93 57h20M50 96l14 14M64 96L50 110" fill="none" stroke="#dd5426" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M94 98h18M94 108h18" fill="none" stroke="#fff" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="10.8" y="10.8" width="138.4" height="138.4" rx="32.2" fill="none" stroke="url(#rim)" stroke-width="1.6"/><rect x="10.8" y="10.8" width="138.4" height="138.4" rx="32.2" fill="none" stroke="#1b2740" stroke-opacity=".16" stroke-width="1.6"/>
+</svg>

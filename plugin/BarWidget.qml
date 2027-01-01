@@ -18,8 +18,16 @@ BarWidget {
   implicitWidth: vertical ? barSize : reach
   implicitHeight: vertical ? reach : barSize
 
+  // Over each widget Omarchy has an area that throws it away when it is pulled far from the bar. Ours are the bar itself,
+  // with Start in one of them: there that area steps aside, and the clicks come straight in.
+  readonly property Item berth: { var p = root.parent; while (p && !("removalPending" in p)) p = p.parent; return p }
+  readonly property Item puller: { var c = berth ? berth.children : []; for (var i = 0; i < c.length; i++) if (c[i] && "canReorder" in c[i]) return c[i]; return null }
+  Binding { target: root.puller; property: "enabled"; value: false; when: root.puller !== null }
+  // Between our pieces a press goes nowhere, or it would pull the whole bar to another edge.
+  MouseArea { anchors.fill: parent }
+
   function fill() { if (files[kind]) loader.setSource(files[kind], { host: root }) }
   onKindChanged: fill()
-  Component.onCompleted: if (kind === "setup") fill()
   Loader { id: loader; anchors.fill: parent; onLoaded: Store.stand(root.kind) }
+  Component.onCompleted: { Lights.hosted = true; if (kind === "setup") fill() }
 }

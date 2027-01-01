@@ -1,0 +1,10 @@
+{
+  "heads": [
+    { "id": "h5", "name": "SADIE II H5", "file": "h5.sofa", "db": -2.0 },
+    { "id": "h6", "name": "SADIE II H6", "file": "h6.sofa", "db": -3.1 },
+    { "id": "h7", "name": "SADIE II H7", "file": "h7.sofa", "db": -2.9 }
+  ],
+  "source": "SADIE II Database 2-2, AudioLab, University of York, https://doi.org/10.5281/zenodo.12092466",
+  "license": "Apache-2.0",
+  "changes": "Only the 48 kHz measurements near the horizontal plane were kept."
+}

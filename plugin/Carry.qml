@@ -26,10 +26,10 @@ PanelWindow {
   WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
   mask: Region {}
 
-  Spring { id: px; target: carry.target === "left" ? taken("left") + Look.sideMargin : carry.target === "right" ? carry.width - taken("right") - carry.w - Look.sideMargin : carry.bare ? carry.width - carry.w - 6 : (carry.width - carry.w) / 2; frequency: 26; damping: 0.82; rest: 0.1 }
-  Spring { id: py; target: carry.target === "top" ? taken("top") + (carry.bare ? 0 : Look.sideMargin) : carry.target === "bottom" ? carry.height - taken("bottom") - carry.h : (carry.height - carry.h) / 2; frequency: 26; damping: 0.82; rest: 0.1 }
-  Spring { id: pw; target: carry.w; frequency: 26; damping: 0.86; rest: 0.1 }
-  Spring { id: ph; target: carry.h; frequency: 26; damping: 0.86; rest: 0.1 }
+  Spring { id: px; target: carry.target === "left" ? taken("left") + Look.sideMargin : carry.target === "right" ? carry.width - taken("right") - carry.w - Look.sideMargin : carry.bare ? carry.width - carry.w - 6 : (carry.width - carry.w) / 2; kind: Pace.move; rest: 0.1 }
+  Spring { id: py; target: carry.target === "top" ? taken("top") + (carry.bare ? 0 : Look.sideMargin) : carry.target === "bottom" ? carry.height - taken("bottom") - carry.h : (carry.height - carry.h) / 2; kind: Pace.move; rest: 0.1 }
+  Spring { id: pw; target: carry.w; kind: Pace.move; rest: 0.1 }
+  Spring { id: ph; target: carry.h; kind: Pace.move; rest: 0.1 }
 
   Rectangle {
     id: ghost
@@ -38,7 +38,7 @@ PanelWindow {
     color: Qt.alpha(Look.accent, 0.5)
     border.width: 2; border.color: Look.accent
     opacity: carry.active ? 1 : 0
-    Behavior on opacity { NumberAnimation { duration: 130 } }
+    Behavior on opacity { NumberAnimation { duration: Pace.tint } }
   }
   Rectangle {
     x: carry.at.x - 9; y: carry.at.y - 9; width: 18; height: 18; radius: 9

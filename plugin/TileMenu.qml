@@ -6,10 +6,13 @@ Item {
   id: menu
   property var app: null
   property point at: Qt.point(0, 0)
-  readonly property bool open: app !== null
+  property bool open: false
   signal launched()
-  function show(entry, point) { at = point; app = entry; born.jump(0); born.running = true }
-  function close() { app = null }
+  // The keyboard is its while it is open, and goes back to where it was.
+  property Item before: null
+  function show(entry, point, area) { before = Window.activeFocusItem; list.reset(); at = point; app = entry; list.rows = actions; open = true; born.jump(0); born.running = true; menu.forceActiveFocus(); list.follow(area) }
+  function close() { if (!open) return; open = false; if (before) before.forceActiveFocus(); before = null }
+  Keys.onPressed: function(e) { list.key(e) }
   readonly property var actions: {
     if (!app) return []
     var a = app, list = [["󰏌", Store.t("app.open"), function() { menu.launched(); Store.launch(a) }]]
@@ -21,32 +24,25 @@ Item {
     return list
   }
   anchors.fill: parent
-  visible: open
+  // It leaves in a breath, with the lines it came with.
+  visible: card.opacity > 0
   z: 20
-  MouseArea { anchors.fill: parent; acceptedButtons: Qt.AllButtons; hoverEnabled: true; onPressed: menu.close(); onWheel: menu.close() }
-  Spring { id: born; target: 1; frequency: 26; damping: 0.76 }
+  MouseArea { anchors.fill: parent; visible: menu.open; acceptedButtons: Qt.AllButtons; hoverEnabled: true; onPressed: menu.close(); onWheel: menu.close() }
+  Spring { id: born; target: 1; kind: Pace.quick }
   Rectangle {
     id: card
     width: 236; height: list.height + 12; radius: 16
     x: Math.max(8, Math.min(menu.at.x, menu.width - width - 8)); y: Math.max(8, Math.min(menu.at.y, menu.height - height - 8))
     // Opaque: it lies on the panel's own glass, where a second one would not read.
     color: Look.solid; border.width: 1; border.color: Look.line
-    opacity: Math.min(1, born.value * 1.4); scale: 0.7 + 0.3 * born.value
+    enabled: menu.open; opacity: menu.open ? Math.min(1, born.value * 1.4) : 0; scale: 0.9 + 0.1 * born.value
+    Behavior on opacity { id: veil; enabled: veil.targetValue === 0; NumberAnimation { duration: Pace.fade } }
     transformOrigin: menu.at.y > menu.height / 2 ? Item.BottomLeft : Item.TopLeft
-    Column {
+    Choices {
       id: list
       x: 6; y: 6; width: parent.width - 12
-      Repeater {
-        model: menu.actions
-        Press {
-          id: line
-          required property var modelData
-          width: parent.width; height: 36; radius: 10
-          onClicked: { var act = modelData[2]; menu.close(); act() }
-          Glyph { x: 11; width: 18; height: parent.height; text: line.modelData[0]; font.pixelSize: 15; color: line.modelData[3] ? Look.crit : Look.dim }
-          Label { x: 38; width: parent.width - 48; height: parent.height; text: line.modelData[1]; color: line.modelData[3] ? Look.crit : Look.text }
-        }
-      }
+      onPicked: menu.close()
+      onAway: menu.close()
     }
   }
 }

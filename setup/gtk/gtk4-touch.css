@@ -1,0 +1,20 @@
+/* Programs on GTK 4 answer as the rest of the desktop: at once under the finger, softly when it lets go. */
+button, modelbutton, row.activatable, menubutton > button, tabbar tab {
+  transition: background-color 170ms ease-out, color 170ms ease-out, box-shadow 170ms ease-out, border-color 170ms ease-out, opacity 170ms ease-out, outline-color 120ms ease-out, outline-width 120ms ease-out, outline-offset 120ms ease-out, transform 190ms cubic-bezier(0.3, 1.45, 0.5, 1);
+}
+button:hover, modelbutton:hover, row.activatable:hover { transition-duration: 40ms, 40ms, 40ms, 40ms, 40ms, 120ms, 120ms, 120ms, 190ms; }
+button:active, modelbutton:active, row.activatable:active { transition-duration: 20ms, 20ms, 20ms, 20ms, 20ms, 120ms, 120ms, 120ms, 90ms; }
+button.text-button:active, button.suggested-action:active, button.destructive-action:active { transform: scale(0.98); }
+button.image-button:active, button.circular:active { transform: scale(0.94); }
+/* Two halves of one control sink as one: here only the light changes. */
+.linked > button:active, spinbutton > button:active, menubutton > button:active, windowcontrols > button:active, headerbar button.titlebutton:active, calendar button:active { transform: none; }
+check, radio { transition: background-color 90ms ease-out, border-color 90ms ease-out, box-shadow 90ms ease-out, color 90ms ease-out; }
+/* A row and a switch under the finger: the theme only answers once they are let go. */
+row.activatable:not(:selected):active { background-color: alpha(currentColor, 0.12); }
+row.activatable:selected:active { background-image: image(alpha(currentColor, 0.1)); }
+dropdown > button row.activatable:active, combobox > button row.activatable:active { background: none; }
+switch { transition: background-color 170ms ease-out, background-image 170ms ease-out; }
+switch > slider { transition: transform 190ms cubic-bezier(0.3, 1.45, 0.5, 1), background-color 170ms ease-out; }
+switch:active { background-image: image(alpha(currentColor, 0.14)); transition-duration: 20ms; }
+switch:checked:active { background-image: image(alpha(black, 0.16)); }
+switch:active > slider { transform: scaleX(1.12); transition-duration: 90ms; }

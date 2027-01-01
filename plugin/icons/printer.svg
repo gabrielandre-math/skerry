@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160">
+  <defs>
+    <linearGradient id="base" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9fd4ee"/><stop offset="0.5" stop-color="#4f9cc8"/><stop offset="1" stop-color="#2b6a97"/></linearGradient>
+    <radialGradient id="light" cx=".5" cy="0" r=".9"><stop offset="0" stop-color="#fff" stop-opacity=".3"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".6"/><stop offset=".45" stop-color="#fff" stop-opacity=".08"/><stop offset="1" stop-color="#fff" stop-opacity=".22"/></linearGradient>
+    <linearGradient id="white" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#e4ebf5"/></linearGradient>
+  </defs>
+  <rect x="10" y="10" width="140" height="140" rx="33" fill="url(#base)"/>
+  <rect x="10" y="10" width="140" height="140" rx="33" fill="url(#light)"/>
+  <rect x="54" y="32" width="52" height="40" rx="6" fill="#e3edf6"/><g transform="translate(0 5)" fill="#000" fill-opacity="0.17"><rect x="34" y="60" width="92" height="48" rx="13"/></g><g transform="translate(0 2.5)" fill="#000" fill-opacity="0.136"><rect x="34" y="60" width="92" height="48" rx="13"/></g><rect x="34" y="60" width="92" height="48" rx="13" fill="url(#white)"/><rect x="50" y="84" width="60" height="9" rx="4.5" fill="#3c5871"/><circle cx="111" cy="73" r="4" fill="#2fc96f"/><rect x="56" y="90" width="48" height="38" rx="5" fill="#000" fill-opacity=".14"/><path d="M56 88h48v32a6 6 0 0 1-6 6H62a6 6 0 0 1-6-6z" fill="#fff"/><path d="M66 101h28M66 112h18" fill="none" stroke="#8fb3c6" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="10.8" y="10.8" width="138.4" height="138.4" rx="32.2" fill="none" stroke="url(#rim)" stroke-width="1.6"/>
+</svg>

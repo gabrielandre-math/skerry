@@ -687,6 +687,10 @@ fn check() -> Go {
         say!("skerry: Omarchy's own notifications are back");
         return Ok(());
     }
+    if !crate::day::door() {
+        say!("skerry: Omarchy's own lock screen is back");
+        return Ok(());
+    }
     say!("skerry: everything is up");
     Ok(())
 }
@@ -814,12 +818,13 @@ pub fn run(args: &[String]) -> i32 {
         "remove-app" => uninstall(a(1)),
         "doctor" | "uninstall" => become_(&format!("{}/.local/share/skerry/{}", home(), a(0)), &args[1..].iter().map(String::as_str).collect::<Vec<_>>()),
         "refresh" => renew(),
+        "day" => hy("/dispatch hl.dsp.event(\"skerry:panel:daily\")").map(drop),
         "status" => {
             say!("{}", if on() { "on" } else { "off" });
             Ok(())
         }
         _ => {
-            say!("usage: skerry on | off | toggle | status | check | doctor | uninstall | level auto|full|light|low | accent theme|auto|#rrggbb | colors auto|exact|monitor | font inter|omarchy | paper next|prev|<file> | arrange [workspace] [floating|dwindle|scrolling] | files skerry|folio | minimize | remove-app <program> | refresh");
+            say!("usage: skerry on | off | toggle | status | day | check | doctor | uninstall | level auto|full|light|low | accent theme|auto|#rrggbb | colors auto|exact|monitor | font inter|omarchy | paper next|prev|<file> | arrange [workspace] [floating|dwindle|scrolling] | files skerry|folio | minimize | remove-app <program> | refresh");
             Err(2)
         }
     };

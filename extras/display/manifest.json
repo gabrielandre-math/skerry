@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "io.github.gabrielandre-math.skerry-display",
   "name": "Skerry display",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "author": "Gabriel Andre",
   "description": "Volume, brightness and status as a glass pill that comes out of the information group",
   "kinds": ["panel"],

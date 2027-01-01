@@ -26,6 +26,7 @@ Item {
           readonly property int n: index - month.blank + 1
           width: month.width / 7; height: 16.5
           Rectangle { visible: parent.n === month.day; anchors.centerIn: parent; width: 17; height: 17; radius: 8.5; color: Look.crit }
+          Rectangle { visible: parent.n > 0 && parent.n !== month.day && Sense.marked(Store.today.slice(0, 8) + (parent.n < 10 ? "0" : "") + parent.n); anchors.horizontalCenter: parent.horizontalCenter; y: 14; width: 3; height: 3; radius: 1.5; color: Look.accent; opacity: parent.n < month.day ? 0.45 : 1 }
           Label { visible: parent.n > 0; anchors.centerIn: parent; text: parent.n; font.pixelSize: 10; font.weight: Font.DemiBold; font.features: ({ tnum: 1 }); color: parent.n === month.day ? "#ffffff" : (parent.index + month.weekStart) % 7 % 6 === 0 ? Look.dim : Look.text }
         }
       }

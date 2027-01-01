@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Hyprland
 import qs.Commons
 import "."
+import "Dropped.js" as Dropped
 
 Item {
   id: root
@@ -12,7 +13,22 @@ Item {
   property var item: null
   property string glyph: ""
   property bool brand: false
-  property string tip: item && item.entry ? item.entry.name : item ? item.id : ""
+  property string tip: item && item.entry ? Store.called(item.entry) : item ? item.id : ""
+  // The bar of Omarchy only tells the name of what says it is under the pointer.
+  // Not over a panel, nor after a click: its window would also take the keyboard from a menu just opened.
+  property bool quiet: false
+  property bool clicked: false
+  readonly property bool tooltipHovered: aimed || stood || area.containsMouse && !quiet && !clicked
+  onTooltipHoveredChanged: if (root.host.bar) { if (!tooltipHovered) root.host.bar.hideTooltip(root); else if (!count || aimed || stood) root.host.bar.showTooltip(root, aimed ? Store.t("app.drop").replace("%1", tip) : tip) }
+  // The keyboard is on it.
+  property bool stood: false
+  // Files held over it, when its program opens them. Who keeps the dock knows which programs do, and may need a moment.
+  property bool program: false
+  property bool weighing: false
+  property var fits: []
+  readonly property bool aimed: offer.containsDrag && !weighing && program && fits.indexOf(root.item.entry.id) >= 0
+  signal offered(var files)
+  signal dropped(var files)
   readonly property int count: item ? item.windows.length : 0
   readonly property bool active: item ? item.windows.some(function(w) { return w.activated }) : false
   readonly property bool urgent: item ? item.windows.some(function(w) { return Store.urgentOf(w) }) : false
@@ -21,6 +37,7 @@ Item {
   // How close the pointer is, 0 to 1; the island sets it for all icons at once.
   property real close: 0
   readonly property alias hovered: area.containsMouse
+  readonly property alias finger: area
   readonly property string side: host.bar ? host.bar.position : "bottom"
   readonly property bool upright: side === "left" || side === "right"
   readonly property real most: !Look.prefs.swell ? 0 : Look.tiles ? 0.42 : 0.27
@@ -34,6 +51,25 @@ Item {
   signal picked(int button)
   signal hoverStarted()
   signal hoverEnded()
+  // Pulled along the dock to another place: how far the hand is from where it took it.
+  property bool movable: false
+  readonly property alias lifted: area.lifted
+  // And how far out of the dock.
+  signal pulled(real by, real out)
+  // Something else shows it while it is out.
+  property bool out: false
+  // Taken out of the hand with the button still down.
+  function letGo() { if (area.lifted) { area.lifted = false; area.spent = true; root.putDown() } }
+  signal putDown()
+  // Where it stands, away from its place in the row.
+  property real away: 0
+  property bool loose: false
+  Spring { id: slip; target: root.loose ? 0 : root.away; kind: Pace.move; rest: 0.05 }
+  readonly property real slid: loose ? away : slip.value
+  function place(v) { slip.jump(v) }
+  function here() { born.jump(1); grow.jump(grow.target) }
+  transform: Translate { x: root.upright ? 0 : root.slid; y: root.upright ? root.slid : 0 }
+  z: lifted || Math.abs(slid) > 0.5 && loose ? 2 : 0
   function hop() { hopping.restart() }
   function redraw() { if (logo.item) logo.item.draw() }
 
@@ -42,15 +78,15 @@ Item {
   width: upright ? Look.dockHeight : length
   height: upright ? length : Look.dockHeight
   visible: born.value > 0.01
-  Spring { id: born; property bool set: false; target: set && !root.gone ? 1 : 0; frequency: root.gone ? 26 : 17; damping: root.gone ? 0.95 : 0.62; Component.onCompleted: set = true; onRunningChanged: if (!running && root.gone && value < 0.02) root.faded() }
+  Spring { id: born; property bool set: false; target: set && !root.gone ? 1 : 0; kind: root.gone ? Pace.close : Pace.open; Component.onCompleted: set = true; onRunningChanged: if (!running && root.gone && value < 0.02) root.faded() }
 
   Rectangle {
     anchors.centerIn: parent
     width: root.upright ? 30 * root.k : root.width - 4; height: root.upright ? root.height - 4 : 30 * root.k; radius: 10 * root.k
     color: Look.text
     visible: !Look.tiles
-    opacity: area.containsMouse ? 0.1 : root.active ? 0.07 : 0
-    Behavior on opacity { NumberAnimation { duration: 130 } }
+    opacity: root.out ? 0 : root.aimed ? 0.2 : area.containsMouse || root.stood ? 0.1 : root.active ? 0.07 : 0
+    Behavior on opacity { NumberAnimation { duration: Pace.tint } }
   }
   Item {
     id: art
@@ -58,7 +94,7 @@ Item {
     x: (parent.width - width) / 2 + (root.side === "left" ? lift.value : root.side === "right" ? -lift.value : 0)
     y: (parent.height - height) / 2 - nudge + (root.side === "top" ? lift.value : root.upright ? 0 : -lift.value)
     width: (Look.tiles ? 35 : 23) * root.k; height: width
-    scale: grow.value * Math.max(0, born.value); opacity: Math.min(1, born.value * 1.3)
+    scale: grow.value * Math.max(0, born.value); opacity: root.out ? 0 : Math.min(1, born.value * 1.3)
     transformOrigin: ({ left: Item.Left, right: Item.Right, top: Item.Top })[root.side] || Item.Bottom
     // A click presses it flat; let go, it springs up past its height.
     transform: Scale { origin.x: art.width / 2; origin.y: art.height; xScale: 1 + 0.16 * flat.value; yScale: 1 - 0.27 * flat.value }
@@ -71,9 +107,10 @@ Item {
       Label { anchors.centerIn: parent; text: root.tip.charAt(0).toUpperCase(); font.weight: Font.DemiBold; color: Look.dim }
     }
   }
-  Spring { id: grow; target: 1 + root.most * root.close; frequency: 46; damping: 0.92 }
-  Spring { id: flat; target: area.pressed ? 1 : 0; frequency: 36; damping: 0.3 }
-  Spring { id: lift; target: 0; frequency: 26; damping: 0.4; rest: 0.02 }
+  Halo { on: root.stood; anchors.fill: art; gap: 3; radius: 9 * root.k; scale: art.scale; transformOrigin: art.transformOrigin }
+  Spring { id: grow; target: 1 + Math.max(root.most * root.close, root.aimed ? 0.2 : 0); kind: Pace.track }
+  Spring { id: flat; target: area.containsPress && !area.lifted && !area.spent ? 1 : 0; kind: Pace.press }
+  Spring { id: lift; target: 0; kind: Pace.hop; rest: 0.02 }
   SequentialAnimation {
     id: hopping
     loops: root.starting ? Animation.Infinite : 1
@@ -91,11 +128,11 @@ Item {
     x: root.side === "left" ? rim : root.side === "right" ? parent.width - rim - width : (parent.width - width) / 2
     y: root.upright ? (parent.height - height) / 2 : parent.height - rim - height
     width: root.upright ? thin : long; height: root.upright ? long : thin; radius: thin / 2
-    opacity: root.count ? 1 : 0
+    opacity: root.count && !root.out ? 1 : 0
     color: root.urgent ? Look.warn : Look.tiles ? Qt.alpha(Look.text, root.active ? 0.95 : 0.6) : root.active ? Look.accent : Look.faint
-    Behavior on color { ColorAnimation { duration: 160 } }
+    Behavior on color { ColorAnimation { duration: Pace.fade } }
   }
-  Spring { id: mark; target: root.active || root.urgent ? 14 : root.count > 1 ? 7 : 3; frequency: 24; damping: 0.75; rest: 0.05 }
+  Spring { id: mark; target: root.active || root.urgent ? 14 : root.count > 1 ? 7 : 3; kind: Pace.move; rest: 0.05 }
 
   MouseArea {
     id: area
@@ -103,11 +140,40 @@ Item {
     hoverEnabled: true
     acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
     cursorShape: Qt.PointingHandCursor
-    onReleased: if (containsMouse && root.count) hopping.restart()
-    onClicked: function(mouse) { root.picked(mouse.button) }
-    onContainsMouseChanged: {
-      if (containsMouse) { root.hoverStarted(); if (!root.count && root.host.bar) root.host.bar.showTooltip(root, root.tip) }
-      else { root.hoverEnded(); if (root.host.bar) root.host.bar.hideTooltip(root) }
+    onPressed: function(mouse) { spent = false; grip = at(mouse); deep = beyond(mouse); if (mouse.button === Qt.RightButton) { root.clicked = true; root.picked(mouse.button) } }
+    // Held down it opens its menu, as the right button does, and the same press goes on to a line of it.
+    property bool kept: false
+    property bool lifted: false
+    // It was pulled: letting go is not a click.
+    property bool spent: false
+    property real grip: 0
+    property real deep: 0
+    function beyond(m) { var p = mapToItem(null, m.x, m.y); return root.side === "left" ? p.x : root.side === "right" ? -p.x : root.side === "top" ? p.y : -p.y }
+    function at(m) { var p = mapToItem(null, m.x, m.y); return root.upright ? p.y : p.x }
+    onPositionChanged: function(mouse) {
+      if (!(pressedButtons & Qt.LeftButton) || kept || !root.movable || spent && !lifted) return
+      var by = at(mouse) - grip, out = beyond(mouse) - deep
+      if (!lifted && Math.hypot(by, out) > 6) { lifted = true; spent = true; root.clicked = true }
+      if (lifted) root.pulled(by, out)
     }
+    onCanceled: if (lifted) { lifted = false; root.putDown() }
+    pressAndHoldInterval: 500
+    onPressAndHold: function(mouse) { if (mouse.button !== Qt.LeftButton || spent) return; kept = true; root.clicked = true; root.picked(Qt.RightButton) }
+    onReleased: function(mouse) { if (lifted) { lifted = false; root.putDown() } if (spent) return; if (containsMouse && root.count && mouse.button !== Qt.RightButton && !kept) hopping.restart(); kept = false }
+    onClicked: function(mouse) { if (mouse.button === Qt.RightButton || spent) return; root.clicked = true; root.picked(mouse.button) }
+    onContainsMouseChanged: {
+      if (containsMouse) root.hoverStarted()
+      else { root.clicked = false; root.hoverEnded() }
+    }
+  }
+  DropArea {
+    id: offer
+    property var carried: []
+    anchors.fill: parent; enabled: root.program; keys: ["text/uri-list"]
+    // Turned down at the door it would hear nothing more, so the answer comes with the moves.
+    onEntered: function(d) { carried = Dropped.paths(d); d.accepted = carried.length > 0; if (d.accepted) root.offered(carried) }
+    onPositionChanged: function(d) { d.accepted = root.weighing || root.aimed }
+    // Always a copy: who is asked to move a file takes it away from where it was.
+    onDropped: function(d) { if (!root.aimed) { d.accepted = false; return } d.accept(Qt.CopyAction); root.dropped(carried) }
   }
 }
