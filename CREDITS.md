@@ -50,7 +50,7 @@ Adaptations below are shared under the same license, CC BY-SA 4.0.
 
 ## Icons
 
-- The Files and Wallpapers icons are original work of this project.
+- The icons of programs, folders, drives, files and the trash in `plugin/icons`, and every symbol on the screens, were drawn for this project.
 - Optional icon pack, not included here: [MacTahoe icon theme](https://github.com/vinceliuice/MacTahoe-icon-theme) by Vince Liuice, GPL-3.0.
 
 ## Fonts
@@ -60,7 +60,11 @@ Adaptations below are shared under the same license, CC BY-SA 4.0.
 
 ## Sounds
 
-The interface sounds are synthesized by `plugin/sounds/make.py`. No recordings or samples are used.
+The interface sounds are synthesized by `plugin/sounds/make.rs`. No recordings or samples are used.
+
+## Heads for the 7.1 sound
+
+The files in `apps/heads` are three measured heads (H5, H6 and H7) of the [SADIE II Database](https://doi.org/10.5281/zenodo.12092466), by the AudioLab of the University of York, under the Apache License 2.0 (`apps/heads/LICENSE`). Only the 48 kHz measurements near the horizontal plane were kept.
 
 ## Logos of the services
 

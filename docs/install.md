@@ -8,7 +8,8 @@
 | `motion` | Springs, shadow, light on the border, buttons on the left of the title bar | yes |
 | `apps` | Settings, Files, Task Manager and Wallpapers | yes |
 | `themes` | Eleven themes with their pictures | yes |
-| `gtk` | GTK programs in the colors of the theme | yes |
+| `gtk` | GTK programs in the colors of the theme, and OBS, Kdenlive, LocalSend and Moonlight | yes |
+| `lock` | The clock, the day and the music around the password of Omarchy's own lock screen | yes |
 | `video` | Video wallpaper, played by `owe` | no |
 | `crashes` | Opens a program again after a crash, and says so. Tells you about memory, processor, disk, services and temperature | no |
 
@@ -25,9 +26,14 @@ These get lines of ours. A copy is kept before the first change.
 | `~/.config/hypr/hyprland.lua` | One line, or two with `motion`, marked `-- skerry` |
 | `~/.config/omarchy/shell.json` | The layout of the bar |
 | `~/.config/omarchy/shell.toml` | The height of the bar and the glass of the menus, between marks |
-| `~/.config/gtk-3.0/gtk.css`, `~/.config/gtk-4.0/gtk.css` | Two lines at the top |
+| `~/.config/gtk-3.0/gtk.css`, `~/.config/gtk-4.0/gtk.css` | Three lines at the top |
+| `~/.config/obs-studio/user.ini`, `~/.config/kdenliverc`, the settings of LocalSend | With `gtk`: the color theme, only where it is still the one the program came with |
 
 Everything else goes to folders of its own. Key combinations that you have bound yourself stay yours if you say so.
+
+## The lock screen
+
+Omarchy's own lock takes the password, checks it and unlocks. `lock` only draws around it, and only after its screen was made once without a fault. When the shell starts, Skerry asks the lock whether it answers. If it does not, the one of Omarchy comes back by itself. To go back by hand, turn it off in Settings, Desktop, or run `omarchy plugin disable io.github.gabrielandre-math.skerry-lock` and `omarchy plugin enable omarchy.lock`.
 
 ## What comes from the network
 

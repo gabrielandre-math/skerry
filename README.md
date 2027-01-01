@@ -26,7 +26,7 @@ I made it for the computer I use all day. It runs on top of Omarchy, keeps your 
 
 ### The dock
 
-Icons grow under the pointer and their neighbors make room. Hover to see the windows of an app, click to bring them back, right click for the menu. It can live on any of the four edges, change size, and hide while there are windows.
+Icons grow under the pointer and their neighbors make room. Hover to see the windows of an app, click to bring them back, right click for the menu. Drag an icon to give it another place, or out of the dock to take it away. Drop a file on a program to open it there. The dock can live on any of the four edges, change size, and hide while there are windows.
 
 ![The dock on the left edge](docs/images/dock-left.webp)
 
@@ -43,6 +43,10 @@ A click opens more. The weather opens the forecast. The day panel keeps your app
 ![The forecast of the next hours and days](docs/images/forecast.webp)
 
 ![The day panel](docs/images/day.webp)
+
+### Menus
+
+Press, slide to a line and let go: every menu works in one movement, and a plain click keeps it open as always. The right button in a field undoes, cuts, copies, pastes and selects everything.
 
 ### Windows
 
@@ -61,11 +65,13 @@ Text, pictures, links and colors, with search. Pin what you use every day.
 
 ### The desktop
 
-Right click on the empty desktop to add a gadget, make a folder, change the wallpaper or put things in order. There are fifteen gadgets: two clocks, month, weather, music, to do, notes, a timer, appointments, temperature, load, network, health, photos and the assistant. Hold one to move it. Click one to see more of the same thing: the song with its cover, the month with what is marked, the hour in other cities.
+Right click on the empty desktop to add a gadget, make a folder, change the wallpaper or put things in order. There are twenty one gadgets, among them clocks, month, weather, music, to do, notes, a timer, appointments, habits, temperature, network, battery, sound, photos and the assistant. Click one to see more of the same thing: the song with its cover, the month with what is marked, the hour in other cities.
+
+Drag a gadget and the places where it fits show up, six groups along the edges of the screen. It joins the group where you let go, and the others make room. With the assistant on, "add milk to my list" or "start 20 minutes" goes straight to the gadget.
 
 ![Gadgets on the left and files on the right of the desktop](docs/images/gadgets.webp)
 
-What is in your Desktop folder shows there. Drag files, draw a box around several, rename, copy, undo. They can keep themselves organized by kind, name or date, and a new file goes to its place by itself.
+What is in your Desktop folder shows there. Drag files, draw a rectangle around several, rename, copy, undo. They can keep themselves organized by kind, name or date, and a new file goes to its place by itself.
 
 | | |
 |---|---|
@@ -73,9 +79,25 @@ What is in your Desktop folder shows there. Drag files, draw a box around severa
 
 ![The music gadget open, with the cover and the controls](docs/images/gadget-open.webp)
 
+### When you arrive
+
+The first time you unlock the computer in a day, the whole screen shows what is waiting: what needs you, what happened while you were away, the agenda, the weather, the health of the computer and your to do list. With the assistant on, it presents each part and says where it would begin. Any key skips to the end. `SUPER` `B` opens it at any hour, and Settings has a switch.
+
+![The overview of the day](docs/images/overview.webp)
+
+The lock screen has the same look. Omarchy still takes and checks the password. Around it are the clock, the next event, the song and how many things wait. It shows numbers, not titles, unless you choose otherwise.
+
+![The lock screen, with the clock and a row of cards at the bottom](docs/images/lock.webp)
+
 ### Files and Task Manager
 
-Files has tabs, previews, search and undo. Task Manager has an overview, processes, graphs, cooling, health, a page for crashes and one for your agents.
+Files has tabs, previews, groups, search, and undo and redo for what you did. The right button offers what fits the place where you press: a file, a folder, the empty space, a disk, a tab.
+
+A long copy shows how far it is and can be stopped. When a name is taken, it shows both files and asks once for all of them. You can rename many at a time, compress and extract, choose the program that opens a kind of file, and see sizes and permissions.
+
+The trash says how much is in it before you empty it, and puts things back where they came from. Files never deletes your home folder, what holds it, or a folder with another disk inside. A folder with 5,000 files opens without holding the window.
+
+Task Manager has an overview, processes, graphs, cooling, health, a page for crashes and one for your agents.
 
 | | |
 |---|---|
@@ -83,7 +105,7 @@ Files has tabs, previews, search and undo. Task Manager has an overview, process
 
 ### Eleven themes
 
-Nine dark and two light. A theme changes the windows, the terminal, the editor and the wallpaper together, as every Omarchy theme does.
+Nine dark and two light. A theme changes the windows, the terminal, the editor and the wallpaper together, as every Omarchy theme does. GTK programs follow it too, and so do OBS, Kdenlive, LocalSend and the dialogs of Hyprland. Moonlight takes it in its bar.
 
 They all come with the installer. Each one is also a theme by itself, with its videos, and works on Omarchy without the rest: [Aurora](https://github.com/gabrielandre-math/omarchy-skerry-aurora-theme), [Dawn](https://github.com/gabrielandre-math/omarchy-skerry-dawn-theme), [Dusk](https://github.com/gabrielandre-math/omarchy-skerry-dusk-theme), [Ember](https://github.com/gabrielandre-math/omarchy-skerry-ember-theme), [Forest](https://github.com/gabrielandre-math/omarchy-skerry-forest-theme), [Graphite](https://github.com/gabrielandre-math/omarchy-skerry-graphite-theme), [Lagoon](https://github.com/gabrielandre-math/omarchy-skerry-lagoon-theme), [Nebula](https://github.com/gabrielandre-math/omarchy-skerry-nebula-theme), [Night](https://github.com/gabrielandre-math/omarchy-skerry-night-theme), [Sakura](https://github.com/gabrielandre-math/omarchy-skerry-sakura-theme) and [Tahoe](https://github.com/gabrielandre-math/omarchy-skerry-tahoe-theme).
 
@@ -102,6 +124,8 @@ Each theme has its own scenes, filmed by people who allow them to be shared. Add
 ![The Wallpapers window](docs/images/wallpapers.webp)
 
 ### Notifications and volume
+
+A notification comes out of the information group and goes back into it. Pull it aside to dismiss it, or rest the pointer on it to keep it there.
 
 | | |
 |---|---|
@@ -185,6 +209,34 @@ A small program looks at the computer every 15 seconds. It calls no agent, and s
 
 If you gave that subject to an account, it looks into it first and the notice brings the cause. Each kind has a switch, and each notice has a "Don't tell me again". It takes 11 MB of memory. This also comes with the `crashes` part.
 
+### Lights
+
+While the assistant works, the lights of the computer can take the colors of its edge. When it finishes, each one goes back to what it was. It is off until you turn it on, and a light you turned off stays off.
+
+A device that saves every color in a memory that wears out does not follow. It keeps the light you chose, and Settings says why.
+
+Skerry finds the lights through four standard ways: the LEDs that Linux knows, keyboards with the lighting of HID, keyboards with open firmware (VIA) and a running OpenRGB server. WLED lamps on your network are looked for only when you ask. Nothing is installed for it. When a device needs permission, Settings shows the line to add and never adds it alone.
+
+A keyboard has a page of its own, with a drawing that follows its size and its layout. With open firmware you change the effect, the color and what each key does, layer by layer.
+
+| | |
+|---|---|
+| ![The lights of the computer in Settings](docs/images/lights.webp) | ![A keyboard and its keys](docs/images/keyboard.webp) |
+
+### Sound
+
+The Sound page draws the headphones, speakers and microphone you have, by the kind of each one, and shows the way the sound takes from the program to your ears. Pick where it goes, the volume of each program and test each channel.
+
+An optional part adjusts the sound of one device: equalizer, dynamics, voice cleaning and 7.1 for headphones. It runs on the filters of PipeWire, compares with the original at the same loudness, and goes back by itself if you do not keep it. With the assistant on, you can say how you want it to sound and it proposes the adjustment, inside fixed limits.
+
+![The Sound page](docs/images/sound.webp)
+
+The desktop has sounds of its own, and they are off until you turn them on. There are twelve notification tones, six call rings and a short sound for what happens: a message, a reminder, a screenshot, a copy that finished, the trash. Click any of them to hear it, set their level apart from the volume, and choose which moments make a sound. Notices stay quiet during Focus, and only a timer is heard over a call or a recording. All of them are made by code in this repository, with no recordings.
+
+### Icons
+
+Programs, folders, drives and file types are one family of drawings, with a version of its own for small sizes. The symbols on the screens are one set too, in the same line. Brands keep their own icon.
+
 ### Settings
 
 Everything above can be changed there, and it changes as you touch it.
@@ -215,6 +267,7 @@ When something is missing, such as a package or video decoding, Settings says wh
 | `SUPER` alone, or `SUPER` `D` | Start |
 | `SUPER` `R` | Quick search |
 | `SUPER` `N` | Day panel |
+| `SUPER` `B` | Overview of the day |
 | `SUPER` `P` | Quick settings |
 | `SUPER` `CTRL` `V` | What you copied |
 | `SUPER` `M` | Minimize the window |
@@ -226,6 +279,9 @@ When something is missing, such as a package or video decoding, Settings says wh
 | `ALT` `TAB` | Switch windows |
 | `F3` | Tidy up the windows, again for the next layout |
 | `SHIFT` `F3` | See all windows |
+| `CTRL` `F3` | The keyboard goes to the dock: arrows, a letter, `ENTER` |
+| `CTRL` `SHIFT` `F3` | The keyboard goes to the gadgets |
+| `ESC`, while dragging | Puts back what is in your hand |
 | `CTRL` `ALT` arrows | Send the window to a side |
 | `Space`, in Files | See what is inside |
 | Right click on the empty desktop, a gadget or a file | Its menu |
@@ -254,7 +310,7 @@ The installer shows what will change and asks before it starts. To only read the
 ./install --dry-run
 ```
 
-You choose the parts: the bar, the motion of the windows, the apps, the themes, GTK colors, video wallpaper, and crashes with the notices. The last two are not marked at first. The videos are a separate download, and you see the size before it begins.
+You choose the parts: the bar, the motion of the windows, the apps, the themes, GTK colors, the lock screen, video wallpaper, and crashes with the notices. The last two are not marked at first. The videos are a separate download, and you see the size before it begins.
 
 Two small programs are compiled on your computer, so it needs Rust. If it is not there, the installer offers to install it. Without Rust you still get the bar and the themes, with empty meters.
 
@@ -308,6 +364,7 @@ These are the things that use the network:
 - Wallpapers searches Wikimedia Commons, NASA, Pexels or Pixabay when you ask it to. The last two need a key of your own.
 - The installer downloads Rust libraries, and the videos if you want them.
 - If you use agents or the assistant, the account that does a job receives what you asked and the facts about it: names of programs, windows and files, parts of the system log and, for a crash, its stack. It goes to the company behind that account. While it works, an agent can read files of yours to find the cause. It is told to leave passwords, keys, browser profiles and messages alone. Settings says this on the page where you choose.
+- Lamps on your network are looked for only when you press the button for it, with questions that do not leave your network.
 - The services you connect are read through the account you connected them to. The record of the computer goes with a question about its health. Codes and passwords in notifications are masked before the assistant sees them.
 
 ## Limits
@@ -315,6 +372,8 @@ These are the things that use the network:
 - It is made for Omarchy 4.6 and Hyprland 0.57. It does not run on other desktops.
 - I use it on one computer, with an NVIDIA card and two screens. AMD, Intel and laptops were only tested with simulated hardware. If you have one of those, your report helps a lot.
 - The limits that choose the level are estimates. If the choice is wrong for your computer, change it in Settings and tell me.
+- The lights were tested on real hardware with an OpenRGB server, memory sticks and a board. Keyboards with open firmware, HID lighting and WLED were tested against simulated ones.
+- 7.1 and the adjustments of sound were measured on a bench, and not on every kind of device. Bluetooth and HDMI are the ones with the least use.
 - The interface is in English and Brazilian Portuguese.
 - The buttons on the title bar need the package `omarchy-hyprland-titlebars`.
 
