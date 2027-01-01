@@ -64,8 +64,12 @@ PanelWindow {
 
   Tips {}
 
+  // The last row and column stay empty. While the window grows, the picture it still has is drawn in the new size with its
+  // edge repeated, and a card cut by that edge would run down the screen in stripes.
+  Item { id: port; width: win.width - 1; height: win.height - 1; clip: true }
   Item {
     id: all
+    parent: port
     x: win.side === "l" ? win.pad : win.side === "r" ? win.width - win.pad : Math.round(win.width / 2)
     y: win.low ? win.height - win.pad : win.pad
     Keys.onEscapePressed: win.rest()
