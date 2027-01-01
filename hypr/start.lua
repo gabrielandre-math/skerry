@@ -15,6 +15,17 @@ local function load(name)
   if not fine then print("skerry: " .. name .. ": " .. tostring(why)) end
 end
 
+-- Skerry OS brings the cover of its boot screen, in a folder that goes before the one of Omarchy.
+local ours = "/usr/lib/skerry-os/bin"
+if read(ours .. "/omarchy-launch-shell") then
+  local theirs = (os.getenv("OMARCHY_PATH") or "/usr/share/omarchy") .. "/bin"
+  local path = { ours, theirs }
+  for folder in (os.getenv("PATH") or "/usr/local/bin:/usr/bin"):gmatch("[^:]+") do
+    if folder ~= ours and folder ~= theirs then table.insert(path, folder) end
+  end
+  hl.env("PATH", table.concat(path, ":"))
+end
+
 load("look.lua")
 -- The bar is on when it has a place in the layout. The other plugins have longer names, so the quotes matter.
 if (read(os.getenv("HOME") .. "/.config/omarchy/shell.json") or ""):find('"io.github.gabrielandre-math.skerry"', 1, true) then
