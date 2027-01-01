@@ -109,6 +109,11 @@ Scope {
           if (shelf.entries.length > 1) out.push(to("󰒺", "desk.sort", "sort"))
           if (shelf.ready) out.push(["󰉖", Store.t("desk.files"), function() { Quickshell.execDetached([Quickshell.env("HOME") + "/.local/bin/skerry-files", shelf.dir]) }])
           out.push(["󰆍", Store.t("desk.terminal"), function() { shelf.terminal() }], null)
+        } else {
+          // The files are on one screen only, but their folder is a click away from any of them.
+          var main = Store.shelves[Store.homeScreen] || shelf
+          if (main && main.ready) out.push(["󰉖", Store.t("desk.files"), function() { Quickshell.execDetached([Quickshell.env("HOME") + "/.local/bin/skerry-files", main.dir]) }])
+          if (main) out.push(["󰆍", Store.t("desk.terminal"), function() { main.terminal() }], null)
         }
         out.push(["󰕮", Store.t("desk.gadget"), function() { Store.panelRequested("gadgets", root.screenName) }])
         out.push(Look.prefs.desk === false ? ["󰈈", Store.t("desk.gadgets.on"), function() { Look.choose("desk", true) }] : ["󰈉", Store.t("desk.gadgets.off"), function() { Look.choose("desk", false) }], null)
