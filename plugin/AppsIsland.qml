@@ -17,7 +17,7 @@ Island {
   onLockedChanged: Daily.locked = locked
   // Asked for at once, so that it is there for the arrival.
   readonly property string daily: Daily.how
-  onPanelOpenChanged: if (panelOpen) start.redraw()
+  onPanelOpenChanged: if (panelOpen) { start.redraw(); wind.leave() }
   pressable: false
   // On a small screen, only as many as fit along the edge.
   readonly property int most: { var s = root.host.screen; return !s ? 99 : flat ? (s.width < 1400 ? 7 - (binned ? 1 : 0) : 99) : Math.max(3, Math.floor((s.height - 280) / (46 * Look.dock)) - (binned ? 2 : 1)) }
@@ -286,6 +286,12 @@ Island {
 
   // Something of the dock is open: neither a preview nor a name comes up over it.
   readonly property bool busy: menu.open || panelOpen || clipsOpen || searchOpen || windowsOpen || organizerOpen || dayOpen || talkOpen
+  // What the mark lets out goes through the glass it stands on, on its way up to the panel.
+  within: Breath {
+    id: wind
+    anchors.fill: parent; radius: root.glass.bow; open: root.panelOpen; keeps: false; span: 1500
+    function leave() { origin = start.mapToItem(wind, start.width / 2, start.height / 2); puff() }
+  }
   DockIcon {
     id: start
     host: root.host; quiet: root.busy; brand: true; tip: Store.t("start")

@@ -26,6 +26,7 @@ Item {
 
   function draw() { if (Commons.Style.reduceMotion) { drawn = 1; return } running.stop(); run = 0; tracing.restart() }
   function sweep() { if (!Commons.Style.reduceMotion && !tracing.running && !running.running) running.restart() }
+  function stir() {}
   Component.onCompleted: draw()
   onHotChanged: if (hot) sweep()
 

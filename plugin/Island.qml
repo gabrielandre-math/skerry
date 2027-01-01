@@ -19,6 +19,8 @@ Item {
   property bool loose: false
   property string tip: ""
   property alias glass: pane
+  // What lives in the glass itself, under what stands on it.
+  property alias within: bed.data
   readonly property bool hovered: area.containsMouse
   default property alias body: row.data
   property alias spacing: row.spacing
@@ -46,6 +48,7 @@ Item {
 
     readonly property real bow: Math.min(height / 2, width / 2, Look.tiles ? 21 * island.grown : 99)
     Glass { anchors.fill: parent; radius: pane.bow }
+    Item { id: bed; anchors.fill: parent }
     Rectangle {
       anchors.fill: parent; radius: pane.bow; color: Look.text
       opacity: !island.pressable ? 0 : area.containsPress ? 0.12 : area.containsMouse ? 0.06 : 0

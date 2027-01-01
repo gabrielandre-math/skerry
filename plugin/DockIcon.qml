@@ -9,7 +9,9 @@ Item {
   id: root
   required property var host
   // The light only runs by itself on the monitor in use.
-  readonly property bool fronted: !!Hyprland.focusedMonitor && !!QsWindow.window && !!QsWindow.window.screen && QsWindow.window.screen.name === Hyprland.focusedMonitor.name
+  // Something fills this monitor, over the dock: a game, a film.
+  readonly property var monitor: QsWindow.window && QsWindow.window.screen ? Hyprland.monitorFor(QsWindow.window.screen) : null
+  readonly property bool covered: !!monitor && !!monitor.activeWorkspace && monitor.activeWorkspace.hasFullscreen
   property var item: null
   property string glyph: ""
   property bool brand: false
@@ -102,10 +104,10 @@ Item {
     width: (Look.tiles ? 35 : 23) * root.k; height: width
     scale: grow.value * Math.max(0, born.value); opacity: root.out ? 0 : Math.min(1, born.value * 1.3)
     transformOrigin: ({ left: Item.Left, right: Item.Right, top: Item.Top })[root.side] || Item.Bottom
-    // A click presses it flat; let go, it springs up past its height.
-    transform: Scale { origin.x: art.width / 2; origin.y: art.height; xScale: 1 + 0.16 * flat.value; yScale: 1 - 0.27 * flat.value }
+    // A click presses it a little; let go, it comes back with a breath of its own.
+    transform: Scale { origin.x: art.width / 2; origin.y: art.height; xScale: 1 + 0.07 * flat.value; yScale: 1 - 0.13 * flat.value }
     Suit { id: picture; anchors.fill: parent; visible: !root.brand && !root.bin; entry: root.item && root.item.entry ? root.item.entry : null; source: root.source }
-    Loader { id: logo; anchors.centerIn: parent; active: root.brand; sourceComponent: Mark { width: (Look.tiles ? 31 : 22) * root.k; hot: area.containsMouse; lively: Look.prefs.light && Look.level !== "low" && root.fronted } }
+    Loader { id: logo; anchors.centerIn: parent; active: root.brand; sourceComponent: Mark { width: (Look.tiles ? 31 : 22) * root.k; hot: area.containsMouse; lively: Look.prefs.light && Look.level !== "low" && !root.covered } }
     Loader { anchors.centerIn: parent; active: root.bin; sourceComponent: PailFace { width: (Look.tiles ? 37 : 25) * root.k; height: width } }
     Glyph { anchors.fill: parent; visible: root.glyph !== ""; text: root.glyph; font.pixelSize: Math.round(20 * root.k); color: Look.accent }
     Rectangle {
@@ -117,12 +119,12 @@ Item {
   Halo { on: root.stood; anchors.fill: art; gap: 3; radius: 9 * root.k; scale: art.scale; transformOrigin: art.transformOrigin }
   Spring { id: grow; target: 1 + Math.max(root.most * root.close, root.aimed ? 0.2 : 0); kind: Pace.track }
   Spring { id: flat; target: area.containsPress && !area.lifted && !area.spent ? 1 : fed.running ? 0.6 : 0; kind: Pace.press }
-  Spring { id: lift; target: 0; kind: Pace.hop; rest: 0.02 }
+  Spring { id: lift; target: 0; kind: Pace.skip; rest: 0.02 }
   SequentialAnimation {
     id: hopping
     loops: root.starting ? Animation.Infinite : 1
     running: root.starting
-    PropertyAction { target: lift; property: "target"; value: 13 * root.k }
+    PropertyAction { target: lift; property: "target"; value: 7 * root.k }
     PauseAnimation { duration: 140 }
     PropertyAction { target: lift; property: "target"; value: 0 }
     PauseAnimation { duration: root.starting ? 330 : 0 }

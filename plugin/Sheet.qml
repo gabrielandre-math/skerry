@@ -26,6 +26,9 @@ PanelWindow {
   property Item focusItem: null
   property bool primed: false
   property real margin: 10
+  // How much light goes into the glass with the touch that opens it, and whether some of it stays.
+  property real air: 0.42
+  property bool airStays: false
   default property alias body: holder.data
   signal dismissed()
 
@@ -101,7 +104,7 @@ PanelWindow {
 
   // The first frame of a new window is slow; the movement waits for it instead of starting halfway.
   property bool away: false
-  function go() { away = true; if (Style.reduceMotion) wave = 1; else waving.restart() }
+  function go() { away = true; if (!loose && !brisk) breath.puff(); if (Style.reduceMotion) wave = 1; else waving.restart() }
   FrameAnimation {
     property int seen: 0
     running: sheet.open && !sheet.away
@@ -198,6 +201,12 @@ PanelWindow {
       layer.enabled: sheet.moving && !Style.reduceMotion
       layer.smooth: true; layer.mipmap: true
       layer.effect: MultiEffect { autoPaddingEnabled: false; blurEnabled: true; blurMax: 40; blur: Math.max(0, Math.min(1, (1 - sheet.t) * 1.15)) }
+      Breath {
+        id: breath
+        width: sheet.panelWidth; height: sheet.to.height
+        open: sheet.open; keeps: sheet.airStays; power: sheet.air; span: sheet.airStays ? 1700 : 1300
+        origin: Qt.point(sheet.heart.x - sheet.to.x, sheet.heart.y - sheet.to.y)
+      }
       // Loose blocks that do not fit on a low screen scroll.
       Rectangle {
         id: veil

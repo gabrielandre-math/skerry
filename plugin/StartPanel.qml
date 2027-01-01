@@ -15,6 +15,9 @@ Sheet {
   onOpenChanged: if (open) { search.text = ""; finder.cursor = 0; grid.contentY = 0; more.close(); reveal = false }
   Finder { id: finder; query: search.text.trim(); onDone: root.dismissed() }
 
+  // It is the mark that opens this one.
+  air: 0.7; airStays: true
+
   Field {
     id: search
     x: 18; y: 18; width: parent.width - 36; height: 46
@@ -59,10 +62,10 @@ Sheet {
     readonly property bool buried: Store.buried.indexOf(modelData.id) >= 0
     opacity: here * (buried ? 0.45 : 1); scale: 0.86 + 0.14 * here
     transform: Translate { y: (1 - tile.here) * 14 }
-    width: Math.floor((root.panelWidth - 36) / 6); height: 88; radius: 16
+    width: Math.floor((root.panelWidth - 36) / 6); height: 88; radius: 16; give: 3
     acceptedButtons: Qt.LeftButton | Qt.RightButton
     onClicked: function(mouse) { if (mouse.button === Qt.RightButton) { var p = tile.mapToItem(more.parent, mouse.x, mouse.y); more.show(modelData, p, tile.finger) } else { var app = modelData; root.dismissed(); Store.launch(app) } }
-    Suit { id: appIcon; anchors.horizontalCenter: parent.horizontalCenter; y: Look.tiles ? 9 : 12; width: Look.tiles ? 44 : 38; height: width; entry: tile.modelData; scale: lift.value; Spring { id: lift; target: tile.hovered ? 1.08 : 1; kind: Pace.quick } }
+    Suit { id: appIcon; anchors.horizontalCenter: parent.horizontalCenter; y: Look.tiles ? 9 : 12; width: Look.tiles ? 44 : 38; height: width; entry: tile.modelData; scale: lift.value; Spring { id: lift; target: tile.hovered ? 1.05 : 1; kind: Pace.quick } }
     Rectangle { anchors.fill: appIcon; radius: 10; color: Look.fillHover; visible: appIcon.status !== Image.Ready && appIcon.status !== Image.Loading; Label { anchors.centerIn: parent; text: tile.modelData.name.charAt(0).toUpperCase(); font.pixelSize: 17; font.weight: Font.DemiBold; color: Look.dim } }
     Label { x: 2; y: 59; width: parent.width - 4; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap; maximumLineCount: 2; lineHeight: 0.9; text: Store.called(tile.modelData); font.pixelSize: 12 }
   }
