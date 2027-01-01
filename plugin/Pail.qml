@@ -23,16 +23,15 @@ Singleton {
     command: [pail.tool, "folders", "trash", "count"]
     stdout: StdioCollector {
       onStreamFinished: {
-        var n = parseInt(text), was = pail.items
-        if (!(n >= 0)) return
-        pail.items = n
-        // The first thing ever thrown away is what makes the folder.
-        if (!was && n) { near.path = ""; near.path = pail.folder }
+        var n = parseInt(text)
+        if (n >= 0) pail.items = n
       }
     }
     onExited: if (pail.again) { pail.again = false; Qt.callLater(pail.count) }
   }
   Process { id: weighing; command: [pail.tool, "folders", "trash"]; stdout: SplitParser { onRead: function(line) { try { pail.held = JSON.parse(line) } catch (e) {} } } }
   FileView { id: near; path: pail.folder; preload: false; printErrors: false; watchChanges: true; onFileChanged: rest.restart() }
+  // The first thing ever thrown away is what makes the folder, and only the place where it appears can tell.
+  FileView { path: pail.folder.replace(/\/Trash\/files$/, ""); preload: false; printErrors: false; watchChanges: true; onFileChanged: { near.path = ""; near.path = pail.folder; rest.restart() } }
   Timer { id: rest; interval: 250; onTriggered: pail.count() }
 }

@@ -61,7 +61,7 @@ To use a second account of the same agent, choose "Add another account" on that 
 
 ## Updating
 
-`git pull`, then `./install` again. It changes only what is different, and leaves your settings and your bar as they are.
+`git pull`, then `./install` again. It changes only what is different, and leaves your settings and your bar as they are. When the bar itself changed, the shell starts again by itself, so you see the new one at once.
 
 ## Taking out
 

@@ -338,6 +338,7 @@ if running; then
 else
   say "There is no Hyprland session here. It starts the next time you log in."
 fi
+renew_shell "$target/plugin" "$plugins/$id-display" "$plugins/$id-notices" "$plugins/$id-lock"
 
 # ---- 9. this computer
 if [[ -n $rust ]]; then
