@@ -46,6 +46,8 @@ Lift 1.0 Lift.qml
 Carry 1.0 Carry.qml
 EdgePick 1.0 EdgePick.qml
 Mark 1.0 Mark.qml
+Breath 1.0 Breath.qml
+singleton Brand 1.0 Brand.qml
 ClipsPanel 1.0 ClipsPanel.qml
 Spark 1.0 Spark.qml
 Peek 1.0 Peek.qml
@@ -71,6 +73,7 @@ Symbol 1.0 Symbol.qml
 Dots 1.0 Dots.qml
 Words 1.0 Words.qml
 Haul 1.0 Haul.qml
+Glance 1.0 Glance.qml
 Genie 1.0 Genie.qml
 TileMenu 1.0 TileMenu.qml
 Steady 1.0 Steady.qml

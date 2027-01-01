@@ -15,6 +15,8 @@ layer("skerry-desk", { blur = true, xray = false, ignore_alpha = 0.16, order = -
 -- that Omarchy puts on a moving wallpaper to take the double click.
 layer("skerry-files", { blur = false, order = -1 })
 layer("skerry-flight", {})
+-- The window that the dock shows whole, under the islands.
+layer("skerry-glance", { blur = false, order = 10 })
 layer("skerry-shade", { blur = false })
 -- The bars of the sound lie over the glass of the pill that holds them.
 layer("skerry-beat", { blur = false, order = -2 })

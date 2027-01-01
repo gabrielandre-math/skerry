@@ -328,7 +328,7 @@ Singleton {
   Process {
     running: true
     command: ["bash", "-c", "n=$(getent passwd \"$USER\" | cut -d: -f5 | cut -d, -f1); [ -n \"$n\" ] || n=$(git config --global user.name); echo \"${n:-$USER}\""]
-    stdout: StdioCollector { onStreamFinished: store.firstName = text.trim().split(" ")[0] }
+    stdout: StdioCollector { onStreamFinished: { var n = text.trim().split(" ")[0]; store.firstName = n.charAt(0).toUpperCase() + n.slice(1) } }
   }
   FileView { id: upFile; path: "/proc/uptime"; blockLoading: true; printErrors: false }
 
@@ -786,6 +786,8 @@ Singleton {
   }
   function plain(s) { return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase() }
   function nameOf(id) { return called(entryFor(id)) }
+  // A window of Omarchy without a name of its own shows its command: omarchy-launch-about is "About".
+  function spoken(title) { var m = /^omarchy-(?:launch-)?([a-z][a-z-]*)$/.exec(title || ""); return m ? m[1].charAt(0).toUpperCase() + m[1].slice(1).replace(/-/g, " ") : title || "" }
   function handleOf(top) {
     var list = Hyprland.toplevels.values
     for (var i = 0; i < list.length; i++) if (list[i].wayland === top) return list[i]
@@ -818,8 +820,9 @@ Singleton {
   function stow(address) {
     if (/^0x[0-9a-f]+$/i.test(address)) Hyprland.dispatch("skerry_windows.hide(\"" + address + "\")")
   }
-  function show(top) {
+  function show(top, seen) {
     var id = addressOf(top)
+    if (seen && id) delete kept[id]
     if (!id || !minimized(top) || !kept[id] || !Hyprland.focusedMonitor) { place(top); return }
     var gone = false
     var go = function() { if (!gone) { gone = true; delete store.kept[id]; store.place(top) } }
@@ -848,15 +851,14 @@ Singleton {
   }
   // The program in front on each monitor, kept while another monitor has the focus.
   property var fronts: ({})
-  // With nothing in front, the name of the system: Omarchy, or an edition of it that brings this desktop in place.
-  FileView { id: edition; path: "/usr/share/skerry-os/name"; blockLoading: true; printErrors: false }
-  readonly property string system: edition.text().trim() || "Omarchy"
+  // With nothing in front, the name of the system.
+  readonly property string system: Look.system
   function frontOf(screen) { return fronts[screen] || system }
   function lookFront() {
     var m = Hyprland.focusedMonitor
     if (!m) return
     var top = ToplevelManager.activeToplevel, h = top ? handleOf(top) : null, here = top && (!h || !h.monitor || h.monitor.name === m.name)
-    var name = here && top.activated ? nameOf(top.appId) || top.title || "" : ""
+    var name = here && top.activated ? nameOf(top.appId) || spoken(top.title) : ""
     if (fronts[m.name] === name) return
     var f = Object.assign({}, fronts); f[m.name] = name; fronts = f
   }

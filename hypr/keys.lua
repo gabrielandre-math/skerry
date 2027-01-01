@@ -32,7 +32,7 @@ end
 
 -- A right click on the empty desktop opens its menu. These layers let the click through; the bar checks its own islands.
 local THROUGH = { ["omarchy-background"] = true, ["omarchy-bar-mist"] = true, ["omarchy-bar"] = true, ["omarchy-notifications"] = true,
-  ["skerry-side"] = true, ["skerry-shade"] = true, ["skerry-beat"] = true, ["skerry-desk"] = true, ["skerry-files"] = true, ["skerry-flight"] = true }
+  ["skerry-side"] = true, ["skerry-shade"] = true, ["skerry-beat"] = true, ["skerry-desk"] = true, ["skerry-files"] = true, ["skerry-flight"] = true, ["skerry-glance"] = true }
 local function inside(p, x, y, w, h) return p.x >= x and p.y >= y and p.x < x + w and p.y < y + h end
 local asked = nil
 hl.bind("mouse:273", function()

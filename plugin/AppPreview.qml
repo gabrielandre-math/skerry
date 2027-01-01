@@ -30,7 +30,9 @@ Item {
   Timer { id: enter; interval: 380; onTriggered: if (root.next) { root.icon = root.next; root.open = true } }
   Timer { id: leave; interval: 260; onTriggered: if (!root.next && !haul.active && !(sheet.item && sheet.item.hovered)) root.open = false; else if (!root.next) restart() }
 
-  Haul { id: haul }
+  Haul { id: haul; onActiveChanged: if (active) glance.close() }
+  Glance { id: glance }
+  onOpenChanged: if (!open && !glance.chosen) glance.close()
 
   Loader {
     id: sheet
@@ -59,7 +61,10 @@ Item {
             width: Math.max(130, Math.round(116 * Store.shape(modelData)) + 16); height: 156; radius: 16
             base: modelData.activated ? Look.fill : "transparent"
             acceptedButtons: Qt.LeftButton | Qt.MiddleButton
-            onClicked: function(mouse) { if (mouse.button === Qt.MiddleButton) modelData.close(); else { root.dismiss(); Store.show(modelData) } }
+            onClicked: function(mouse) { if (mouse.button === Qt.MiddleButton) modelData.close(); else { var seen = glance.win === modelData; glance.keep(); root.dismiss(); Store.show(modelData, seen) } }
+            // Resting on a picture brings the whole window to sight; the click only settles it.
+            readonly property bool pointed: hovered || shut.hovered
+            onPointedChanged: if (!pointed) glance.away(modelData); else if (!haul.active && root.open) glance.look(modelData)
             DragHandler {
               id: pulls
               target: null; acceptedButtons: Qt.LeftButton
@@ -78,7 +83,7 @@ Item {
             }
             Label { x: 10; y: 8; width: parent.width - 44; text: card.modelData.title || ""; font.pixelSize: 12 }
             Press {
-              tip: "close"; anchors.right: parent.right; anchors.rightMargin: 5; y: 4; width: 24; height: 24; radius: 8; activeFocusOnTab: false
+              id: shut; tip: "close"; anchors.right: parent.right; anchors.rightMargin: 5; y: 4; width: 24; height: 24; radius: 8; activeFocusOnTab: false
               onClicked: card.modelData.close()
               Glyph { anchors.fill: parent; text: "󰅖"; font.pixelSize: 13; color: Look.dim }
             }
