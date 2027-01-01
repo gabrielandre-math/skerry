@@ -1,5 +1,7 @@
 ![Skerry](docs/images/banner.webp)
 
+**A calm, functional desktop for people who want a quiet screen**
+
 Skerry gives [Omarchy](https://omarchy.org) a dock, a menu bar, glass panels, windows that minimize into the dock, and wallpapers that move.
 
 I made it for the computer I use all day. It runs on top of Omarchy, keeps your keys and your files, and leaves with one command.
