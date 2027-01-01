@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Effects
 import Quickshell
 import Quickshell.Wayland
-import qs.Commons
+import qs.Commons as Commons
 import "."
 
 // The whole screen for the day, when the person arrives: what the assistant makes of it, what is asked of them, what happened
@@ -49,9 +49,9 @@ PanelWindow {
   function begin() {
     if (!Daily.fresh && !hold.running && wave === 0 && !held) { held = true; hold.start(); return }
     prime.restart()
-    if (Style.reduceMotion) wave = 1; else waving.restart()
+    if (Commons.Style.reduceMotion) wave = 1; else waving.restart()
     Daily.note("seen")
-    if (Services.on && !Style.reduceMotion && Look.prefs.dayTalk !== false && Daily.presented !== about) { present(); Qt.callLater(function() { if (day.open) all.forceActiveFocus() }) }
+    if (Services.on && !Commons.Style.reduceMotion && Look.prefs.dayTalk !== false && Daily.presented !== about) { present(); Qt.callLater(function() { if (day.open) all.forceActiveFocus() }) }
     else Qt.callLater(function() { if (day.open) ask.input.forceActiveFocus() })
   }
 
@@ -175,10 +175,10 @@ PanelWindow {
     Item {
       anchors.fill: parent
       opacity: Math.min(1, come.value)
-      Rectangle { anchors.fill: parent; color: Color.background }
+      Rectangle { anchors.fill: parent; color: Commons.Color.background }
       Image { id: paper; anchors.fill: parent; visible: false; source: Look.paper; sourceSize.width: 640; fillMode: Image.PreserveAspectCrop; asynchronous: false; smooth: true }
       MultiEffect { anchors.fill: parent; scale: day.unlocked ? 1 : 1.1 - 0.1 * day.due(0); source: paper; autoPaddingEnabled: false; blurEnabled: true; blur: 1; blurMax: 128; blurMultiplier: 1.25; contrast: -0.08 }
-      Rectangle { anchors.fill: parent; color: Color.background; opacity: (Look.pale ? 0.42 : 0.5) * day.due(0) }
+      Rectangle { anchors.fill: parent; color: Commons.Color.background; opacity: (Look.pale ? 0.42 : 0.5) * day.due(0) }
     }
     // The hour of the locked screen leaves as the day comes.
     Hour {
@@ -250,7 +250,7 @@ PanelWindow {
             Row {
               spacing: 9
               Repeater { model: Services.links.filter(function(l, i, a) { return a.findIndex(function(o) { return o.id === l.id }) === i }).slice(0, 6); ServiceMark { id: seen; required property var modelData; required property int index; service: modelData.id; size: 18; opacity: 0.45
-                SequentialAnimation on opacity { running: status.visible && day.open && !Style.reduceMotion; loops: Animation.Infinite; PauseAnimation { duration: seen.index * 170 } NumberAnimation { to: 1; duration: 420; easing.type: Easing.InOutSine } NumberAnimation { to: 0.45; duration: 420; easing.type: Easing.InOutSine } PauseAnimation { duration: 1000 - seen.index * 170 } } } }
+                SequentialAnimation on opacity { running: status.visible && day.open && !Commons.Style.reduceMotion; loops: Animation.Infinite; PauseAnimation { duration: seen.index * 170 } NumberAnimation { to: 1; duration: 420; easing.type: Easing.InOutSine } NumberAnimation { to: 0.45; duration: 420; easing.type: Easing.InOutSine } PauseAnimation { duration: 1000 - seen.index * 170 } } } }
               Label { height: 18; text: day.t("reading"); font.pixelSize: 13; color: Look.dim }
             }
           }

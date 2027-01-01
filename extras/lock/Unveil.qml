@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Effects
 import Quickshell
 import Quickshell.Wayland
-import qs.Commons
+import qs.Commons as Commons
 import "../io.github.gabrielandre-math.skerry/plugin"
 
 // What is under the lock when it goes: the same picture and the same hour, which move away and leave the desktop there. The day does that by itself.
@@ -13,7 +13,7 @@ Item {
   property bool gone: false
   Connections {
     target: Daily
-    function onStirred() { if (!Style.reduceMotion) { root.gone = false; root.ready = true } }
+    function onStirred() { if (!Commons.Style.reduceMotion) { root.gone = false; root.ready = true } }
     function onLockedChanged() { if (!Daily.locked && root.ready) root.gone = true }
   }
   Timer { interval: 700; running: root.gone; onTriggered: { root.ready = false; root.gone = false } }
@@ -36,7 +36,7 @@ Item {
       Item {
         anchors.fill: parent
         opacity: 1 - win.away; scale: 1 + 0.07 * win.away
-        Rectangle { anchors.fill: parent; color: Color.background }
+        Rectangle { anchors.fill: parent; color: Commons.Color.background }
         Image { id: paper; anchors.fill: parent; visible: false; source: Look.paper; sourceSize.width: 640; fillMode: Image.PreserveAspectCrop; smooth: true }
         MultiEffect { anchors.fill: parent; source: paper; autoPaddingEnabled: false; blurEnabled: true; blur: 1; blurMax: 128; blurMultiplier: 1.25; contrast: -0.08 }
       }
