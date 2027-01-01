@@ -197,7 +197,7 @@ Flickable {
             id: volume
             required property var modelData
             width: parent.width; spacing: 6
-            Item { width: parent.width; height: 16; Label { font.pixelSize: 12; width: parent.width * 0.45; elide: Text.ElideMiddle; text: volume.modelData.at === "/" ? see.app.t("system") : volume.modelData.at.split("/").pop() } Label { anchors.right: parent.right; font.pixelSize: 12; color: Look.dim; text: see.app.t("left").arg(see.app.bytes(volume.modelData.free)) } }
+            Item { width: parent.width; height: 16; Label { font.pixelSize: 12; width: parent.width * 0.45; elide: Text.ElideMiddle; text: volume.modelData.at === "/" ? see.app.t("system") : volume.modelData.at.split("/").pop() } Label { anchors.right: parent.right; font.pixelSize: 12; color: Look.dim; text: see.app.t("left").arg(Store.bytes(volume.modelData.free)) } }
             Track { width: parent.width; ink: volume.modelData.free / volume.modelData.total < 0.08 ? Look.crit : "#38c872"; share: 1 - volume.modelData.free / volume.modelData.total }
           }
         }

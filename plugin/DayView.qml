@@ -48,6 +48,7 @@ PanelWindow {
   Connections { target: Daily; function onFreshChanged() { if (Daily.fresh && hold.running) { hold.stop(); day.begin() } } }
   function begin() {
     if (!Daily.fresh && !hold.running && wave === 0 && !held) { held = true; hold.start(); return }
+    wind.puff()
     prime.restart()
     if (Commons.Style.reduceMotion) wave = 1; else waving.restart()
     Daily.note("seen")
@@ -180,8 +181,16 @@ PanelWindow {
       MultiEffect { anchors.fill: parent; scale: day.unlocked ? 1 : 1.1 - 0.1 * day.due(0); source: paper; autoPaddingEnabled: false; blurEnabled: true; blur: 1; blurMax: 128; blurMultiplier: 1.25; contrast: -0.08 }
       Rectangle { anchors.fill: parent; color: Commons.Color.background; opacity: (Look.pale ? 0.42 : 0.5) * day.due(0) }
     }
-    // The hour of the locked screen leaves as the day comes.
+    // The light of the mark comes in with the person, over the whole screen.
+    Breath { id: wind; anchors.fill: parent; radius: 0; open: day.open; keeps: false; power: 0.36; grain: height * 0.62; span: 2300; origin: Qt.point(width / 2, height * 0.49) }
+    // The hour and the mark of the locked screen leave as the day comes.
+    Mark {
+      visible: leaving.visible; width: Math.round(76 * leaving.grown); drawn: 1; hot: true
+      anchors.horizontalCenter: parent.horizontalCenter; y: day.height * 0.49 - height / 2
+      opacity: Math.max(0, 1 - 2 * leaving.gone); scale: 1 + 0.5 * leaving.gone
+    }
     Hour {
+      id: leaving
       readonly property real gone: { var x = Math.min(1, day.wave * 900 / 380); return x * x * (3 - 2 * x) }
       visible: day.unlocked && gone < 1
       anchors.horizontalCenter: parent.horizontalCenter
@@ -208,14 +217,14 @@ PanelWindow {
           width: parent.width
           spacing: 0
           Part {
-            visible: Services.on; turn: 0; width: parent.width; height: mark.height + 18
+            visible: Services.on || Look.edition !== ""; turn: 0; width: parent.width; height: mark.height + 18
             Sigil {
               id: mark
               size: Math.round(46 * day.grown); draws: day.open; transformOrigin: Item.Left; scale: 1 + 0.35 * hero.value
               busy: day.presenting && say.speaking || day.awaited || Daily.writing !== null; calling: day.presenting
-              MouseArea { anchors.fill: parent; anchors.margins: -6; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: if (day.presenting) day.skip(); else again.start() }
+              MouseArea { anchors.fill: parent; anchors.margins: -6; hoverEnabled: true; cursorShape: Services.on ? Qt.PointingHandCursor : Qt.ArrowCursor; onClicked: if (!Services.on) mark.draw(); else if (day.presenting) day.skip(); else again.start() }
             }
-            Link { anchors.left: mark.right; anchors.leftMargin: 16; anchors.verticalCenter: mark.verticalCenter; text: day.t("again"); opacity: day.presenting ? 0 : 1; enabled: !day.presenting; Behavior on opacity { NumberAnimation { duration: Pace.turn } } onClicked: again.start() }
+            Link { visible: Services.on; anchors.left: mark.right; anchors.leftMargin: 16; anchors.verticalCenter: mark.verticalCenter; text: day.t("again"); opacity: day.presenting ? 0 : 1; enabled: !day.presenting; Behavior on opacity { NumberAnimation { duration: Pace.turn } } onClicked: again.start() }
           }
           Part {
             turn: 0; width: parent.width; height: hello.height + 30

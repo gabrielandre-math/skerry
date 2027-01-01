@@ -379,8 +379,13 @@ ShellRoot {
         id: aboutPage
         Column {
           spacing: 6
-          Item { width: parent.width; height: 130; Mark { anchors.centerIn: parent; width: 84 } }
-          Card { title: app.t("version"); note: app.t("version.note") }
+          Item {
+            width: parent.width; height: 212
+            Mark { id: whole; anchors.horizontalCenter: parent.horizontalCenter; y: 22; width: 112; hot: over.containsMouse }
+            MouseArea { id: over; anchors.fill: whole; hoverEnabled: true; onClicked: whole.draw() }
+            Label { anchors.horizontalCenter: parent.horizontalCenter; y: 154; text: Look.system; font.family: Look.display; font.pixelSize: 24; font.weight: Font.DemiBold }
+          }
+          Card { title: app.t("version"); note: Look.edition ? app.t("version.edition").arg(Look.edition) : app.t("version.note") }
           Card { title: app.t("turn"); note: app.t("turn.note"); Act { pad: 30; height: 36; radius: 10; base: Look.fillHover; size: 13; text: app.t("turn.do"); onClicked: { app.run([app.home + "/.local/bin/skerry", "off"]) } } }
         }
       }

@@ -142,6 +142,8 @@ ShellRoot {
   // ---- words
   readonly property var loc: Qt.locale(strings.formats)
   function num(v, d) { return Number(v).toLocaleString(loc, "f", d === undefined ? 0 : d) }
+  // A disk is counted as in Files and on the bar, by the thousand; memory by 1024.
+  function room(n) { return Store.bytes(n) }
   function bytes(n) { var u = ["B", "KB", "MB", "GB", "TB"], i = 0; while (n >= 1000 && i < 4) { n /= 1024; i++ } return num(n, i > 1 && n < 100 ? 1 : 0) + " " + u[i] }
   function rate(n) { return bytes(n) + "/s" }
   function pct(v) { return num(v, v < 10 && v >= 0.05 ? 1 : 0) + "%" }
@@ -173,7 +175,7 @@ ShellRoot {
     if (g.id === "cpu") return [["use", pct(d.cpu.use)], ["speed", num(d.cpu.freq, 2) + " GHz"], ["temp", num(d.cpu.temp) + " °C"], ["processes", num(d.list.length)], ["threads", num(d.cpu.threads)], ["uptime", lasted(d.cpu.up)]]
     if (g.id === "mem") return [["inUse", bytes((d.mem.total - d.mem.free) * 1024)], ["available", bytes(d.mem.free * 1024)], ["cached", bytes(d.mem.cached * 1024)], ["swap", bytes((d.mem.swapTotal - d.mem.swapFree) * 1024) + " / " + bytes(d.mem.swapTotal * 1024)]]
     if (g.id === "gpu") return [["use", pct(d.gpu.use)], ["vram", num(d.gpu.used / 1024, 1) + " / " + num(d.gpu.total / 1024, 1) + " GB"], ["temp", num(d.gpu.temp) + " °C"], ["power", num(d.gpu.power) + " W"], ["clock", num(d.gpu.clock) + " MHz"]]
-    if (g.id.indexOf("disk") === 0) return [["active", pct(g.raw.use)], ["reading", rate(g.raw.read)], ["writing", rate(g.raw.write)], ["capacity", bytes(d.root.total)], ["freeSpace", bytes(d.root.free)]]
+    if (g.id.indexOf("disk") === 0) return [["active", pct(g.raw.use)], ["reading", rate(g.raw.read)], ["writing", rate(g.raw.write)], ["capacity", room(d.root.total)], ["freeSpace", room(d.root.free)]]
     return [["down", rate(g.raw.down)], ["up", rate(g.raw.up)], ["totalNet", bytes(g.raw.total)]]
   }
 

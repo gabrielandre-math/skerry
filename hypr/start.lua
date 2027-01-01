@@ -15,8 +15,8 @@ local function load(name)
   if not fine then print("skerry: " .. name .. ": " .. tostring(why)) end
 end
 
--- Skerry OS brings the cover of its boot screen, in a folder that goes before the one of Omarchy.
-local ours = "/usr/lib/skerry-os/bin"
+-- Zensphere OS brings the cover of its boot screen, in a folder that goes before the one of Omarchy.
+local ours = "/usr/lib/zensphere-os/bin"
 if read(ours .. "/omarchy-launch-shell") then
   local theirs = (os.getenv("OMARCHY_PATH") or "/usr/share/omarchy") .. "/bin"
   local path = { ours, theirs }
