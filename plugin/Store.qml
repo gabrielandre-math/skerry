@@ -848,7 +848,10 @@ Singleton {
   }
   // The program in front on each monitor, kept while another monitor has the focus.
   property var fronts: ({})
-  function frontOf(screen) { return fronts[screen] || "Omarchy" }
+  // With nothing in front, the name of the system: Omarchy, or an edition of it that brings this desktop in place.
+  FileView { id: edition; path: "/usr/share/skerry-os/name"; blockLoading: true; printErrors: false }
+  readonly property string system: edition.text().trim() || "Omarchy"
+  function frontOf(screen) { return fronts[screen] || system }
   function lookFront() {
     var m = Hyprland.focusedMonitor
     if (!m) return
