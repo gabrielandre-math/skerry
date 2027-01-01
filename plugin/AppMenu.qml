@@ -13,7 +13,11 @@ Item {
   property Item finger: null
   // Still down: known before the window comes up.
   property bool held: false
-  function show(item, area) { icon = item; finger = area || null; held = area ? area.pressed : false; open = true; asked() }
+  // "empty": the question before the trash is emptied, where the lines were.
+  property string page: ""
+  function turn(to) { if (to === "empty") Pail.weigh(); page = to }
+  signal emptied()
+  function show(item, area) { page = ""; icon = item; finger = area || null; held = area ? area.pressed : false; open = true; asked() }
   // Each time, also when it is up already and only goes to another icon.
   signal asked()
 
@@ -42,15 +46,25 @@ Item {
       brisk: true
       focusItem: keys
       panelWidth: 220
-      panelHeight: actions.length * 38 + 16
+      readonly property bool asks: root.page === "empty"
+      panelHeight: tall.value
+      Spring { id: tall; target: view.asks ? ask.implicitHeight + 12 : view.actions.reduce(function(sum, a) { return sum + (a ? 38 : 9) }, 16); kind: Pace.move; rest: 0.2; Component.onCompleted: jump(target) }
       onAnchorItemChanged: place()
       onDismissed: root.open = false
       Connections { target: root; function onAsked() { menu.reset(); menu.follow(root.finger) } }
       held: root.held
-      Item { id: keys; focus: true; Keys.onPressed: function(e) { menu.key(e) } }
+      Item { id: keys; focus: true; Keys.onPressed: function(e) { if (view.asks) ask.key(e); else menu.key(e) } }
+      EmptyAsk {
+        id: ask
+        x: 6; y: 6; width: parent.width - 12; visible: opacity > 0; enabled: view.asks; opacity: view.asks ? 1 : 0
+        onVisibleChanged: if (!visible) sure = false
+        Behavior on opacity { NumberAnimation { duration: Pace.fade } }
+        onAnswered: function(yes) { if (!yes) { menu.reset(); root.page = ""; return } root.open = false; root.emptied() }
+      }
       Choices {
         id: menu
         x: 8; y: 8; width: parent.width - 16; tall: 38; round: 12
+        enabled: !view.asks; opacity: view.asks ? 0 : 1
         rows: view.actions; due: view.due
         place: function(item, x, y) { var p = view.spot(item, x, y); return menu.mapFromItem(null, p.x, p.y) }
         onHeldChanged: if (!held) root.held = false

@@ -28,6 +28,8 @@ I made it for the computer I use all day. It runs on top of Omarchy, keeps your 
 
 Icons grow under the pointer and their neighbors make room. Hover to see the windows of an app, click to bring them back, right click for the menu. Drag an icon to give it another place, or out of the dock to take it away. Drop a file on a program to open it there. The dock can live on any of the four edges, change size, and hide while there are windows.
 
+The trash is the last icon. Drop files on it to throw them away, and its picture shows whether it holds something. Right click to open it, to put back what you just threw, or to empty it. A switch in Settings takes it off the dock.
+
 ![The dock on the left edge](docs/images/dock-left.webp)
 
 ### The menu bar
@@ -93,7 +95,7 @@ The lock screen has the same look. Omarchy still takes and checks the password. 
 
 Files has tabs, previews, groups, search, and undo and redo for what you did. The right button offers what fits the place where you press: a file, a folder, the empty space, a disk, a tab.
 
-A long copy shows how far it is and can be stopped. When a name is taken, it shows both files and asks once for all of them. You can rename many at a time, compress and extract, choose the program that opens a kind of file, and see sizes and permissions.
+A long copy shows how far it is and can be stopped. When a name is taken, it shows both files and asks once for all of them, in the window and on the desktop. You can rename many at a time, compress and extract, choose the program that opens a kind of file, and see sizes and permissions.
 
 The trash says how much is in it before you empty it, and puts things back where they came from. Files never deletes your home folder, what holds it, or a folder with another disk inside. A folder with 5,000 files opens without holding the window.
 

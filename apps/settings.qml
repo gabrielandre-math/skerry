@@ -320,6 +320,7 @@ ShellRoot {
           Card { title: app.t("dockside"); note: app.t("dockside.note"); Choice { options: [["left", app.t("left")], ["bottom", app.t("bottom")], ["right", app.t("right")], ["top", app.t("top")]]; value: app.dock; onChosen: function(to) { app.dock = to; app.run(["omarchy", "bar", "position", to]); if (to === app.edge) app.settle(to === "left" ? "right" : to === "right" ? "left" : "top") } } }
           Card { title: app.t("swell"); note: app.t("swell.note"); Toggle { on: Look.prefs.swell; onClicked: Look.choose("swell", !on) } }
           Card { title: app.t("apps"); note: app.docked ? app.t("apps.now").replace("%1", app.docked) : app.t("apps.note"); Choice { options: [[5, "5"], [8, "8"], [12, "12"], [18, "18"]]; value: Look.prefs.apps; onChosen: function(to) { Look.choose("apps", to) } } }
+          Card { title: app.t("bin"); note: app.t("bin.note"); Toggle { on: Look.prefs.bin !== false; onClicked: Look.choose("bin", !on) } }
           Card { title: app.t("tiles"); note: app.t("tiles.note"); Choice { options: [["need", app.t("tiles.need")], ["all", app.t("tiles.all")], ["none", app.t("tiles.none")]]; value: Look.prefs.tiles === false ? "none" : Look.wrap; onChosen: function(to) { Look.choose("tiles", to !== "none"); if (to !== "none") Look.choose("wrap", to); app.stretch() } } }
           Card { title: app.t("hide"); note: app.t("hide.note"); Toggle { on: Look.prefs.hide; onClicked: Look.choose("hide", !on) } }
           Head { text: app.t("group") }

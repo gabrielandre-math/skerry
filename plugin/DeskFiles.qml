@@ -57,6 +57,7 @@ Scope {
       var out = []
       if (root.ready) for (var i = 0; i < folder.count; i++) out.push({ path: folder.get(i, "filePath"), name: folder.get(i, "fileName"), dir: folder.get(i, "fileIsDir"), at: Number(folder.get(i, "fileModified")) })
       root.entries = out
+      var fly = {}, some = false; out.forEach(function(e) { if (root.flying[e.path]) { fly[e.path] = root.flying[e.path]; some = true } }); if (some || Object.keys(root.flying).length) root.flying = fly
       if (root.soon && out.some(function(e) { return e.path === root.soon })) { root.pick([root.soon]); root.rename(root.soon) }
     }
   }
@@ -95,6 +96,7 @@ Scope {
   function cellAt(x, y) { return [Math.max(0, Math.min(columns - 1, Math.floor(((screen ? screen.width : 1920) - side - x) / cell))), Math.max(0, Math.min(rows - 1, Math.floor((y - head) / tallCell)))] }
   // Puts them from a place on, each in the nearest one that is free, as far from each other as they were.
   function settle(names, at, from) {
+    if (!names.length) return
     // Placing one by hand is a choice: the order stops being kept.
     if (sorted) Look.choose("deskSort", "")
     var p = {}, busy = {}, k
@@ -156,16 +158,26 @@ Scope {
     wave = true; calm.restart(); flying = fly; landing.args = ["group", dir].concat(args); landing.places = p; landing.restart()
   }
   Timer { id: landing; property var args: []; property var places: ({}); interval: 620; onTriggered: { root.keep(places); root.run(args, function() { root.flying = ({}) }); giveUp.restart() } }
-  Timer { id: giveUp; interval: 2500; onTriggered: root.flying = ({}) }
+  Timer { id: giveUp; interval: 2500; onTriggered: if (root.asked) restart(); else root.flying = ({}) }
 
   // ---- what can be done: one thing after the other, with its progress while it takes long
   readonly property string tool: home + "/.local/share/skerry/skerry-core"
   property var queue: []
   property var job: null
   property var ahead: []
-  function run(args, after, way) { queue = queue.concat([{ args: args, then: after || null, way: way || "", began: Date.now(), at: 0, of: 0, done: 0, all: 0, name: "" }]); next() }
+  // elsewhere: asked from another place, which keeps the keyboard.
+  function run(args, after, way, elsewhere) { queue = queue.concat([{ args: args, then: after || null, way: way || "", elsewhere: elsewhere === true, began: Date.now(), at: 0, of: 0, done: 0, all: 0, name: "" }]); next() }
   function next() { if (job || work.running || !queue.length) return; job = queue[0]; queue = queue.slice(1); work.last = null; work.running = true }
   function stop() { if (work.running) work.write("stop\n") }
+  // The question that waits for the person. The time it waits is not time the job took.
+  property var asked: null
+  function answer(word, all) {
+    var a = asked
+    if (!a) return
+    asked = null
+    if (job) job = Object.assign({}, job, { began: job.began + Date.now() - a.since })
+    if (work.running) work.write(word === "stop" ? "stop\n" : word + (all ? " all\n" : "\n"))
+  }
   Process {
     id: work
     property var last: null
@@ -177,8 +189,7 @@ Scope {
         var d
         try { d = JSON.parse(line) } catch (e) { return }
         if (d.ok !== undefined) work.last = d
-        // Nobody is asked here: what has the same name stays with the other.
-        else if (d.ask) work.write("both all\n")
+        else if (d.ask) root.asked = Object.assign({ since: Date.now(), job: root.job ? root.job.args : null }, d.ask)
         else if (root.job) root.job = Object.assign({}, root.job, { at: d.at, of: d.of, done: d.done, all: d.all, name: d.name || "" })
       }
     }
@@ -186,7 +197,7 @@ Scope {
   }
   function finish() {
     var r = work.last || { ok: false, error: "" }, j = job
-    job = null
+    job = null; asked = null
     if (!j) return
     if (!r.ok) {
       flying = ({})
@@ -198,10 +209,11 @@ Scope {
       if (j.way === "undo") ahead = ahead.concat([r.undo]).slice(-20)
       else { back = back.concat([r.undo]).slice(-20); if (!j.way) ahead = [] }
     }
-    if (j.then && r.ok) j.then(r)
+    // Stopped half way, what was done is still there.
+    if (j.then && (r.ok || (r.made || []).length)) j.then(r)
     // The keys stay here after what was asked here, unless it took long enough to go elsewhere.
-    if (r.ok && Date.now() - j.began < 1500) { regret.restart(); listen() }
-    later.restart(); next()
+    if (r.ok && !j.elsewhere && Date.now() - j.began < 1500) { regret.restart(); listen() }
+    Pail.count(); later.restart(); next()
   }
   function undo() { if (!back.length) return; var u = back[back.length - 1]; back = back.slice(0, -1); run(u, null, "undo") }
   function redo() { if (!ahead.length) return; var u = ahead[ahead.length - 1]; ahead = ahead.slice(0, -1); run(u, null, "redo") }
@@ -222,7 +234,21 @@ Scope {
   function open(list) { Qt.callLater(hush); list.slice(0, 12).forEach(function(e) { if (e.dir) Quickshell.execDetached([home + "/.local/bin/skerry-files", e.path]); else Quickshell.execDetached(["xdg-open", e.path]) }) }
   function rename(p) { soon = ""; renaming = p; root.listen() }
   function named(e, to) { renaming = ""; to = to.trim(); if (to && to !== e.name) run(["rename", e.path, to], function(r) { var n = r.made && r.made[0]; if (!n) return; var p = Object.assign({}, root.places); p[n.split("/").pop()] = root.spots[e.path] || p[e.name]; delete p[e.name]; root.keep(p); root.pick([n]) }) }
-  function trash(list) { var gone = list.map(function(e) { return e.path }); if (gone.length) run(["trash"].concat(gone), function() { root.chosen = ({}) }) }
+  // To the dock they go by themselves, in an arc, and then into the trash.
+  function trash(list) {
+    var gone = list.map(function(e) { return e.path }), dock = Store.pourers[screenName]
+    if (!gone.length || sinking.running) return
+    if (Look.prefs.bin === false || Look.prefs.calm || !Pace.still(100) || !dock || !shown) { run(["trash"].concat(gone), function() { root.chosen = ({}) }); return }
+    var at = dock.aim("bin"), fly = {}
+    gone.forEach(function(p) { fly[p] = at })
+    sinking.gone = gone; flying = fly; sinking.restart()
+  }
+  Timer { id: sinking; property var gone: []; interval: Pace.still(400); onTriggered: { root.run(["trash"].concat(gone), function() { root.chosen = ({}) }); giveUp.restart() } }
+  // Let go over the trash of the dock.
+  function throwIn(paths) {
+    var out = paths.filter(function(p) { return p.indexOf(Pail.folder + "/") !== 0 })
+    if (out.length) run(["trash"].concat(out), function() { root.chosen = ({}) }, "", !out.every(function(p) { return p.indexOf(root.dir + "/") === 0 }))
+  }
   function empty() { run(["empty"], function() { root.tell(Store.t("desk.emptied")) }) }
   function pathsOf(list) { return list.map(function(e) { return e.path }) }
   // What is born beside something lies close to it.
@@ -297,7 +323,8 @@ Scope {
     anchors { top: true; right: true; bottom: true; left: true }
     WlrLayershell.namespace: "skerry-files"
     WlrLayershell.layer: WlrLayer.Bottom
-    WlrLayershell.keyboardFocus: !root.listening ? WlrKeyboardFocus.None : primed.done ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.Exclusive
+    // The question about two of one name has it meanwhile.
+    WlrLayershell.keyboardFocus: !root.listening || root.asked ? WlrKeyboardFocus.None : primed.done ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.Exclusive
 
     Item {
       id: field
@@ -364,17 +391,19 @@ Scope {
           required property string modelData
           required property int index
           readonly property var one: root.entries.find(function(e) { return e.path === file.modelData }) || ({ name: "", path: "", dir: false })
-          readonly property bool here: root.chosen[modelData] === true
+          readonly property bool here: root.chosen[modelData] === true && !trip
           readonly property bool renamed: root.renaming === modelData
           readonly property var trip: root.flying[modelData] || null
-          readonly property point spot: root.spotOf(trip || root.spots[modelData] || [0, 0])
+          // To a place of the grid, or to a point of the screen: the trash of the dock.
+          readonly property bool sunk: trip !== null && trip.x !== undefined
+          readonly property point spot: sunk ? Qt.point(trip.x - root.cell / 2, trip.y - 38) : root.spotOf(trip || root.spots[modelData] || [0, 0])
           readonly property int turn: root.wave ? Math.min(420, index * 26) : 0
           property var carried: null
-          x: spot.x; y: spot.y; z: renamed ? 2 : 0; width: root.cell; height: root.tallCell
-          Behavior on x { enabled: come.value > 0.98; SequentialAnimation { PauseAnimation { duration: file.turn } NumberAnimation { duration: root.wave ? Pace.still(420) : Pace.turn; easing.type: root.wave ? Easing.OutBack : Easing.OutCubic; easing.overshoot: 0.9 } } }
-          Behavior on y { enabled: come.value > 0.98; SequentialAnimation { PauseAnimation { duration: file.turn } NumberAnimation { duration: root.wave ? Pace.still(420) : Pace.turn; easing.type: root.wave ? Easing.OutBack : Easing.OutCubic; easing.overshoot: 0.9 } } }
-          opacity: Math.min(1, come.value * 1.4) * (file.Drag.active || root.lifted && file.here ? 0.35 : 1); scale: (0.7 + 0.3 * come.value) * squeeze.value * tuck.value
-          Spring { id: tuck; target: file.trip ? 0.35 : 1; kind: Pace.fill }
+          x: spot.x; y: spot.y; z: renamed ? 2 : sunk ? 3 : 0; width: root.cell; height: root.tallCell
+          Behavior on x { enabled: come.value > 0.98; SequentialAnimation { PauseAnimation { duration: file.turn } NumberAnimation { duration: file.sunk ? Pace.still(360) : root.wave ? Pace.still(420) : Pace.turn; easing.type: file.sunk ? Easing.OutSine : root.wave ? Easing.OutBack : Easing.OutCubic; easing.overshoot: 0.9 } } }
+          Behavior on y { enabled: come.value > 0.98; SequentialAnimation { PauseAnimation { duration: file.turn } NumberAnimation { duration: file.sunk ? Pace.still(360) : root.wave ? Pace.still(420) : Pace.turn; easing.type: file.sunk ? Easing.InQuad : root.wave ? Easing.OutBack : Easing.OutCubic; easing.overshoot: 0.9 } } }
+          opacity: Math.min(1, come.value * 1.4) * (file.Drag.active || root.lifted && file.here ? 0.35 : 1) * (sunk ? Math.min(1, Math.hypot(spot.x - x, spot.y - y) / 70) : 1); scale: (0.7 + 0.3 * come.value) * squeeze.value * tuck.value
+          Spring { id: tuck; target: file.sunk ? 0.28 : file.trip ? 0.35 : 1; kind: Pace.fill }
           Spring { id: come; target: 0; kind: Pace.open; Component.onCompleted: late.start() }
           Timer { id: late; interval: 30 + Math.min(12, file.index) * 30; onTriggered: come.target = 1 }
           Spring { id: squeeze; target: into.containsDrag ? 1.08 : area.pressed ? 0.94 : 1; kind: Pace.press }
@@ -444,12 +473,12 @@ Scope {
       // ---- what is taking long, and the word of what was just done
       Item {
         id: foot
-        readonly property bool long: root.job !== null && slow.over
+        readonly property bool long: root.job !== null && slow.over && !root.asked
         readonly property bool up: long || root.word !== ""
         property string said: ""
         property var seen: null
         Connections { target: root; function onWordChanged() { if (root.word) foot.said = root.word } function onJobChanged() { if (root.job) foot.seen = root.job; else slow.over = false } }
-        Timer { id: slow; property bool over: false; interval: 500; running: root.job !== null; onTriggered: over = true }
+        Timer { id: slow; property bool over: false; interval: 500; running: root.job !== null && !root.asked; onTriggered: over = true }
         anchors.horizontalCenter: parent.horizontalCenter
         y: parent.height - 116 - height + (1 - show.value) * 16; z: 4
         width: long ? 320 : Math.min(360, tale.implicitWidth + 36); height: long ? 76 : 38
@@ -472,6 +501,7 @@ Scope {
       }
     }
   }
+  DeskClash { shelf: root }
   // The picture of the pointer is being taken, and then carried.
   property bool lifting: false
   property bool lifted: false

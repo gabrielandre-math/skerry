@@ -13,20 +13,23 @@ Item {
   property var item: null
   property string glyph: ""
   property bool brand: false
+  // The trash: it takes any file, and its picture says whether there is something in it.
+  property bool bin: false
   property string tip: item && item.entry ? Store.called(item.entry) : item ? item.id : ""
   // The bar of Omarchy only tells the name of what says it is under the pointer.
   // Not over a panel, nor after a click: its window would also take the keyboard from a menu just opened.
   property bool quiet: false
   property bool clicked: false
   readonly property bool tooltipHovered: aimed || stood || area.containsMouse && !quiet && !clicked
-  onTooltipHoveredChanged: if (root.host.bar) { if (!tooltipHovered) root.host.bar.hideTooltip(root); else if (!count || aimed || stood) root.host.bar.showTooltip(root, aimed ? Store.t("app.drop").replace("%1", tip) : tip) }
+  onTooltipHoveredChanged: if (root.host.bar) { if (!tooltipHovered) root.host.bar.hideTooltip(root); else if (!count || aimed || stood) root.host.bar.showTooltip(root, aimed ? (bin ? Store.t("bin.drop") : Store.t("app.drop").replace("%1", tip)) : tip) }
+  onTipChanged: if (bin && tooltipHovered && !aimed && root.host.bar) root.host.bar.showTooltip(root, tip)
   // The keyboard is on it.
   property bool stood: false
   // Files held over it, when its program opens them. Who keeps the dock knows which programs do, and may need a moment.
   property bool program: false
   property bool weighing: false
   property var fits: []
-  readonly property bool aimed: offer.containsDrag && !weighing && program && fits.indexOf(root.item.entry.id) >= 0
+  readonly property bool aimed: offer.containsDrag && (bin || !weighing && program && fits.indexOf(root.item.entry.id) >= 0)
   signal offered(var files)
   signal dropped(var files)
   readonly property int count: item ? item.windows.length : 0
@@ -71,6 +74,9 @@ Item {
   transform: Translate { x: root.upright ? 0 : root.slid; y: root.upright ? root.slid : 0 }
   z: lifted || Math.abs(slid) > 0.5 && loose ? 2 : 0
   function hop() { hopping.restart() }
+  // Something fell into it.
+  function gulp() { fed.restart() }
+  Timer { id: fed; interval: 110 }
   function redraw() { if (logo.item) logo.item.draw() }
 
   readonly property real k: Look.dock
@@ -98,18 +104,19 @@ Item {
     transformOrigin: ({ left: Item.Left, right: Item.Right, top: Item.Top })[root.side] || Item.Bottom
     // A click presses it flat; let go, it springs up past its height.
     transform: Scale { origin.x: art.width / 2; origin.y: art.height; xScale: 1 + 0.16 * flat.value; yScale: 1 - 0.27 * flat.value }
-    Suit { id: picture; anchors.fill: parent; visible: !root.brand; entry: root.item && root.item.entry ? root.item.entry : null; source: root.source }
+    Suit { id: picture; anchors.fill: parent; visible: !root.brand && !root.bin; entry: root.item && root.item.entry ? root.item.entry : null; source: root.source }
     Loader { id: logo; anchors.centerIn: parent; active: root.brand; sourceComponent: Mark { width: (Look.tiles ? 31 : 22) * root.k; hot: area.containsMouse; lively: Look.prefs.light && Look.level !== "low" && root.fronted } }
+    Loader { anchors.centerIn: parent; active: root.bin; sourceComponent: PailFace { width: (Look.tiles ? 37 : 25) * root.k; height: width } }
     Glyph { anchors.fill: parent; visible: root.glyph !== ""; text: root.glyph; font.pixelSize: Math.round(20 * root.k); color: Look.accent }
     Rectangle {
       anchors.fill: parent; radius: 8; color: Look.fillHover
-      visible: root.glyph === "" && !root.brand && picture.status !== Image.Ready && picture.status !== Image.Loading
+      visible: root.glyph === "" && !root.brand && !root.bin && picture.status !== Image.Ready && picture.status !== Image.Loading
       Label { anchors.centerIn: parent; text: root.tip.charAt(0).toUpperCase(); font.weight: Font.DemiBold; color: Look.dim }
     }
   }
   Halo { on: root.stood; anchors.fill: art; gap: 3; radius: 9 * root.k; scale: art.scale; transformOrigin: art.transformOrigin }
   Spring { id: grow; target: 1 + Math.max(root.most * root.close, root.aimed ? 0.2 : 0); kind: Pace.track }
-  Spring { id: flat; target: area.containsPress && !area.lifted && !area.spent ? 1 : 0; kind: Pace.press }
+  Spring { id: flat; target: area.containsPress && !area.lifted && !area.spent ? 1 : fed.running ? 0.6 : 0; kind: Pace.press }
   Spring { id: lift; target: 0; kind: Pace.hop; rest: 0.02 }
   SequentialAnimation {
     id: hopping
@@ -169,9 +176,9 @@ Item {
   DropArea {
     id: offer
     property var carried: []
-    anchors.fill: parent; enabled: root.program; keys: ["text/uri-list"]
+    anchors.fill: parent; enabled: root.program || root.bin; keys: ["text/uri-list"]
     // Turned down at the door it would hear nothing more, so the answer comes with the moves.
-    onEntered: function(d) { carried = Dropped.paths(d); d.accepted = carried.length > 0; if (d.accepted) root.offered(carried) }
+    onEntered: function(d) { carried = Dropped.paths(d); d.accepted = carried.length > 0; if (d.accepted && !root.bin) root.offered(carried) }
     onPositionChanged: function(d) { d.accepted = root.weighing || root.aimed }
     // Always a copy: who is asked to move a file takes it away from where it was.
     onDropped: function(d) { if (!root.aimed) { d.accepted = false; return } d.accept(Qt.CopyAction); root.dropped(carried) }

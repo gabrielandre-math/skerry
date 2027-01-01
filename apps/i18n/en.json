@@ -190,6 +190,8 @@
   "s.dockside.note": "The edge of the screen it lives on",
   "s.swell": "Magnification",
   "s.swell.note": "Icons grow under the pointer and their neighbours make room",
+  "s.bin": "Trash in the dock",
+  "s.bin.note": "Takes what is dropped on it and shows whether it holds something",
   "s.themes.system": "The ones that came with Omarchy",
   "s.apps.note": "Narrow screens show up to seven",
   "s.hide": "Hide by itself",
@@ -1626,5 +1628,5 @@
   "t.fan": "Fan %1",
   "t.noFans": "No fan or board sensor answers on this computer.",
   "s.version": "Version",
-  "s.version.note": "0.3.0, MIT license"
+  "s.version.note": "0.3.1, MIT license"
 }

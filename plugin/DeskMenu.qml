@@ -25,13 +25,10 @@ Scope {
   property bool carried: false
   // "" is the menu itself; the others open inside it: "sort", "paper", "with", "pack", "more", "empty".
   property string page: ""
-  function turn(to) { page = to }
-  // What the trash holds, and which programs open what is under the pointer.
-  property var bin: null
+  function turn(to) { if (to === "empty") Pail.weigh(); page = to }
+  // Which programs open what is under the pointer.
   property var openers: null
-  Process { id: weighing; stdout: SplitParser { onRead: function(line) { try { root.bin = JSON.parse(line) } catch (e) {} } } }
   Process { id: asking; stdout: StdioCollector { onStreamFinished: { try { root.openers = JSON.parse(text) } catch (e) {} } } }
-  function bytes(n) { var u = ["B", "KB", "MB", "GB", "TB"], i = 0; while (n >= 1000 && i < 4) { n /= 1000; i++ } return n.toLocaleString(Qt.locale(), "f", i && n < 10 ? 1 : 0) + " " + u[i] }
   Process { id: pasting; command: ["bash", "-c", "timeout 1 wl-paste --list-types 2>/dev/null | grep -qE 'gnome-copied-files|uri-list'"]; onExited: function(code) { root.carried = code === 0 } }
   Connections {
     target: Store
@@ -40,9 +37,9 @@ Scope {
       var shelf = Store.shelves[name], desk = Store.desks[name]
       root.gadget = desk ? desk.cardAt(x, y) : null
       root.file = shelf && !root.gadget ? shelf.filesAt(x, y) : []
-      pasting.running = true; root.page = ""; root.openers = null; root.bin = null
+      pasting.running = true; root.page = ""; root.openers = null
       if (shelf && !root.gadget) {
-        if (!root.file.length) { weighing.command = [shelf.tool, "folders", "trash"]; weighing.running = true }
+        if (!root.file.length) Pail.count()
         else if (!root.file.some(function(e) { return e.dir })) { asking.command = [shelf.tool, "folders", "programs"].concat(shelf.pathsOf(root.file).slice(0, 40)); asking.running = true }
       }
       root.at = Qt.point(x, y); root.open = false; root.open = true; root.since = Date.now()
@@ -119,7 +116,7 @@ Scope {
           ["󰕰", Store.t("desk.arrange"), function() { Store.panelRequested("arrange", root.screenName) }],
           ["󰒓", Store.t("desk.settings"), function() { Store.run("uwsm-app -- $HOME/.local/bin/skerry-settings desktop") }])
         if (shelf) {
-          var n = root.bin && root.bin.done ? root.bin.items : 0
+          var n = Pail.items
           out.push(null, ["󰩹", Store.t("desk.bin"), function() { shelf.openTrash() }, false, "", { more: n ? n.toLocaleString(Qt.locale(), "f", 0) : "" }], ["󰩺", Store.t("desk.empty"), function() { root.turn("empty") }, true, "", { off: !n, crit: n > 0 }])
         }
         return out
@@ -191,27 +188,7 @@ Scope {
               required property int index
               width: parent.width; height: !modelData ? 11 : modelData.ask ? 128 : 34
               sourceComponent: !modelData ? cut : modelData.ask ? question : line
-              Component {
-                id: question
-                Item {
-                  Label { x: 11; y: 12; width: parent.width - 22; text: Store.t("desk.empty.ask"); font.pixelSize: 15; font.weight: Font.DemiBold }
-                  Label { x: 11; y: 36; width: parent.width - 22; wrapMode: Text.Wrap; maximumLineCount: 2; lineHeight: 1.05; font.pixelSize: 12; color: Look.dim; text: { var b = root.bin; return b ? Store.t("desk.empty.what").arg(b.items === 1 ? Store.t("desk.item") : Store.t("desk.items").arg(b.items.toLocaleString(Qt.locale(), "f", 0))).arg(root.bytes(b.size)) : "" } }
-                  Row {
-                    x: 11; y: 82; spacing: 8
-                    Repeater {
-                      model: [false, true]
-                      Press {
-                        required property bool modelData
-                        width: (slot.width - 30) / 2; height: 34; radius: 17; activeFocusOnTab: false
-                        base: modelData ? Look.crit : Look.fill; hover: modelData ? Qt.darker(Look.crit, 1.12) : Look.fillHover
-                        onClicked: card.answer(modelData)
-                        Rectangle { visible: card.sure === parent.parent.modelData; anchors.fill: parent; anchors.margins: -3; radius: 20; color: "transparent"; border.width: 2; border.color: Look.accent }
-                        Label { anchors.centerIn: parent; text: Store.t(parent.parent.modelData ? "desk.empty.yes" : "desk.cancel"); font.weight: Font.DemiBold; color: parent.parent.modelData ? "#ffffff" : Look.text }
-                      }
-                    }
-                  }
-                }
-              }
+              Component { id: question; EmptyAsk { sure: card.sure; onAnswered: function(yes) { card.answer(yes) } } }
               Component { id: cut; Item { Rectangle { x: 10; y: 5; width: parent.width - 20; height: 1; color: Look.line } } }
               Component {
                 id: line

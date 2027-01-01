@@ -21,6 +21,7 @@ Singleton {
   Words { id: strings; directory: Qt.resolvedUrl("i18n") }
   function t(key) { return strings.t(key) }
   readonly property var locale: Qt.locale(strings.formats)
+  function bytes(n) { var u = ["B", "KB", "MB", "GB", "TB"], i = 0; n = Number(n) || 0; while (n >= 1000 && i < 4) { n /= 1000; i++ } return n.toLocaleString(locale, "f", i && n < 10 ? 1 : 0) + " " + u[i] }
 
   // ---- panels, opened by click or by key: omarchy-shell islands toggle start
   signal switching(string what, string screen)

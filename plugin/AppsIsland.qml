@@ -20,7 +20,9 @@ Island {
   onPanelOpenChanged: if (panelOpen) start.redraw()
   pressable: false
   // On a small screen, only as many as fit along the edge.
-  readonly property int most: { var s = root.host.screen; return !s ? 99 : flat ? (s.width < 1400 ? 7 : 99) : Math.max(3, Math.floor((s.height - 280) / (46 * Look.dock)) - 1) }
+  readonly property int most: { var s = root.host.screen; return !s ? 99 : flat ? (s.width < 1400 ? 7 - (binned ? 1 : 0) : 99) : Math.max(3, Math.floor((s.height - 280) / (46 * Look.dock)) - (binned ? 2 : 1)) }
+  // The trash, at the end.
+  readonly property bool binned: Look.prefs.bin !== false
   readonly property var wanted: Store.dockItems.slice(0, Math.min(most, Look.prefs.apps)).map(function(i) { return i.id })
   property var kept: []
   // One that left stays in the list until it has shrunk away.
@@ -110,7 +112,7 @@ Island {
   // ---- the keyboard in the dock: along it with the arrows or a letter, in with Enter, up into the menu
   property bool walking: false
   property int stood: -1
-  function row() { var l = [start]; for (var i = 0; i < icons.count; i++) { var o = icons.itemAt(i); if (o && !o.gone) l.push(o) } return l }
+  function row() { var l = [start]; for (var i = 0; i < icons.count; i++) { var o = icons.itemAt(i); if (o && !o.gone) l.push(o) } if (binned) l.push(pail); return l }
   function walk(on) { if (on === walking) return; if (on) { settle(); preview.dismiss() } walking = on; stand(on ? Math.min(1, icons.count) : -1) }
   function stand(n) { var l = row(); stood = l.length && n >= 0 ? (n + l.length) % l.length : -1; l.forEach(function(o, i) { o.stood = i === root.stood }); swell() }
   function seek(c) { var l = row(); for (var i = 1; i <= l.length; i++) { var n = (Math.max(0, stood) + i) % l.length; if (l[n].tip.toLowerCase().indexOf(c.toLowerCase()) === 0) { stand(n); return } } }
@@ -134,6 +136,7 @@ Island {
     if (hauled) return
     var all = [start], i, n, rest = [], total = 0, k = Look.dock, reach = 104 * k, still = Look.prefs.calm || !Look.prefs.swell
     for (i = 0; i < icons.count; i++) if (icons.itemAt(i)) all.push(icons.itemAt(i))
+    if (binned) all.push(pail)
     n = all.length
     if (walking) { for (i = 0; i < n; i++) all[i].close = all[i].stood && !still ? 0.7 : 0; return }
     if (!near.hovered || still) { for (i = 0; i < n; i++) all[i].close = still && near.hovered && all[i].hovered ? 1 : 0; return }
@@ -243,7 +246,7 @@ Island {
   Timer { id: grounded; interval: 250; running: true; onTriggered: Store.land(root.host.screenName, "dock", root.ground) }
   // Where the icon of a window is on this screen; without one, the middle of the dock.
   function spotOf(address) {
-    var at = iconOf(address) || root.glass, p = at.mapToItem(null, at.width / 2, at.height / 2), out = root.host.barSize * tuck.gone
+    var at = address === "bin" && binned ? pail : iconOf(address) || root.glass, p = at.mapToItem(null, at.width / 2, at.height / 2), out = root.host.barSize * tuck.gone
     return Qt.point(p.x + root.corner.x + (side === "right" ? out : side === "left" ? -out : 0), p.y + root.corner.y + (side === "bottom" ? out : side === "top" ? -out : 0))
   }
   Zone { screen: root.host.screen }
@@ -328,8 +331,31 @@ Island {
     }
   }
 
+  DockIcon {
+    id: pail
+    // What was last done on the desktop, when it was throwing something away.
+    readonly property var shelf: { menu.open; return Store.shelves[Store.homeScreen] || Store.shelves[root.host.screenName] || null }
+    readonly property var last: shelf && shelf.back.length ? shelf.back[shelf.back.length - 1] : null
+    readonly property var choices: [["󰏌", Store.t("app.open"), function() { pail.picked(Qt.LeftButton) }]].concat(last && last[0] === "restore" ? [["󰕌", Store.t("bin.back"), function() { shelf.undo() }]] : [],
+      [["󰩺", Store.t("desk.empty"), function() { menu.turn("empty") }, true, !Pail.full, true], null, ["󰐄", Store.t("bin.off"), function() { Look.choose("bin", false) }]])
+    host: root.host; quiet: root.busy; bin: true; gone: !root.binned
+    tip: !Pail.full ? Store.t("bin.none") : Pail.items === 1 ? Store.t("bin.one") : Store.t("bin.many").arg(Pail.items.toLocaleString(Store.locale, "f", 0))
+    onHoverStarted: { Pail.count(); preview.offer(pail) }
+    onHoverEnded: preview.release(pail)
+    onDropped: function(files) { if (shelf) shelf.throwIn(files) }
+    onPicked: function(button) {
+      preview.dismiss()
+      root.settle()
+      if (button === Qt.RightButton) { menu.show(pail, pail.finger); return }
+      pail.hop()
+      if (shelf) shelf.openTrash()
+    }
+    property int had: 0
+    Connections { target: Pail; function onItemsChanged() { if (Pail.items > pail.had) pail.gulp(); pail.had = Pail.items } }
+  }
+
   AppPreview { id: preview; bar: root.host.bar; anchorItem: root.glass; blocked: root.busy }
-  AppMenu { id: menu; bar: root.host.bar; anchorItem: root.glass }
+  AppMenu { id: menu; bar: root.host.bar; anchorItem: root.glass; onEmptied: if (pail.shelf) pail.shelf.empty() }
   LazyPanel { id: begin; host: root.host; anchorItem: root.glass; seed: start; open: root.panelOpen; source: "StartPanel.qml"; onDismissed: root.panelOpen = false }
   LazyPanel { host: root.host; anchorItem: root.glass; open: root.clipsOpen; source: "ClipsPanel.qml"; onDismissed: root.clipsOpen = false }
   LazyPanel { id: talk; host: root.host; anchorItem: root.glass; open: root.talkOpen; source: "Talk.qml"; onDismissed: if (Services.busy > 0) root.park(); else root.talkOpen = false }

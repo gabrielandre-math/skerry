@@ -512,6 +512,8 @@ pub fn run(args: &[OsString]) -> i32 {
     let line = match words.first().map(String::as_str) {
         None => return serve(),
         Some("size") => return weigh(args[1..].iter().map(PathBuf::from).collect(), json!({})),
+        // Only how many, for the picture of it in the dock.
+        Some("trash") if !rest.is_empty() => json!(bins().iter().filter_map(|b| std::fs::read_dir(b.join("files")).ok()).map(Iterator::count).sum::<usize>()),
         Some("trash") => {
             let all: Vec<PathBuf> = bins().iter().flat_map(|b| std::fs::read_dir(b.join("files")).into_iter().flatten().map_while(Result::ok).map(|e| e.path()).collect::<Vec<_>>()).collect();
             let n = all.len();
@@ -529,7 +531,7 @@ pub fn run(args: &[OsString]) -> i32 {
         Some("disks") => json!(disks()),
         Some(op @ ("mount" | "unmount" | "eject")) if rest.len() == 1 => disk(op, &rest[0]),
         _ => {
-            eprintln!("folders [size <path>... | trash | find <folder> <words> [hidden] | children <folder> [hidden] | list <folder> | card <path> | programs <path>... | disks | mount|unmount|eject <device>]");
+            eprintln!("folders [size <path>... | trash [count] | find <folder> <words> [hidden] | children <folder> [hidden] | list <folder> | card <path> | programs <path>... | disks | mount|unmount|eject <device>]");
             return 1;
         }
     };

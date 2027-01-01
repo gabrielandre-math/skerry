@@ -190,6 +190,8 @@
   "s.dockside.note": "A borda da tela em que ele fica",
   "s.swell": "Ampliação",
   "s.swell.note": "Os ícones crescem sob o mouse e os vizinhos abrem espaço",
+  "s.bin": "Lixeira no dock",
+  "s.bin.note": "Recebe o que é solto nela e mostra se tem algo dentro",
   "s.themes.system": "Os que vieram com o Omarchy",
   "s.apps.note": "Telas estreitas mostram até sete",
   "s.hide": "Esconder sozinha",
@@ -1626,5 +1628,5 @@
   "t.fan": "Ventoinha %1",
   "t.noFans": "Nenhuma ventoinha ou sensor da placa responde neste computador.",
   "s.version": "Versão",
-  "s.version.note": "0.3.0, licença MIT"
+  "s.version.note": "0.3.1, licença MIT"
 }
