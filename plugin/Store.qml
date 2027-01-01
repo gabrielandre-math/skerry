@@ -655,7 +655,15 @@ Singleton {
     var seen = {}
     return !allApps ? [] : ids.map(function(id) { return DesktopEntries.byId(id) }).filter(function(e) { return e && !seen[e.id] && (seen[e.id] = true) })
   }
-  function entryFor(appId) { return appId ? DesktopEntries.byId(appId) || DesktopEntries.heuristicLookup(appId) : null }
+  // Omarchy opens what runs in a terminal as org.omarchy.btop, org.omarchy.about and so on: it is the program itself when that one
+  // has a launcher, or else the terminal it is in.
+  function entryFor(appId) {
+    if (!appId) return null
+    var e = DesktopEntries.byId(appId) || DesktopEntries.heuristicLookup(appId), m = e ? null : /^org\.omarchy\.(.+)$/.exec(appId)
+    if (!m) return e || null
+    for (var id in stands) if (stands[id] === "omarchy-terminal") var shell = DesktopEntries.byId(id)
+    return DesktopEntries.byId(m[1]) || DesktopEntries.byId("omarchy-" + m[1]) || shell || DesktopEntries.byId("omarchy-terminal")
+  }
   // The chosen icon set goes first: a themed lookup prefers a packaged PNG of
   // the right size over the set's drawing.
   property var drawn: ({})
@@ -854,11 +862,16 @@ Singleton {
   // With nothing in front, the name of the system.
   readonly property string system: Look.system
   function frontOf(screen) { return fronts[screen] || system }
+  // What Omarchy opens in a terminal says in its title what it is.
+  function frontName(top) {
+    var said = spoken(top.title), own = /^org\.omarchy\./.test(top.appId) && !DesktopEntries.byId(top.appId) && said !== top.title
+    return own ? said : nameOf(top.appId) || said
+  }
   function lookFront() {
     var m = Hyprland.focusedMonitor
     if (!m) return
     var top = ToplevelManager.activeToplevel, h = top ? handleOf(top) : null, here = top && (!h || !h.monitor || h.monitor.name === m.name)
-    var name = here && top.activated ? nameOf(top.appId) || spoken(top.title) : ""
+    var name = here && top.activated ? frontName(top) : ""
     if (fronts[m.name] === name) return
     var f = Object.assign({}, fronts); f[m.name] = name; fronts = f
   }
@@ -887,7 +900,7 @@ Singleton {
     for (var j = 0; j < tops.length; j++) {
       var found = entryFor(tops[j].appId)
       var id = found ? found.id : (tops[j].appId || "?")
-      var pin = stands[tops[j].appId]
+      var pin = stands[tops[j].appId] || found && stands[found.id]
       if (pin && by[pin] && !by[id]) id = pin
       group(id, found).windows.push(tops[j])
     }
