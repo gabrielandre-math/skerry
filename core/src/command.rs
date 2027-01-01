@@ -594,7 +594,7 @@ fn accent(which: &str) -> Go {
 }
 
 /// The screens' colours, worked out for the panel of each one. Without a mode, does again what the preferences say.
-fn colours(which: &str) -> Go {
+pub fn colours(which: &str) -> Go {
     let base = home();
     let kept = || data(&format!("{base}/.config/omarchy/skerry/settings.json")).and_then(|v| v["colors"].as_str().map(String::from)).unwrap_or_else(|| "auto".into());
     let mode = if which.is_empty() { kept() } else { which.to_string() };

@@ -34,6 +34,7 @@ mod hearing;
 mod repair;
 mod sentinel;
 mod sound;
+mod screens;
 mod util;
 
 fn main() {
@@ -61,6 +62,7 @@ fn main() {
         Some("lights") => lights::run(rest),
         Some("machine") => machine::run(),
         Some("sound") => sound::run(rest),
+        Some("screens") => screens::run(rest),
         Some("skerry") => command::run(rest),
         Some("guard") => guard::run(rest),
         Some("repair") => repair::run(rest),

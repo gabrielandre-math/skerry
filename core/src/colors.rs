@@ -6,10 +6,10 @@ use serde_json::{Value, json};
 use std::path::{Path, PathBuf};
 
 type M = [[f64; 3]; 3];
-type Prim = [(f64, f64); 3];
+pub type Prim = [(f64, f64); 3];
 const WHITE: (f64, f64) = (0.3127, 0.3290);
-const SRGB: Prim = [(0.64, 0.33), (0.30, 0.60), (0.15, 0.06)];
-const P3: Prim = [(0.68, 0.32), (0.265, 0.69), (0.15, 0.06)];
+pub const SRGB: Prim = [(0.64, 0.33), (0.30, 0.60), (0.15, 0.06)];
+pub const P3: Prim = [(0.68, 0.32), (0.265, 0.69), (0.15, 0.06)];
 
 fn inv(m: &M) -> M {
     let [[a, b, c], [d, e, f], [g, h, i]] = *m;
@@ -30,28 +30,35 @@ fn to_xyz(p: &Prim) -> M {
     let s: [f64; 3] = std::array::from_fn(|r| (0..3).fold(0.0, |t, k| t + i[r][k] * w[k]));
     std::array::from_fn(|r| std::array::from_fn(|c| m[r][c] * s[c]))
 }
-fn area(p: &Prim) -> f64 {
+pub fn area(p: &Prim) -> f64 {
     ((p[1].0 - p[0].0) * (p[2].1 - p[0].1) - (p[2].0 - p[0].0) * (p[1].1 - p[0].1)).abs() / 2.0
+}
+
+/// Where the system keeps what it knows of the screens; the tests give a computer of their own.
+pub fn drm() -> PathBuf {
+    PathBuf::from(std::env::var("SKERRY_ROOT").unwrap_or_default() + "/sys/class/drm")
+}
+
+/// The name of an output, without the card it hangs on.
+pub fn port(folder: &str) -> Option<&str> {
+    let (card, name) = folder.split_once('-')?;
+    card.strip_prefix("card").is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit())).then_some(name)
 }
 
 /// What the panel says of itself. A virtual screen has none: it is watched as video, which is sRGB already.
 fn panel(name: &str) -> Option<Prim> {
     let want = std::env::var("SKERRY_EDID").ok().filter(|s| !s.is_empty()).unwrap_or_else(|| name.into());
-    for d in std::fs::read_dir("/sys/class/drm").ok()?.flatten() {
-        let n = d.file_name().to_string_lossy().into_owned();
-        if !n.strip_prefix("card").is_some_and(|r| r.strip_suffix(want.as_str()).is_some_and(|r| r.ends_with('-'))) {
-            continue;
-        }
-        let e = std::fs::read(d.path().join("edid")).unwrap_or_default();
-        if e.len() < 128 {
-            continue;
-        }
-        let bits = |hi: usize, byte: usize, shift: u32| ((e[hi] as u32) << 2 | (e[byte] as u32 >> shift & 3)) as f64 / 1024.0;
-        let p = [(bits(27, 25, 6), bits(28, 25, 4)), (bits(29, 25, 2), bits(30, 25, 0)), (bits(31, 26, 6), bits(32, 26, 4))];
-        // The EDID lies at times: outside what a real panel reaches, sRGB it is.
-        return Some(if 0.09 < area(&p) && area(&p) < 0.2 { p } else { SRGB });
+    std::fs::read_dir(drm()).ok()?.flatten().filter(|d| port(&d.file_name().to_string_lossy()) == Some(&want)).find_map(|d| primaries(&std::fs::read(d.path().join("edid")).ok()?))
+}
+
+pub fn primaries(e: &[u8]) -> Option<Prim> {
+    if e.len() < 128 {
+        return None;
     }
-    None
+    let bits = |hi: usize, byte: usize, shift: u32| ((e[hi] as u32) << 2 | (e[byte] as u32 >> shift & 3)) as f64 / 1024.0;
+    let p = [(bits(27, 25, 6), bits(28, 25, 4)), (bits(29, 25, 2), bits(30, 25, 0)), (bits(31, 26, 6), bits(32, 26, 4))];
+    // The EDID lies at times: outside what a real panel reaches, sRGB it is.
+    Some(if 0.09 < area(&p) && area(&p) < 0.2 { p } else { SRGB })
 }
 
 fn glsl(m: &M) -> String {

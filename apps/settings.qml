@@ -141,7 +141,7 @@ ShellRoot {
         x: 12 + 4 * fold.value; y: 98; width: root.tile; spacing: 2
         Repeater {
           id: tabs
-          model: [["look", "󰸌"], ["themes", "󰸉"], ["bar", "󰘮"], ["desktop", "󰍹"], ["sound", "󰕾"], ["lights", "󰌌"], ["files", "󰉖"], ["agents", "󰚩"], ["keys", "󰘳"], ["about", "󰋽"]]
+          model: [["look", "󰸌"], ["themes", "󰸉"], ["bar", "󰘮"], ["desktop", "󰍹"], ["screens", "󰍺"], ["sound", "󰕾"], ["lights", "󰌌"], ["files", "󰉖"], ["agents", "󰚩"], ["keys", "󰘳"], ["about", "󰋽"]]
           Press {
             id: tab
             required property var modelData
@@ -186,7 +186,7 @@ ShellRoot {
           width: parent.width; height: childrenRect.height
           // Each page rises into place when it comes.
           Loader { id: leaf; width: parent.width; opacity: Math.min(1, rise.value * 1.3); transform: Translate { y: (1 - rise.value) * 20 } onItemChanged: { scroll.contentY = 0; rise.jump(0); rise.running = true } Spring { id: rise; target: 1; kind: Pace.open }
-            sourceComponent: ({ look: lookPage, themes: themesPage, bar: barPage, desktop: desktopPage, sound: soundPage, lights: lightsPage, files: filesPage, agents: agentsPage, keys: keysPage, about: aboutPage })[app.page] || lookPage }
+            sourceComponent: ({ look: lookPage, themes: themesPage, bar: barPage, desktop: desktopPage, screens: screensPage, sound: soundPage, lights: lightsPage, files: filesPage, agents: agentsPage, keys: keysPage, about: aboutPage })[app.page] || lookPage }
         }
       }
 
@@ -213,16 +213,6 @@ ShellRoot {
               required property var modelData
               title: app.t("advice." + modelData.id); note: app.t("advice." + modelData.id + "." + modelData.state)
               Act { visible: !!hint.modelData.command; pad: 30; width: visible ? span : 0; size: 13; text: app.t("advice.do." + hint.modelData.state); onClicked: Quickshell.execDetached(hint.modelData.command) }
-            }
-          }
-          Head { text: app.t("colorsHead") }
-          Card {
-            title: app.t("colors"); note: panels.length ? app.t("colors." + (Look.prefs.colors || "auto")) + " " + panels.map(p => p.gamut + "%").join(" / ") + " sRGB" : app.t("colors.away")
-            readonly property var panels: { try { return JSON.parse(screens.text()) } catch (e) { return [] } }
-            FileView { id: screens; path: app.home + "/.cache/skerry/colors/screens.json"; watchChanges: true; printErrors: false; blockLoading: true; onFileChanged: reload() }
-            Choice {
-              options: [["auto", app.t("colors.o.auto")], ["exact", app.t("colors.o.exact")], ["monitor", app.t("colors.o.monitor")]]; value: Look.prefs.colors || "auto"
-              onChosen: function(to) { Look.choose("colors", to); Quickshell.execDetached([app.home + "/.local/bin/skerry", "colors", to]) }
             }
           }
           Head { text: app.t("glassHead") }
@@ -366,6 +356,7 @@ ShellRoot {
           Card { title: app.t("icons"); note: app.t("icons.note"); Suits {} }
         }
       }
+      Component { id: screensPage; Screens { wall: app.wall } }
       Component { id: soundPage; SoundPage {} }
       Component { id: agentsPage; Agents {} }
       Component { id: lightsPage; LightsPage {} }

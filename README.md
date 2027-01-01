@@ -235,6 +235,16 @@ An optional part adjusts the sound of one device: equalizer, dynamics, voice cle
 
 The desktop has sounds of its own, and they are off until you turn them on. There are twelve notification tones, six call rings and a short sound for what happens: a message, a reminder, a screenshot, a copy that finished, the trash. Click any of them to hear it, set their level apart from the volume, and choose which moments make a sound. Notices stay quiet during Focus, and only a timer is heard over a call or a recording. All of them are made by code in this repository, with no recordings.
 
+### Screens
+
+Two monitors side by side rarely agree. Calibrate reads what each panel says of itself, aims its colors at those of a MacBook, and gives every screen the same light, a neutral white and a contrast that does not burn the light greys. It takes about a second and goes back to what it was with one click.
+
+One slider then moves all of them together, in candela per square meter, so a brighter panel does not stand out. White is the one thing no program can see from inside: a slider on each monitor makes it warmer or colder while you compare them.
+
+It talks to monitors over their own cable (DDC/CI), with `ddcutil`, which comes with Omarchy. A setting the monitor does not answer to is left alone. On the panel of a laptop only the colors change.
+
+![The Screens page after calibrating](docs/images/screens.webp)
+
 ### Icons
 
 Programs, folders, drives and file types are one family of drawings, with a version of its own for small sizes. The symbols on the screens are one set too, in the same line. Brands keep their own icon.
