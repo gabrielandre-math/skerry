@@ -1666,5 +1666,5 @@
   "t.fan": "Fan %1",
   "t.noFans": "No fan or board sensor answers on this computer.",
   "s.version": "Version",
-  "s.version.note": "0.3.3, MIT license"
+  "s.version.note": "0.3.4, MIT license"
 }
