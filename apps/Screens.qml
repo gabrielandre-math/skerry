@@ -199,12 +199,13 @@ Column {
       Item {
         id: eye
         visible: one.s.white !== null && one.s.white !== undefined
-        x: 16; y: Math.max(panel.height, side.height) + 26; width: parent.width - 32; height: 44
+        x: 16; y: Math.max(panel.height, side.height) + 26; width: parent.width - 32; height: Math.max(44, hint.height + 14)
         Rectangle { width: parent.width; height: 1; color: Look.line }
         Column {
+          id: hint
           y: 8; width: parent.width - 262
           Label { text: page.t("eye"); font.pixelSize: 12 }
-          Pieces.Plain { width: parent.width; elide: Text.ElideRight; text: page.t(page.able.length > 1 ? "eye.two" : "eye.one") }
+          Pieces.Plain { width: parent.width; wrapMode: Text.Wrap; text: page.t(page.able.length > 1 ? "eye.two" : "eye.one") }
         }
         Row {
           anchors.right: parent.right; y: 10; spacing: 8
