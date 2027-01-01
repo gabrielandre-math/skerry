@@ -54,6 +54,17 @@ Item {
     text: Store.firstName; font.pixelSize: Math.round(18 * front.grown); font.weight: Font.DemiBold; color: Look.inkOn(front.screen, 4); opacity: front.due(2)
   }
 
+  // ---- the mark: it stirs with what is typed and runs while the password is checked
+  Mark {
+    id: mark
+    width: Math.round(76 * front.grown)
+    anchors.horizontalCenter: parent.horizontalCenter
+    y: (front.field ? front.field.y - 16 - Math.round(24 * front.grown) - 22 - height : 0) + (1 - front.due(1)) * 14
+    opacity: front.due(1); scale: 0.9 + 0.1 * front.due(1)
+    hot: front.view !== null && front.view.authenticatingPassword === true
+  }
+  Connections { target: front.view; ignoreUnknownSignals: true; function onPasswordTextEdited() { mark.stir() } function onErrorStateChanged() { if (front.view.errorState === true) mark.sweep() } }
+
   // ---- Caps Lock, said before the password is refused for it
   readonly property alias caps: caps
   Caps {
