@@ -185,6 +185,7 @@
   "as.act.failed": "Não deu certo",
   "as.act.refused": "Você não autorizou",
   "as.apply": "Aplicar",
+  "as.hand": "Este é para você rodar num terminal, se concordar com ele",
   "as.move": "Mover %1 itens",
   "as.undo": "Desfazer",
   "as.copy": "Copiar",

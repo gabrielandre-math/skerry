@@ -45,6 +45,8 @@ lua=$config/hypr/hyprland.lua shell=$config/omarchy/shell.json
 [[ -f $lua ]] || die "$(short "$lua") is missing. Omarchy 4 is set up with Lua files, and this adds two lines to that one."
 [[ -f $shell ]] || shell=$omarchy/config/omarchy/shell.json
 jq -e '.bar.layout | type == "object"' "$shell" >/dev/null 2>&1 || die "$(short "$shell") is not in the form that Omarchy writes. Nothing was changed."
+check_places
+[[ ! -L $plugins/$id || $here == "$(readlink -f "$plugins/$id")" ]] || die "$(short "$plugins/$id") is a link to $(readlink "$plugins/$id"). Nothing was changed."
 again=; [[ -f $kept/parts ]] && again=y
 
 head_ "$title$([[ -n $again ]] && echo ", again")"
@@ -145,6 +147,7 @@ say "  $(short "$config/omarchy/shell.json")  the layout of the bar"
 say "  $(short "$config/omarchy/shell.toml")  the height of the bar$(wants motion && echo ", and glass in the menus")"
 wants gtk && say "  $(short "$config")/gtk-3.0/gtk.css and gtk-4.0/gtk.css  three lines at the top"
 wants gtk && say "  the color setting of OBS, Kdenlive and LocalSend, where it is still the one they came with, and the launcher of Moonlight"
+tell_links "$lua" "$config/omarchy/shell.json" "$config/omarchy/shell.toml" "$config"/gtk-{3,4}.0/gtk.css
 wants lock && say "The password is still taken and checked by Omarchy. If the screen does not answer, the one of Omarchy comes back by itself."
 say "The rest goes to folders of its own: $(short "$own"), $(short "$share"), $(short "$state") and $(short "$plugins/$id")"
 [[ -n $rust && -z $built ]] && say "Rust downloads the libraries listed in core/Cargo.lock$(wants video || wants apps && echo " and engine/Cargo.lock") from crates.io."
@@ -168,12 +171,13 @@ fi
 # ---- 6. our own folders
 head_ "Installing"
 mkdir -p "$kept"
-[[ -f $kept/theme ]] || cat "$HOME/.local/state/omarchy/current/theme.name" >"$kept/theme" 2>/dev/null
+[[ -f $kept/theme ]] || cat "$HOME/.local/state/omarchy/current/theme.name" 2>/dev/null | put "$kept/theme"
 target=$plugins/$id
 if [[ $here == "$(readlink -f "$target")" ]]; then
   touch "$kept/cloned" # it came with `omarchy plugin add`, which also updates it
 else
-  mkdir -p "$cache/plugin" && mirror "$here/plugin" "$cache/plugin/plugin" && cp "$here/manifest.json" "$here/LICENSE" "$cache/plugin/"
+  mirror "$here/plugin" "$cache/plugin/plugin"
+  for f in manifest.json LICENSE; do put "$cache/plugin/$f" <"$here/$f"; done
   mirror "$cache/plugin" "$target"
 fi
 mirror "$here/extras/display" "$plugins/$id-display"
@@ -206,11 +210,11 @@ wants motion && say "motion"
 
 if wants apps; then
   while IFS= read -r -d '' f; do
-    folder "$share/$(dirname "$f")"; cmp -s "$here/apps/$f" "$share/$f" || cp "$here/apps/$f" "$share/$f"
+    folder "$share/$(dirname "$f")"; cmp -s "$here/apps/$f" "$share/$f" || copy "$here/apps/$f" "$share/$f"
   done < <(cd "$here/apps" && find . -type f -not -path './launchers/*' -not -path './bin/*' -printf '%P\0')
-  ln -sfn "$target/plugin" "$share/Kit"
-  ln -sfn "$omarchy/shell/Commons" "$share/Commons"
-  ln -sfn "$omarchy/shell/Ui" "$share/Ui"
+  ln -sfnT "$target/plugin" "$share/Kit"
+  ln -sfnT "$omarchy/shell/Commons" "$share/Commons"
+  ln -sfnT "$omarchy/shell/Ui" "$share/Ui"
   place "${built:-$cache/build/release}/$name-wallpapers-engine" "$share/$name-wallpapers-engine"
   place "$here/apps/bin/open-window" "$share/open-window"
   place "$here/apps/bin/ask" "$bin/$name-ask"
@@ -239,7 +243,6 @@ if wants gtk; then
     place "$here/themed/$name-gtk$v.css.tpl" "$config/omarchy/themed/$name-gtk$v.css.tpl"
     place "$here/setup/gtk/gtk$v-touch.css" "$config/omarchy/$name/gtk$v-touch.css"
     css=$config/gtk-$v.0/gtk.css
-    keep "$css"
     # The colors of the theme first: what the person wrote comes after and wins.
     { printf '%s\n' "/* $name: colors of the theme */" "@import url(\"../../.local/state/omarchy/current/theme/$name-gtk$v.css\");" "@import url(\"../omarchy/$name/gtk$v-accent.css\");" "@import url(\"../omarchy/$name/gtk$v-touch.css\");" "/* end $name */"
       [[ -f $css ]] && without "$css"; } | write "$css"
@@ -296,7 +299,6 @@ if wants video && wants themes && jq -e '.videos | length > 0' "$here/themes/vid
 fi
 
 # ---- 8. turn it on
-keep "$lua"
 first="pcall(dofile, os.getenv(\"HOME\") .. \"/.config/omarchy/$name/buttons.lua\") -- $name"
 last="pcall(dofile, os.getenv(\"HOME\") .. \"/.config/omarchy/$name/start.lua\") -- $name"
 wants motion || first=
@@ -309,7 +311,6 @@ without "$lua" | awk -v first="$first" -v last="$last" '
   }' | write "$lua"
 
 was_on=; [[ -x $command && -n $again && $("$command" status 2>/dev/null) == on ]] && was_on=y
-keep "$config/omarchy/shell.toml"
 { [[ -f $config/omarchy/shell.toml ]] && without "$config/omarchy/shell.toml"
   wants motion && cat "$here/setup/glass.toml"; } | write "$config/omarchy/shell.toml"
 keep "$config/omarchy/shell.json"
@@ -319,9 +320,9 @@ keep "$HOME/.local/state/omarchy/$name.json"
 our_lock "$own/with.json" "$(wants lock && echo on)" | write "$own/with.json"
 our_menu "$own/with.json" | write "$own/with.json"
 jq empty "$own/with.json" "$own/without.json" 2>/dev/null || die "The layout of the bar could not be written. Run skerry uninstall to go back."
-printf '%s\n' "${chosen[@]}" >"$kept/parts"
-echo "${all[*]}" >"$kept/known"
-printf '%s\n' "0.3.5" >"$kept/version"
+printf '%s\n' "${chosen[@]}" | put "$kept/parts"
+echo "${all[*]}" | put "$kept/known"
+echo "0.3.6" | put "$kept/version"
 if [[ -z $again || -n $was_on ]]; then
   if [[ -n $was_on ]]; then
     our_lock "$config/omarchy/shell.json" "$(wants lock && echo on)" | write "$config/omarchy/shell.json"

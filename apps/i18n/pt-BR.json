@@ -264,6 +264,7 @@
   "r.undone": "%1: conserto desfeito",
   "r.undoneBody": "A mudança não passou na conferência, e tudo voltou a ser como era",
   "r.needs": "Falta um passo que precisa da sua senha",
+  "r.byHand": "Falta um passo para você rodar num terminal",
   "r.back": "Tudo voltou a ser como era",
   "r.backBad": "Uma parte não pôde ser desfeita",
   "r.applied": "Conserto aplicado",
@@ -364,6 +365,9 @@
   "t.cr.file": "1 arquivo mexido",
   "t.cr.files": "%1 arquivos mexidos",
   "t.cr.step": "Falta um passo que pede a sua senha",
+  "t.cr.hand": "Falta um passo para você rodar num terminal",
+  "t.cr.copy": "Copiar",
+  "t.cr.copied": "Copiado",
   "t.cr.fix.queued": "Na fila para o conserto",
   "t.cr.fix.working": "Investigando agora",
   "t.cr.fix.fixed": "Consertado",
@@ -661,7 +665,7 @@
   "cancel": "Cancelar",
   "s.ag.as.access": "Acesso ao computador",
   "s.ag.as.access.ask": "Ele olha e propõe; muda só o que é da aparência do desktop",
-  "s.ag.as.access.full": "Faz o que você pedir, com o seu alcance, sem perguntar de novo. O que é do administrador ainda pede a sua senha",
+  "s.ag.as.access.full": "Faz o que você pedir, com o seu alcance, sem perguntar de novo. Do que é do administrador, só algumas operações rodam, cada uma com a sua senha",
   "s.ag.as.access.ask.short": "Só propor",
   "s.ag.as.access.full.short": "Fazer",
   "s.ag.as.own": "Conector deste computador",
@@ -1686,6 +1690,6 @@
   "t.fan": "Ventoinha %1",
   "t.noFans": "Nenhuma ventoinha ou sensor da placa responde neste computador.",
   "s.version": "Versão",
-  "s.version.note": "0.3.5, licença MIT",
-  "s.version.edition": "%1, com Skerry 0.3.5, feito a partir do Omarchy, licença MIT"
+  "s.version.note": "0.3.6, licença MIT",
+  "s.version.edition": "%1, com Skerry 0.3.6, feito a partir do Omarchy, licença MIT"
 }
