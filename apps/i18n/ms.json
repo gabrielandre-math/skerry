@@ -1670,6 +1670,6 @@
   "t.fan": "Kipas %1",
   "t.noFans": "Tiada kipas atau penderia papan yang menjawab pada komputer ini.",
   "s.version": "Versi",
-  "s.version.note": "0.3.9, lesen MIT",
-  "s.version.edition": "%1, dengan Skerry 0.3.9, dibuat daripada Omarchy, lesen MIT"
+  "s.version.note": "0.3.10, lesen MIT",
+  "s.version.edition": "%1, dengan Skerry 0.3.10, dibuat daripada Omarchy, lesen MIT"
 }

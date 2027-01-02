@@ -1670,6 +1670,6 @@
   "t.fan": "Lüfter %1",
   "t.noFans": "Kein Lüfter und kein Sensor der Hauptplatine antwortet auf diesem Computer.",
   "s.version": "Version",
-  "s.version.note": "0.3.9, MIT-Lizenz",
-  "s.version.edition": "%1, mit Skerry 0.3.9, aus Omarchy gebaut, MIT-Lizenz"
+  "s.version.note": "0.3.10, MIT-Lizenz",
+  "s.version.edition": "%1, mit Skerry 0.3.10, aus Omarchy gebaut, MIT-Lizenz"
 }

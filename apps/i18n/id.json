@@ -1670,6 +1670,6 @@
   "t.fan": "Kipas %1",
   "t.noFans": "Tidak ada kipas atau sensor papan yang menjawab di komputer ini.",
   "s.version": "Versi",
-  "s.version.note": "0.3.9, lisensi MIT",
-  "s.version.edition": "%1, dengan Skerry 0.3.9, dibuat dari Omarchy, lisensi MIT"
+  "s.version.note": "0.3.10, lisensi MIT",
+  "s.version.edition": "%1, dengan Skerry 0.3.10, dibuat dari Omarchy, lisensi MIT"
 }

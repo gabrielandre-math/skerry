@@ -1670,6 +1670,6 @@
   "t.fan": "Ventilator %1",
   "t.noFans": "Niciun ventilator sau senzor al plăcii nu răspunde pe acest calculator.",
   "s.version": "Versiune",
-  "s.version.note": "0.3.9, licență MIT",
-  "s.version.edition": "%1, cu Skerry 0.3.9, făcut din Omarchy, licență MIT"
+  "s.version.note": "0.3.10, licență MIT",
+  "s.version.edition": "%1, cu Skerry 0.3.10, făcut din Omarchy, licență MIT"
 }

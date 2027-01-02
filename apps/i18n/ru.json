@@ -1670,6 +1670,6 @@
   "t.fan": "Вентилятор %1",
   "t.noFans": "На этом компьютере не отвечает ни один вентилятор или датчик платы.",
   "s.version": "Версия",
-  "s.version.note": "0.3.9, лицензия MIT",
-  "s.version.edition": "%1, с Skerry 0.3.9, сделано из Omarchy, лицензия MIT"
+  "s.version.note": "0.3.10, лицензия MIT",
+  "s.version.edition": "%1, с Skerry 0.3.10, сделано из Omarchy, лицензия MIT"
 }

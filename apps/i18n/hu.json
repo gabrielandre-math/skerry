@@ -1670,6 +1670,6 @@
   "t.fan": "Ventilátor %1",
   "t.noFans": "Ezen a gépen egyetlen ventilátor vagy alaplapi érzékelő sem válaszol.",
   "s.version": "Verzió",
-  "s.version.note": "0.3.9, MIT licenc",
-  "s.version.edition": "%1, Skerry 0.3.9 verzióval, az Omarchyból készült, MIT licenc"
+  "s.version.note": "0.3.10, MIT licenc",
+  "s.version.edition": "%1, Skerry 0.3.10 verzióval, az Omarchyból készült, MIT licenc"
 }

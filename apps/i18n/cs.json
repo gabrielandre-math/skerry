@@ -1670,6 +1670,6 @@
   "t.fan": "Ventilátor %1",
   "t.noFans": "Na tomto počítači neodpovídá žádný ventilátor ani snímač desky.",
   "s.version": "Verze",
-  "s.version.note": "0.3.9, licence MIT",
-  "s.version.edition": "%1, s Skerry 0.3.9, vytvořeno z Omarchy, licence MIT"
+  "s.version.note": "0.3.10, licence MIT",
+  "s.version.edition": "%1, s Skerry 0.3.10, vytvořeno z Omarchy, licence MIT"
 }

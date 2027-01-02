@@ -1670,6 +1670,6 @@
   "t.fan": "Ventilateur %1",
   "t.noFans": "Aucun ventilateur ni capteur de la carte mère ne répond sur cet ordinateur.",
   "s.version": "Version",
-  "s.version.note": "0.3.9, licence MIT",
-  "s.version.edition": "%1, avec Skerry 0.3.9, fait à partir d'Omarchy, licence MIT"
+  "s.version.note": "0.3.10, licence MIT",
+  "s.version.edition": "%1, avec Skerry 0.3.10, fait à partir d'Omarchy, licence MIT"
 }

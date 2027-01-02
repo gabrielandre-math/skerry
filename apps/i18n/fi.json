@@ -1670,6 +1670,6 @@
   "t.fan": "Tuuletin %1",
   "t.noFans": "Yksikään tuuletin tai emolevyn anturi ei vastaa tässä tietokoneessa.",
   "s.version": "Versio",
-  "s.version.note": "0.3.9, MIT-lisenssi",
-  "s.version.edition": "%1, mukana Skerry 0.3.9, tehty Omarchysta, MIT-lisenssi"
+  "s.version.note": "0.3.10, MIT-lisenssi",
+  "s.version.edition": "%1, mukana Skerry 0.3.10, tehty Omarchysta, MIT-lisenssi"
 }

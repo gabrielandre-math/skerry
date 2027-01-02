@@ -1670,6 +1670,6 @@
   "t.fan": "Ventilators %1",
   "t.noFans": "Šajā datorā neatbild neviens ventilators vai plates sensors.",
   "s.version": "Versija",
-  "s.version.note": "0.3.9, MIT licence",
-  "s.version.edition": "%1, ar Skerry 0.3.9, veidots no Omarchy, MIT licence"
+  "s.version.note": "0.3.10, MIT licence",
+  "s.version.edition": "%1, ar Skerry 0.3.10, veidots no Omarchy, MIT licence"
 }

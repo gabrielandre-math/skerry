@@ -1670,6 +1670,6 @@
   "t.fan": "Feni %1",
   "t.noFans": "Hakuna feni wala kitambuzi cha ubao kinachojibu kwenye kompyuta hii.",
   "s.version": "Toleo",
-  "s.version.note": "0.3.9, leseni ya MIT",
-  "s.version.edition": "%1, na Skerry 0.3.9, imetengenezwa kutokana na Omarchy, leseni ya MIT"
+  "s.version.note": "0.3.10, leseni ya MIT",
+  "s.version.edition": "%1, na Skerry 0.3.10, imetengenezwa kutokana na Omarchy, leseni ya MIT"
 }

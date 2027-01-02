@@ -1670,6 +1670,6 @@
   "t.fan": "Ανεμιστήρας %1",
   "t.noFans": "Κανένας ανεμιστήρας ή αισθητήρας της πλακέτας δεν απαντά σε αυτόν τον υπολογιστή.",
   "s.version": "Έκδοση",
-  "s.version.note": "0.3.9, άδεια MIT",
-  "s.version.edition": "%1, με Skerry 0.3.9, φτιαγμένο από το Omarchy, άδεια MIT"
+  "s.version.note": "0.3.10, άδεια MIT",
+  "s.version.edition": "%1, με Skerry 0.3.10, φτιαγμένο από το Omarchy, άδεια MIT"
 }
