@@ -18,21 +18,38 @@ end
 
 -- A program that calls its own minimized window would make Hyprland open the whole hidden workspace over the screen,
 -- where minimizing has no effect. Here only that window comes back, to the workspace in front.
+local calls, undone = {}, {} -- on their way to the screen, and the ones minimized again on that way
+local minimize
+local full = {} -- maximized when it was kept: the hidden workspace holds one maximized window at a time and undoes the others
 local function give_back(target)
   local space = hl.get_active_workspace()
   if not space or space.special then return end
   local window = hl.get_window(target)
   if not window then return end
   still(window, function() hl.dispatch(hl.dsp.window.move({ workspace = space.id > 0 and tostring(space.id) or "name:" .. space.name, follow = false, window = target })) end)
+  local mode = full[window.address]
+  full[window.address] = nil
+  if mode and (window.fullscreen or 0) == 0 then hl.dispatch(hl.dsp.window.fullscreen({ mode = mode, action = "set", window = target })) end
   hl.dispatch(hl.dsp.focus({ window = target }))
   hl.dispatch(hl.dsp.window.alter_zorder({ mode = "top", window = target }))
+  if undone[window.address] then
+    undone[window.address] = nil
+    hl.timer(function() minimize(hl.get_window(target)) end, { timeout = 60, type = "oneshot" })
+  end
 end
 
--- The bar brings it back with the animation; without an answer, it comes back from here.
+-- The bar brings it back with the animation; without an answer, it comes back from here. Minimized again meanwhile, it stays.
 local function call(window)
-  local target = "address:" .. window.address
-  hl.dispatch(hl.dsp.event("skerry:back:" .. window.address))
-  hl.timer(function() if kept(hl.get_window(target)) then give_back(target) end end, { timeout = 900, type = "oneshot" })
+  local address, turn = window.address, {}
+  undone[address] = nil
+  local target = "address:" .. address
+  calls[address] = turn
+  hl.dispatch(hl.dsp.event("skerry:back:" .. address))
+  hl.timer(function()
+    if calls[address] ~= turn then return end
+    calls[address] = nil
+    if kept(hl.get_window(target)) then give_back(target) end
+  end, { timeout = 900, type = "oneshot" })
 end
 
 -- Closes without an animation, so the other kept windows do not flash on the screen. The animation is the one in look.lua.
@@ -79,6 +96,8 @@ end
 
 local function hide(window)
   if kept(window) then return end
+  calls[window.address] = nil
+  full[window.address] = ({ "maximized", "fullscreen", "fullscreen" })[window.fullscreen or 0]
   local from = window.workspace
   still(window, function(target) hl.dispatch(hl.dsp.window.move({ workspace = KEPT, follow = false, window = target })) end)
   -- A special workspace left empty does not stay open over the screen.
@@ -92,11 +111,12 @@ local function hide(window)
 end
 
 -- The bar draws the window going into its icon and puts it away; if it does not answer, that happens here.
-local function minimize(window)
+function minimize(window)
   if not window or not window.monitor then return end
   if kept(window) then
     local open = hl.get_workspace(KEPT)
     if open and open.visible then close() end
+    if calls[window.address] then undone[window.address] = true end
     return
   end
   local target, b, m = "address:" .. window.address, bar(window), window.monitor
@@ -181,4 +201,24 @@ hl.on("monitor.added", again)
 local turn = 0
 hl.on("monitor.added", function() turn = turn + 1; local mine = turn; hl.timer(function() if mine == turn then hl.dispatch(hl.dsp.exec_cmd(os.getenv("HOME") .. "/.local/bin/skerry paper alive")) end end, { timeout = 6000, type = "oneshot" }) end)
 hl.on("monitor.removed", again)
+
+-- A screen that leaves or comes back marks the hidden workspace as shown, and with a maximized window among the kept ones
+-- Hyprland goes on drawing the floating ones. Left empty the workspace goes away, and the one that takes its place is hidden.
+local function renew()
+  local space = hl.get_workspace(KEPT)
+  if not space or space.visible then return end
+  local all = {}
+  for _, w in ipairs(hl.get_windows()) do if kept(w) then all[#all + 1] = w end end
+  for _, name in ipairs({ KEPT .. "-moving", KEPT }) do
+    for _, w in ipairs(all) do still(w, function(target) hl.dispatch(hl.dsp.window.move({ workspace = name, follow = false, window = target })) end) end
+  end
+end
+local moves = 0
+local function moved()
+  moves = moves + 1
+  local mine = moves
+  hl.timer(function() if mine == moves then renew() end end, { timeout = 250, type = "oneshot" })
+end
+for _, e in ipairs({ "monitor.added", "monitor.removed", "workspace.move_to_monitor" }) do hl.on(e, moved) end
+moved()
 hl.timer(again, { timeout = 1500, type = "oneshot" })

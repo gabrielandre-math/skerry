@@ -327,7 +327,7 @@ Singleton {
   readonly property string uptime: t("uptime").arg(upFor >= 60 ? Math.floor(upFor / 60) + " h " + (upFor % 60) + " min" : upFor + " min")
   Process {
     running: true
-    command: ["bash", "-c", "n=$(getent passwd \"$USER\" | cut -d: -f5 | cut -d, -f1); [ -n \"$n\" ] || n=$(git config --global user.name); echo \"${n:-$USER}\""]
+    command: ["bash", "-c", "n=$(getent passwd \"$USER\" | cut -d: -f5 | cut -d, -f1); [ -n \"$n\" ] || n=$(git config --global user.name); echo \"${n:-${USER%%[-_.]*}}\""]
     stdout: StdioCollector { onStreamFinished: { var n = text.trim().split(" ")[0]; store.firstName = n.charAt(0).toUpperCase() + n.slice(1) } }
   }
   FileView { id: upFile; path: "/proc/uptime"; blockLoading: true; printErrors: false }
