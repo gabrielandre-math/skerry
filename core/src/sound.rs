@@ -63,7 +63,7 @@ impl Notes {
     fn before(&self, name: &str, now: &str) -> Option<String> {
         let path = format!("{}/sound-{name}", self.dir);
         let old = std::fs::read(&path).ok().map(|b| String::from_utf8_lossy(&b).into_owned());
-        let _ = save(Path::new(&path), now.as_bytes(), ".new");
+        let _ = save(Path::new(&path), now.as_bytes());
         old
     }
 

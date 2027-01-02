@@ -148,7 +148,7 @@ pub fn run(names: &[String]) -> i32 {
         one();
     }
     let all = format!("{{{}}}\n", lines.into_inner().unwrap_or_default().into_iter().flatten().collect::<Vec<_>>().join(","));
-    let _ = save(&cache.join("shapes.json"), all.as_bytes(), ".new");
+    let _ = save(&cache.join("shapes.json"), all.as_bytes());
     print!("{all}");
     0
 }

@@ -53,7 +53,7 @@ pub fn run() -> i32 {
         if std::fs::read(&file).is_ok_and(|old| old == text.as_bytes()) {
             continue;
         }
-        let _ = save(Path::new(&file), text.as_bytes(), ".new");
+        let _ = save(Path::new(&file), text.as_bytes());
     }
     0
 }

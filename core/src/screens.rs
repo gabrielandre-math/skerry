@@ -254,7 +254,7 @@ fn kept() -> Value {
 fn keep(v: &Value) {
     let p = book();
     let _ = std::fs::create_dir_all(p.parent().unwrap());
-    let _ = save(&p, format!("{v:#}\n").as_bytes(), ".new");
+    let _ = save(&p, format!("{v:#}\n").as_bytes());
 }
 fn wanted(k: &Value) -> i64 {
     k["light"].as_i64().unwrap_or(USUAL).clamp(LEAST, 400)

@@ -31,6 +31,7 @@ mod profile;
 mod preview;
 mod programs;
 mod hearing;
+mod root;
 mod repair;
 mod sentinel;
 mod sound;

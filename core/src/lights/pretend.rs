@@ -17,7 +17,7 @@ impl Pretend {
     fn change(&self, now: Value) -> io::Result<()> {
         let mut all: Value = serde_json::from_str(&read(&self.file.to_string_lossy()))?;
         for d in all["devices"].as_array_mut().into_iter().flatten().filter(|d| d["id"] == self.id.as_str()) { d["now"] = now.clone() }
-        crate::util::save(&self.file, serde_json::to_string_pretty(&all)?.as_bytes(), ".new")
+        crate::util::save(&self.file, serde_json::to_string_pretty(&all)?.as_bytes())
     }
     /// A whole keyboard of pretend: what it answers is under "board", the light and the keys of each layer.
     pub fn control(&self, words: &[&str]) -> Option<Value> {
@@ -33,7 +33,7 @@ impl Pretend {
             }
             _ => return None,
         }
-        crate::util::save(&self.file, all.to_string().as_bytes(), ".new").ok()?;
+        crate::util::save(&self.file, all.to_string().as_bytes()).ok()?;
         Some(json!({ "ok": true }))
     }
     fn now(&self) -> Value {

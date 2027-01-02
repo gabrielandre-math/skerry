@@ -26,7 +26,7 @@ pub fn now() -> &'static str {
 }
 pub fn set(level: &str) -> bool {
     let _ = std::fs::create_dir_all(state());
-    save(Path::new(&format!("{}/level", state())), format!("{level}\n").as_bytes(), ".new").is_ok()
+    save(Path::new(&format!("{}/level", state())), format!("{level}\n").as_bytes()).is_ok()
 }
 
 fn shelf(kind: &str) -> PathBuf {
@@ -73,7 +73,7 @@ fn beside(dir: &Path, picture: &str) -> Option<PathBuf> {
 }
 fn note(dir: &Path, picture: &str) {
     if std::fs::read_to_string(dir.join("from")).unwrap_or_default().trim_end() != picture {
-        let _ = save(&dir.join("from"), format!("{picture}\n").as_bytes(), ".new");
+        let _ = save(&dir.join("from"), format!("{picture}\n").as_bytes());
     }
 }
 

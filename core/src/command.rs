@@ -39,7 +39,7 @@ fn data(path: &str) -> Option<Value> {
     serde_json::from_slice(&std::fs::read(path).ok()?).ok()
 }
 fn put(path: &str, content: &str) -> Go {
-    save(Path::new(path), content.as_bytes(), ".new").map_err(|e| {
+    save(Path::new(path), content.as_bytes()).map_err(|e| {
         eprintln!("skerry: {path}: {e}");
         1
     })
@@ -162,14 +162,7 @@ fn height(with: bool) -> Go {
     if new == old {
         return Ok(());
     }
-    // A configuration kept elsewhere is a link here, and stays one.
-    let file = std::fs::canonicalize(&file).map_or(file, |p| p.to_string_lossy().into_owned());
-    let side = format!("{file}.{}", std::process::id());
-    let done = std::fs::write(&side, new).and_then(|_| {
-        std::fs::set_permissions(&side, std::os::unix::fs::PermissionsExt::from_mode(0o644))?;
-        std::fs::rename(&side, real(&file))
-    });
-    done.map_err(|e| {
+    save(Path::new(&file), new.as_bytes()).map_err(|e| {
         eprintln!("skerry: {file}: {e}");
         1
     })
@@ -275,7 +268,7 @@ fn organize(space: &str, to: &str) -> Go {
     if to == usual {
         let _ = std::fs::remove_file(&note);
     } else {
-        std::fs::create_dir_all(&modes).and_then(|_| std::fs::write(&note, format!("o.workspace_mode({{ workspace = \"{space}\", mode = \"{to}\" }})\n"))).map_err(|_| 1)?;
+        std::fs::create_dir_all(&modes).and_then(|_| save(Path::new(&note), format!("o.workspace_mode({{ workspace = \"{space}\", mode = \"{to}\" }})\n").as_bytes())).map_err(|_| 1)?;
     }
     if to == "floating" && filled(&loose) {
         let alive = here(&hy_json("clients")?);
@@ -302,7 +295,7 @@ fn files(which: &str) -> Go {
                 let _ = std::fs::write(&list, text(&format!("{}/.config/mimeapps.list", home())));
             }
             call("xdg-mime", &["default", "skerry-files.desktop", "inode/directory"])?;
-            std::fs::write(own, text("/usr/share/applications/folio.desktop") + "NoDisplay=true\n").map_err(|_| 1)
+            save(Path::new(&own), (text("/usr/share/applications/folio.desktop") + "NoDisplay=true\n").as_bytes()).map_err(|_| 1)
         }
         "folio" => {
             call("xdg-mime", &["default", "folio.desktop", "inode/directory"])?;

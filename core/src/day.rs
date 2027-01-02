@@ -21,7 +21,7 @@ fn mark(key: &str, v: Value) {
     let mut all = kept();
     all[key] = v;
     let _ = std::fs::create_dir_all(file().parent().unwrap_or(&PathBuf::from("/")));
-    let _ = save(&file(), all.to_string().as_bytes(), ".new");
+    let _ = save(&file(), all.to_string().as_bytes());
 }
 fn booted() -> i64 {
     now() - read("/proc/uptime").split('.').next().and_then(|s| s.parse::<i64>().ok()).unwrap_or(0)

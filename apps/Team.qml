@@ -226,11 +226,11 @@ Item {
         // What needs the password of the computer waits for the person, with the command in sight.
         Column {
           visible: row.step !== "" && row.over; width: parent.width; spacing: 8
-          Label { width: parent.width; wrapMode: Text.Wrap; text: page.app.t("cr.step") + (row.job.why ? ". " + row.job.why : "") }
+          Label { width: parent.width; wrapMode: Text.Wrap; text: page.app.t(row.job.can ? "cr.step" : "cr.hand") + (row.job.why ? ". " + row.job.why : "") }
           Rectangle {
             width: parent.width; height: Math.max(order.height + 20, 44); radius: 12; color: Look.fill
             Label { id: order; x: 12; anchors.verticalCenter: parent.verticalCenter; width: parent.width - apply.width - 34; wrapMode: Text.WrapAnywhere; textFormat: Text.PlainText; font.family: "monospace"; font.pixelSize: 12; text: row.step }
-            Button { id: apply; anchors.right: parent.right; anchors.rightMargin: 5; anchors.verticalCenter: parent.verticalCenter; enabled: !doing.running; text: page.app.t("cr.apply"); onClicked: page.run(["apply", row.job.id]) }
+            Button { id: apply; anchors.right: parent.right; anchors.rightMargin: 5; anchors.verticalCenter: parent.verticalCenter; enabled: !row.job.can || !doing.running; text: row.job.can ? page.app.t("cr.apply") : page.t(taken.running ? "copied" : "copy"); onClicked: { if (row.job.can) page.run(["apply", row.job.id]); else { Quickshell.clipboardText = row.step; taken.restart() } } Timer { id: taken; interval: 1600 } }
           }
         }
       }

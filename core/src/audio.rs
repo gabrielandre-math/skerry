@@ -40,7 +40,7 @@ fn keep(p: &Path, text: &str) -> Result<(), Fault> {
         std::fs::write(p, "").map_err(|_| "write")?;
         let _ = std::fs::set_permissions(p, std::fs::Permissions::from_mode(0o600));
     }
-    save(p, text.as_bytes(), ".new").map_err(|_| "write")?;
+    save(p, text.as_bytes()).map_err(|_| "write")?;
     let _ = std::fs::set_permissions(p, std::fs::Permissions::from_mode(0o600));
     Ok(())
 }

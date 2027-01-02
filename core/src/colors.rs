@@ -93,12 +93,12 @@ pub fn write(mode: &str) -> Option<String> {
         let text = include_str!("colors.frag").replace("%(note)s", mode).replace("%(steps)s", "255.0").replace("%(cases)s", &cases.join("\n"));
         let path = dir.join(format!("{}.frag", &md5(text.as_bytes())[..12]));
         if !path.exists() {
-            save(&path, text.as_bytes(), ".new").ok()?;
+            save(&path, text.as_bytes()).ok()?;
         }
         file = path.to_string_lossy().into_owned();
     }
-    save(&dir.join("now"), format!("{file}\n").as_bytes(), ".new").ok()?;
+    save(&dir.join("now"), format!("{file}\n").as_bytes()).ok()?;
     let list: Vec<Value> = screens.iter().map(|(_, n, m, p)| json!({ "name": n, "model": m, "gamut": (100.0 * area(p) / area(&SRGB)).round_ties_even() as i64 })).collect();
-    save(Path::new(&dir.join("screens.json")), json!(list).to_string().as_bytes(), ".new").ok()?;
+    save(Path::new(&dir.join("screens.json")), json!(list).to_string().as_bytes()).ok()?;
     Some(file)
 }

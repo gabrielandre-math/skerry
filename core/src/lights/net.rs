@@ -92,7 +92,7 @@ pub fn learn(new: &[SocketAddr], again: bool) -> bool {
     }
     if all == before { return false }
     let _ = std::fs::create_dir_all(state());
-    save(&known_file(), Value::from(all).to_string().as_bytes(), ".new").is_ok()
+    save(&known_file(), Value::from(all).to_string().as_bytes()).is_ok()
 }
 
 pub struct Strip { door: SocketAddr, to: SocketAddr, out: UdpSocket, count: usize }

@@ -52,7 +52,7 @@ impl Paint {
 
 fn write(path: &str, text: &str) {
     if read(path) != text {
-        let _ = save(Path::new(path), text.as_bytes(), ".new");
+        let _ = save(Path::new(path), text.as_bytes());
     }
 }
 

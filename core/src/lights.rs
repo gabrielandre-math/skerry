@@ -97,7 +97,7 @@ fn lit() -> bool { !put_out().exists() }
 fn kept(id: &str) -> PathBuf { state().join(format!("{id}.json")) }
 fn note(id: &str, was: &Value) -> io::Result<()> {
     std::fs::create_dir_all(state())?;
-    save(&kept(id), was.to_string().as_bytes(), ".new")
+    save(&kept(id), was.to_string().as_bytes())
 }
 
 // ---- what there is
