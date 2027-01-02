@@ -45,7 +45,11 @@ give() { # file
   if [[ -L $kept/links/$at ]]; then copy "$kept/links/$at" "$1"; else copy "$kept/before/$at" "$1"; fi
 }
 # What a name leads to, if it is a file of yours in a folder of yours. For the ones that the program itself changed where they were.
-leads() { local f; f=$(realpath -e -- "$1" 2>/dev/null) && [[ -f $f && -O $f ]] && yours "$(dirname -- "$f")" && printf '%s' "$f"; }
+# The folder that has the name has to be the folder itself, and what the file leads to has to be in your home.
+leads() {
+  local f; [[ -e $1 ]] || return 1
+  if yours "$(dirname -- "$1")" && f=$(realpath -e -- "$1") && [[ -f $f && -O $f ]] && yours "$(dirname -- "$f")"; then printf '%s' "$f"; else warn "Left alone: $(short "$1")" >&2; return 1; fi
+}
 
 # The bar as you had it, with whatever else you changed since: widgets, plugins and the other settings of the file.
 your_bar() {
