@@ -1670,6 +1670,6 @@
   "t.fan": "Ventola %1",
   "t.noFans": "Nessuna ventola o sensore della scheda risponde su questo computer.",
   "s.version": "Versione",
-  "s.version.note": "0.3.8, licenza MIT",
-  "s.version.edition": "%1, con Skerry 0.3.8, fatto a partire da Omarchy, licenza MIT"
+  "s.version.note": "0.3.9, licenza MIT",
+  "s.version.edition": "%1, con Skerry 0.3.9, fatto a partire da Omarchy, licenza MIT"
 }

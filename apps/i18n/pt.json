@@ -1670,6 +1670,6 @@
   "t.fan": "Ventoinha %1",
   "t.noFans": "Nenhuma ventoinha ou sensor da placa responde neste computador.",
   "s.version": "Versão",
-  "s.version.note": "0.3.8, licença MIT",
-  "s.version.edition": "%1, com Skerry 0.3.8, feito a partir do Omarchy, licença MIT"
+  "s.version.note": "0.3.9, licença MIT",
+  "s.version.edition": "%1, com Skerry 0.3.9, feito a partir do Omarchy, licença MIT"
 }

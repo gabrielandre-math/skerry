@@ -1670,6 +1670,6 @@
   "t.fan": "Ventilator %1",
   "t.noFans": "Na tem računalniku se ne odziva noben ventilator ali tipalo plošče.",
   "s.version": "Različica",
-  "s.version.note": "0.3.8, licenca MIT",
-  "s.version.edition": "%1, s Skerry 0.3.8, narejeno iz Omarchyja, licenca MIT"
+  "s.version.note": "0.3.9, licenca MIT",
+  "s.version.edition": "%1, s Skerry 0.3.9, narejeno iz Omarchyja, licenca MIT"
 }

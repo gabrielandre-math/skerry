@@ -1670,6 +1670,6 @@
   "t.fan": "팬 %1",
   "t.noFans": "이 컴퓨터에서는 응답하는 팬이나 메인보드 센서가 없습니다.",
   "s.version": "버전",
-  "s.version.note": "0.3.8, MIT 라이선스",
-  "s.version.edition": "%1, Skerry 0.3.8 포함, Omarchy를 바탕으로 제작, MIT 라이선스"
+  "s.version.note": "0.3.9, MIT 라이선스",
+  "s.version.edition": "%1, Skerry 0.3.9 포함, Omarchy를 바탕으로 제작, MIT 라이선스"
 }

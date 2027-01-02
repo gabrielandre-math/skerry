@@ -1694,6 +1694,6 @@
   "t.fan": "Fan %1",
   "t.noFans": "No fan or board sensor answers on this computer.",
   "s.version": "Version",
-  "s.version.note": "0.3.8, MIT license",
-  "s.version.edition": "%1, with Skerry 0.3.8, made from Omarchy, MIT license"
+  "s.version.note": "0.3.9, MIT license",
+  "s.version.edition": "%1, with Skerry 0.3.9, made from Omarchy, MIT license"
 }

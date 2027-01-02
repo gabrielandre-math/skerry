@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "io.github.gabrielandre-math.skerry-menu",
   "name": "Skerry menu",
-  "version": "0.3.8",
+  "version": "0.3.9",
   "author": "Gabriel Andre",
   "description": "Omarchy's own menu: a line answers while it is held and blinks when it is chosen, and one gesture goes from Start to it",
   "kinds": ["menu", "bar-widget"],

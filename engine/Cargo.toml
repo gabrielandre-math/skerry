@@ -1,6 +1,6 @@
 [package]
 name = "skerry-wallpapers-engine"
-version = "0.3.8"
+version = "0.3.9"
 edition = "2024"
 rust-version = "1.88"
 description = "The engine of the Skerry wallpaper manager: it starts, answers in one JSON line each time and leaves."

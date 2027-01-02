@@ -1670,6 +1670,6 @@
   "t.fan": "Ventiliatorius %1",
   "t.noFans": "Šiame kompiuteryje neatsako nei ventiliatorius, nei plokštės jutiklis.",
   "s.version": "Versija",
-  "s.version.note": "0.3.8, MIT licencija",
-  "s.version.edition": "%1, su Skerry 0.3.8, sukurta iš Omarchy, MIT licencija"
+  "s.version.note": "0.3.9, MIT licencija",
+  "s.version.edition": "%1, su Skerry 0.3.9, sukurta iš Omarchy, MIT licencija"
 }

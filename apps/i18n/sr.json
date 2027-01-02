@@ -1670,6 +1670,6 @@
   "t.fan": "Вентилатор %1",
   "t.noFans": "На овом рачунару не одговара ниједан вентилатор ни сензор плоче.",
   "s.version": "Верзија",
-  "s.version.note": "0.3.8, лиценца MIT",
-  "s.version.edition": "%1, са Skerry 0.3.8, направљено од Omarchy-ја, лиценца MIT"
+  "s.version.note": "0.3.9, лиценца MIT",
+  "s.version.edition": "%1, са Skerry 0.3.9, направљено од Omarchy-ја, лиценца MIT"
 }

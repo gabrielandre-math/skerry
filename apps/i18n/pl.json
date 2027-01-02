@@ -1670,6 +1670,6 @@
   "t.fan": "Wentylator %1",
   "t.noFans": "Na tym komputerze nie odpowiada żaden wentylator ani czujnik płyty.",
   "s.version": "Wersja",
-  "s.version.note": "0.3.8, licencja MIT",
-  "s.version.edition": "%1, z Skerry 0.3.8, na podstawie Omarchy, licencja MIT"
+  "s.version.note": "0.3.9, licencja MIT",
+  "s.version.edition": "%1, z Skerry 0.3.9, na podstawie Omarchy, licencja MIT"
 }

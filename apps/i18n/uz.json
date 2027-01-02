@@ -1670,6 +1670,6 @@
   "t.fan": "Ventilyator %1",
   "t.noFans": "Bu kompyuterda hech bir ventilyator yoki plata datchigi javob bermayapti.",
   "s.version": "Versiya",
-  "s.version.note": "0.3.8, MIT litsenziyasi",
-  "s.version.edition": "%1, Skerry 0.3.8 bilan, Omarchy asosida qilingan, MIT litsenziyasi"
+  "s.version.note": "0.3.9, MIT litsenziyasi",
+  "s.version.edition": "%1, Skerry 0.3.9 bilan, Omarchy asosida qilingan, MIT litsenziyasi"
 }

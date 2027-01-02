@@ -1670,6 +1670,6 @@
   "t.fan": "Fan %1",
   "t.noFans": "Walang fan o sensor ng board na sumasagot sa computer na ito.",
   "s.version": "Bersiyon",
-  "s.version.note": "0.3.8, lisensyang MIT",
-  "s.version.edition": "%1, may Skerry 0.3.8, gawa mula sa Omarchy, lisensyang MIT"
+  "s.version.note": "0.3.9, lisensyang MIT",
+  "s.version.edition": "%1, may Skerry 0.3.9, gawa mula sa Omarchy, lisensyang MIT"
 }

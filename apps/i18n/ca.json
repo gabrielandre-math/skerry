@@ -1670,6 +1670,6 @@
   "t.fan": "Ventilador %1",
   "t.noFans": "Cap ventilador ni sensor de la placa respon en aquest ordinador.",
   "s.version": "Versió",
-  "s.version.note": "0.3.8, llicència MIT",
-  "s.version.edition": "%1, amb Skerry 0.3.8, fet a partir d'Omarchy, llicència MIT"
+  "s.version.note": "0.3.9, llicència MIT",
+  "s.version.edition": "%1, amb Skerry 0.3.9, fet a partir d'Omarchy, llicència MIT"
 }

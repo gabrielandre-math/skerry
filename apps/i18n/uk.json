@@ -1670,6 +1670,6 @@
   "t.fan": "Вентилятор %1",
   "t.noFans": "На цьому комп'ютері не відповідає жоден вентилятор чи датчик плати.",
   "s.version": "Версія",
-  "s.version.note": "0.3.8, ліцензія MIT",
-  "s.version.edition": "%1, з Skerry 0.3.8, зроблено з Omarchy, ліцензія MIT"
+  "s.version.note": "0.3.9, ліцензія MIT",
+  "s.version.edition": "%1, з Skerry 0.3.9, зроблено з Omarchy, ліцензія MIT"
 }
