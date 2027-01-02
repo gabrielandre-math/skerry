@@ -25,18 +25,27 @@ back() { # file, what is left of it, how to compare (lines or json)
       *) cmp -s <(grep -v '^$' "$2") <(grep -v '^$' "$before") && same=y ;;
     esac
     if [[ -z $same ]]; then
-      cat "$2" >"$1"; stay+=("$1")
-    elif [[ -L $1 ]]; then
-      cat "$before" >"$1"
+      put "$1" <"$2"; stays "$1"
     else
-      cp -p "$before" "$1"
+      give "$1"
     fi
   elif grep -q '[^[:space:]]' "$2"; then
-    cat "$2" >"$1"; stay+=("$1")
+    put "$1" <"$2"; stays "$1"
   else
-    aside "$1"
+    aside "$1"; [[ ! -L $kept/links/${1#"$HOME"/} ]] || give "$1"
   fi
 }
+stays() { # file: what is said of it at the end
+  local was=; was=$(readlink -- "$kept/links/${1#"$HOME"/}") && was=" It was a link to $was, which did not change, and the link did not come back."
+  stay+=("$(short "$1") had changes of yours. They stayed, and only our lines went.$was")
+}
+# What was there before in its place: the link, when it was one, or the copy.
+give() { # file
+  local at=${1#"$HOME"/}
+  if [[ -L $kept/links/$at ]]; then copy "$kept/links/$at" "$1"; else copy "$kept/before/$at" "$1"; fi
+}
+# What a name leads to, if it is a file of yours in a folder of yours. For the ones that the program itself changed where they were.
+leads() { local f; f=$(realpath -e -- "$1" 2>/dev/null) && [[ -f $f && -O $f ]] && yours "$(dirname -- "$f")" && printf '%s' "$f"; }
 
 # The bar as you had it, with whatever else you changed since: widgets, plugins and the other settings of the file.
 your_bar() {
@@ -82,8 +91,8 @@ main() {
   ask "Remove $title?" || die "Nothing was changed."
 
   gone=$HOME/.local/share/$name-removed
-  [[ -e $gone ]] && gone=$gone-$(date +%Y%m%d-%H%M%S)
-  mkdir -p "$gone"
+  [[ -e $gone || -L $gone ]] && gone=$gone-$(date +%Y%m%d-%H%M%S)
+  mkdir -- "$gone" || die "$(short "$gone") could not be made. Nothing was changed."
   rest=$gone/rest
   stay=()
 
@@ -124,24 +133,24 @@ main() {
     back "$f" "$rest" json
   fi
   # The program that opens folders, if Files was chosen: the line about folders comes from the copy.
-  f=$config/mimeapps.list
-  if [[ -f $state/mimeapps-before && -f $f ]]; then
+  f=$(leads "$config/mimeapps.list")
+  if [[ -f $state/mimeapps-before && -n $f ]]; then
     was=$(grep -m1 '^inode/directory=' "$state/mimeapps-before")
     awk -v was="$was" '/^inode\/directory=/ { if (was != "" && !n++) print was; next } { print }' "$f" >"$rest"
     if cmp -s <(grep -v '^$' "$rest") <(grep -v '^$' "$state/mimeapps-before"); then
-      if [[ -s $state/mimeapps-before ]]; then cp -p "$state/mimeapps-before" "$f"; else aside "$f"; fi
+      if [[ -s $state/mimeapps-before ]]; then copy "$state/mimeapps-before" "$f"; else aside "$f"; fi
     else
-      cat "$rest" >"$f"
+      put "$f" <"$rest"
     fi
   fi
   # The letters, if `skerry font` changed them: the lines about the typeface come from the copy.
   letters=$state/fonts-before
   if [[ -d $letters ]]; then
     while IFS='|' read -r copy at line; do
-      f=$config/$at
-      [[ -f $letters/$copy && -f $f ]] || continue
+      f=$(leads "$config/$at")
+      [[ -f $letters/$copy && -n $f ]] || continue
       awk -v like="$line" 'NR == FNR { if ($0 ~ like) was[++n] = $0; next } $0 ~ like && ++m <= n { print was[m]; next } { print }' "$letters/$copy" "$f" >"$rest"
-      if cmp -s "$rest" "$letters/$copy"; then cp -p "$letters/$copy" "$f"; else cat "$rest" >"$f"; stay+=("$f"); fi
+      if cmp -s "$rest" "$letters/$copy"; then copy "$letters/$copy" "$f"; else put "$f" <"$rest"; stays "$f"; fi
     done <<'END'
 fontconfig--fonts.conf|fontconfig/fonts.conf|<string>
 qtengine--config.json|qtengine/config.json|"family":
@@ -158,9 +167,9 @@ END
   done < <(cat "$kept/made" 2>/dev/null)
   # A file of yours that had the same name as one of ours.
   while IFS= read -r -d '' f; do
-    at=${f#"$kept/before/"}
-    is_shared "$at" || { aside "$HOME/$at"; cp -p "$f" "$HOME/$at"; }
-  done < <(find "$kept/before" -type f -print0 2>/dev/null)
+    at=${f#"$kept/"*/}
+    is_shared "$at" || { aside "$HOME/$at"; give "$HOME/$at"; }
+  done < <(find "$kept/before" "$kept/links" \( -type f -o -type l \) -print0 2>/dev/null)
   for d in "$plugins/$id-display" "$plugins/$id-notices" "$plugins/$id-menu" "$plugins/$id-lock" "$share" "$config/omarchy/icons/$name" "$cache"; do aside "$d"; done
   # Files of yours inside a theme of ours go along with it, and you are told.
   mine=$(while IFS= read -r at; do
@@ -203,7 +212,7 @@ END
   head_ "Done"
   say "What was added is in $where, $size."
   [[ -n $mine ]] && say "Files of yours were inside our themes, and are there too: $(sed 's|.*/||' <<<"$mine" | tr '\n' ' ')"
-  for f in "${stay[@]}"; do say "$(short "$f") had changes of yours. They stayed, and only our lines went."; done
+  for f in "${stay[@]}"; do say "$f"; done
   [[ -n $cloned ]] && say "The clone is still a plugin of Omarchy. To take it out: omarchy plugin remove $id"
   [[ -n $packages ]] && say "These packages came with the installer and stay, because other programs may use them: $packages"
   ((added)) && [[ -z $pictures ]] && say "Your pictures and videos are in $(short "$library")."

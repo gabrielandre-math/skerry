@@ -19,7 +19,7 @@
 
 ## Your files
 
-These get lines of ours. A copy is kept before the first change.
+These get lines of ours. A copy is kept before the first change. When one of them is a link, a file takes its place, what it leads to is not changed, and the uninstall puts the link back.
 
 | File | What goes in |
 |---|---|
@@ -29,7 +29,7 @@ These get lines of ours. A copy is kept before the first change.
 | `~/.config/gtk-3.0/gtk.css`, `~/.config/gtk-4.0/gtk.css` | Three lines at the top |
 | `~/.config/obs-studio/user.ini`, `~/.config/kdenliverc`, the settings of LocalSend | With `gtk`: the color theme, only where it is still the one the program came with |
 
-Everything else goes to folders of its own. Key combinations that you have bound yourself stay yours if you say so.
+Everything else goes to folders of its own. If one of those is a link, or a folder of yours can be written by everyone, the installer says which and stops before it changes anything. Key combinations that you have bound yourself stay yours if you say so.
 
 ## The lock screen
 

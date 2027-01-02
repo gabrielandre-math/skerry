@@ -16,6 +16,7 @@ while (($#)); do
   shift
 done
 [[ -d $kept ]] || die "$title is not installed here. Run ./install first."
+check_places
 from=${from:-$(jq -r .from "$list")}
 [[ $from == https://* || -d $from ]] || die "Only an https address or a folder: $from"
 
@@ -43,17 +44,18 @@ missed=0
 for row in "${todo[@]}"; do
   IFS=$'\x1f' read -r file theme at bytes sum _ <<<"$row"
   part=$cache/videos/$file
+  [[ $file != */* && $at != */* && $theme != */* ]] || die "A name in the list is not a plain one: $file"
+  [[ ! -L $part ]] || rm -f -- "$part" # what is there from another time is only used when it is a file of its own
   if [[ $from == https://* ]]; then
     curl --proto '=https' --fail --location --silent --show-error --continue-at - --max-filesize "$bytes" --output "$part" "$from$file" || { warn "$file did not come. The theme uses the picture."; missed=1; continue; }
   else
-    cp -- "$from/$file" "$part" 2>/dev/null || { warn "$file is not in $from"; missed=1; continue; }
+    cp --remove-destination -- "$from/$file" "$part" 2>/dev/null || { warn "$file is not in $from"; missed=1; continue; }
   fi
   if [[ $(sha256sum "$part" | cut -d' ' -f1) != "$sum" ]]; then
-    : >"$part"; warn "$file is not the file it should be, and was not used."; missed=1; continue
+    rm -f -- "$part"; warn "$file is not the file it should be, and was not used."; missed=1; continue
   fi
   to=$config/omarchy/themes/$theme/backgrounds/loops/$at.mp4
-  keep "$to"; folder "$(dirname "$to")"
-  mv -f -- "$part" "$to" && say "$file"
+  keep "$to" && folder "$(dirname -- "$to")" && mv -fT -- "$part" "$to" && say "$file" || missed=1
 done
 ((missed)) || say "Done. Choose a theme, or open Wallpapers."
 exit $missed

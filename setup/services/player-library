@@ -1,10 +1,11 @@
 #!/bin/bash
 # On NVIDIA, egl-wayland2 before 1.0.4 keeps 216 bytes for each frame of a video wallpaper, about 100 MB an hour.
 # While that version is installed, the player draws with the older egl-wayland, which does not have the leak.
-# Writes the choice to the file in $1. With a fixed version, or another card, the file is left empty.
+# Writes the choice to the file in $1, which takes the place of whatever has that name. With a fixed version, or another card, it is left empty.
 older=/usr/share/egl/egl_external_platform.d/10_nvidia_wayland.json
-: >"$1" || exit 0
+say() { local new; new=$(mktemp "$1.XXXXXX") && printf '%s' "$2" >"$new" && mv -fT -- "$new" "$1"; }
+say "$1" "" || exit 0
 version=$(find /usr/lib -maxdepth 1 -name 'libnvidia-egl-wayland2.so.1.*.*' 2>/dev/null | sed 's/.*\.so\.//' | sort -V | tail -n1)
 [[ -n $version && $(printf '%s\n' "$version" 1.0.4 | sort -V | head -n1) != 1.0.4 ]] || exit 0
 [[ -r $older && -e /usr/lib/libnvidia-egl-wayland.so.1 ]] || exit 0
-echo "__EGL_EXTERNAL_PLATFORM_CONFIG_FILENAMES=$older" >"$1"
+say "$1" "__EGL_EXTERNAL_PLATFORM_CONFIG_FILENAMES=$older"$'\n'
