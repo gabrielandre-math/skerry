@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
+import Quickshell.Io
 import Quickshell.Wayland
 import qs.Commons
 import qs.Commons as Commons
@@ -33,20 +34,32 @@ Item {
     return share <= 0 ? "󰝟" : share <= 0.33 ? "󰕿" : share <= 0.66 ? "󰖀" : "󰕾"
   }
 
+  // Where each of them was left, by the kind of it: a key that finds it at the end is pushing against the end, even the first time.
+  property var rested: ({})
+  function kind(name) { return /^(volume|mute)/.test(name) ? "volume" : name }
+  Process {
+    running: true
+    command: ["sh", "-c", "LC_ALL=C pactl get-sink-volume \"$(omarchy-audio-output-sink)\" | grep -o '[0-9]*%' | sort -n | tail -n 1"]
+    stdout: StdioCollector { onStreamFinished: { var n = parseInt(text, 10); if (!isNaN(n) && root.rested.volume === undefined) root.rested.volume = n / 100 } }
+  }
+
   function open(payload) {
     try {
-      var p = JSON.parse(payload || "{}"), n = parseInt(p.value, 10), was = value, same = opened && key === String(p.icon || "").toLowerCase()
+      var p = JSON.parse(payload || "{}"), n = parseInt(p.value, 10)
       key = String(p.icon || "").toLowerCase()
       most = Math.max(1, parseInt(p.max || "100", 10) || 100)
       level = !isNaN(n) && !p.message
       value = level ? Math.max(0, Math.min(most, n)) : 0
       message = String(p.message || (level ? p.progressText || Math.round(value * 100 / most) + "%" : ""))
       icon = iconFor(/^(volume.*|muted?|micro.*|mic.*|bright.*|display|media.*|player.*)$/.test(key) || icons[key] ? key : String(p.icon || ""), value / most)
+      // Silenced and heard again at the same place is not a push.
+      var at = value / most, silent = at > 0 && /mute/.test(key), ended = level && !silent && (at === 0 || at === 1) && rested[kind(key)] === at
+      if (level) rested[kind(key)] = silent ? -1 : at
       var ms = parseInt(p.duration === undefined ? "1200" : p.duration, 10)
       duration = isNaN(ms) ? 1200 : Math.max(0, ms)
       if (!opened) { filled.jump(level ? value / most : 0); wide.jump(goal) }
-      // Pushed against the end, it gives a little.
-      else if (same && level && was === value && (value === 0 || value === most)) { push.velocity = value ? 260 : -260; push.running = true }
+      // Pushed against the end, it gives a little, and is heard.
+      if (ended) { push.velocity = value ? 260 : -260; push.running = true; Knock.end() }
       opened = true
       if (duration > 0) hiding.restart(); else hiding.stop()
       return true

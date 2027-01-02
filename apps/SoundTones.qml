@@ -18,7 +18,7 @@ Column {
   readonly property var rings: ["veranda", "ridge", "tide", "tram", "lantern", "backyard"]
   readonly property var moments: [["notices", ["attention", "error", "success"]], ["people", ["message", "mention", "email", "message-sent"]], ["agenda", ["event", "reminder", "timer", "alarm"]],
     ["assistant", ["assistant-listens", "assistant-answers", "assistant-done", "assistant-needs"]], ["files", ["trash-in", "trash", "copy"]], ["capture", ["shot", "record-start", "record-stop"]],
-    ["devices", ["device", "device-out", "charger", "battery"]], ["session", ["welcome", "lock", "unlock"]], ["focus", ["focus-on", "focus-off", "theme"]], ["touch", ["snap"]], ["volume", ["volume"]]]
+    ["devices", ["device", "device-out", "charger", "battery"]], ["session", ["welcome", "lock", "unlock"]], ["focus", ["focus-on", "focus-off", "theme"]], ["touch", ["snap", "limit"]], ["volume", ["volume"]]]
   readonly property var off: Look.prefs.soundOff || []
   function turn(what) { Look.choose("soundOff", off.indexOf(what) >= 0 ? off.filter(function(o) { return o !== what }) : off.concat([what])) }
 

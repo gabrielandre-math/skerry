@@ -54,7 +54,7 @@ Scope {
   Connections {
     target: Store
     function onVolumeChanged() {
-      var at = Store.sink ? Store.sink.name : "", was = sounds.heard
+      var at = Store.loud ? Store.loud.name : "", was = sounds.heard
       if (at !== sounds.from) { sounds.from = at; sounds.heard = Store.volume; return }
       if (Math.abs(Store.volume - was) < 0.015 || tick.running) return
       sounds.heard = Store.volume; tick.start()

@@ -28,7 +28,7 @@ const GROUPS: &[(&str, &[&str], f64, usize, bool)] = &[
     ("session", &["welcome", "lock", "unlock"], 0.3, 10, false),
     ("focus", &["focus-on", "focus-off", "theme"], 0.5, 8, false),
     // What one's own hand did. A call silences it, as silence does.
-    ("touch", &["snap"], 0.08, 240, true),
+    ("touch", &["snap", "limit"], 0.08, 240, true),
     ("volume", &["volume"], 0.06, 2000, false),
 ];
 /// Off until somebody wants them.

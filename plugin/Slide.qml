@@ -31,7 +31,7 @@ Item {
   // One step of the wheel or of the keyboard. At the end it gives a little, so that one feels it is the end.
   function nudge(by) {
     var v = Math.max(0, Math.min(1, held + by))
-    if (v === held) { if (by) { give.velocity = by > 0 ? 130 : -130; give.running = true } return }
+    if (v === held) { if (by) { give.velocity = by > 0 ? 130 : -130; give.running = true; Knock.end() } return }
     held = v; moved(v); told.restart()
   }
   Timer { id: told; interval: 900 }
@@ -109,8 +109,12 @@ Item {
       if (!pressed || onIcon && mouse.x < slide.from) return
       onIcon = false
       if (Math.abs(mouse.x - start) > 2) moving = true
+      var was = slide.held
       if (!onMark || Math.abs(mouse.x - tag.x - tag.width / 2) > tag.width) slide.held = at(mouse.x)
-      over = past(mouse.x)
+      // Felt as it falls into the place it has from the factory.
+      if (slide.mark >= 0 && slide.held === slide.mark && was !== slide.mark) Knock.play("snap")
+      var gone = Math.abs(over) > 1.5; over = past(mouse.x)
+      if (!gone && Math.abs(over) > 1.5) Knock.end()
       if (slide.live) slide.moved(slide.held)
     }
     onReleased: function(mouse) { if (!onIcon) slide.moved(slide.held); else if (contains(Qt.point(mouse.x, mouse.y))) slide.iconClicked(); onIcon = false; moving = false; over = 0 }

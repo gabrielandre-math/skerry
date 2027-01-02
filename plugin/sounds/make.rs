@@ -512,5 +512,7 @@ fn main() {
 
     // ---- what one's own hand did, last so that the others keep their seeds: a part that falls into its place, felt more than heard
     make("snap", TOUCH, 0.0, None, &|t| { t.strike(&LATCH, 0.0, 84.0, 0.3, 0.0, 0.8); t.strike(&BOX, 0.006, 60.0, 0.55, 0.0, 0.5); t.strike(&WOOD, 0.006, F4, 0.5, 0.0, 0.1) });
+    // The end of the way: something heavy and soft that will not go further. No ring, no metal, lower than what falls into place.
+    make("limit", FOLLOW, 0.0, None, &|t| { t.strike(&BOX, 0.0, 50.0, 0.75, 0.0, 0.9); t.strike(&FELT, 0.0, BB2, 0.55, 0.0, 0.16); t.strike(&WOOD, 0.001, F4, 0.5, 0.0, 0.12) });
     if wanted.is_empty() { std::fs::write(format!("{folder}/shapes.json"), format!("{{\n{}\n}}\n", shapes.borrow().join(",\n"))).unwrap() }
 }

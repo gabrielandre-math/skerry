@@ -49,5 +49,6 @@
  "rings/tram": [8.28, "f8acac8dc9cd8d7e7ac9c9d87bf776"],
  "rings/lantern": [6.52, "f9ac7ab9bae9ad7bb9d7e8ac7ac9c7"],
  "rings/backyard": [7.62, "eccfdb4cdbeed61fcdfe83cdbed572"],
- "snap": [0.07, "86bf66776434432222111111000000"]
+ "snap": [0.07, "86bf66776434432222111111000000"],
+ "limit": [0.22, "faaa84454323222111111111100000"]
 }
