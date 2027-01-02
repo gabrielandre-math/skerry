@@ -101,6 +101,8 @@ pub fn accepted(words: &[String], reach: Reach, facts: &dyn Facts) -> Option<Vec
             if !more && !["restart", "start", "try-restart", "reset-failed"].contains(verb) { return None; }
             let now = more && *verb != "stop" && names.contains(&"--now");
             let names: Vec<&str> = names.iter().filter(|n| !(now && **n == "--now")).copied().collect();
+            // A line that was kept is read again before it runs, with the mark that comes before the names.
+            let names = names.strip_prefix(&["--"]).unwrap_or(&names);
             if names.is_empty() || names.len() > 4 { return None; }
             let units = names.iter().map(|n| unit(n, verb, reach, facts)).collect::<Option<Vec<_>>>()?;
             let mut head = vec!["/usr/bin/systemctl", *verb];
@@ -159,12 +161,16 @@ mod tests {
             ("sudo systemctl restart bluetooth", "/usr/bin/systemctl restart -- bluetooth.service"), ("systemctl restart sshd", "/usr/bin/systemctl restart -- sshd.service"), ("systemctl start fstrim.timer", "/usr/bin/systemctl start -- fstrim.timer"),
             ("systemctl daemon-reload", "/usr/bin/systemctl daemon-reload"), ("sudo pacman -S --needed ripgrep gimp", "/usr/bin/pacman -S --needed --noconfirm -- ripgrep gimp"), ("omarchy pkg add rust", "/usr/bin/pacman -S --needed --noconfirm -- rust"),
             ("sudo paccache -rk2", "/usr/bin/paccache -rk2"), ("journalctl --vacuum-size=500M", "/usr/bin/journalctl --vacuum-size=500M"), ("sudo journalctl --vacuum-time=14d", "/usr/bin/journalctl --vacuum-time=14d"),
-        ] { assert_eq!(run(c, Reach::Proposed).as_deref(), Some(told), "{c}"); assert_eq!(run(c, Reach::Pressed).as_deref(), Some(told), "{c}"); }
+        ] { assert_eq!(run(c, Reach::Proposed).as_deref(), Some(told), "{c}"); assert_eq!(run(c, Reach::Pressed).as_deref(), Some(told), "{c}");
+            // What is kept in the report is accepted again, word for word, when it is pressed.
+            assert_eq!(run(told, Reach::Proposed).as_deref(), Some(told), "{told}");
+        }
     }
     #[test]
     fn what_the_person_pressed_goes_further() {
         for (c, told) in [("systemctl start cups", "/usr/bin/systemctl start -- cups.service"), ("systemctl disable --now cups", "/usr/bin/systemctl disable --now -- cups.service"), ("systemctl stop bluetooth", "/usr/bin/systemctl stop -- bluetooth.service"), ("pacman -Rns gimp", "/usr/bin/pacman -Rs --noconfirm -- gimp"), ("pacman -R basez", "/usr/bin/pacman -Rs --noconfirm -- basez")] {
             assert_eq!(run(c, Reach::Pressed).as_deref(), Some(told), "{c}");
+            assert_eq!(run(told, Reach::Pressed).as_deref(), Some(told), "{told}");
             assert!(run(c, Reach::Proposed).is_none(), "{c}");
         }
     }
@@ -179,7 +185,7 @@ mod tests {
         for c in [
             "", "bash -c 'systemctl restart bluetooth'", "sh x", "env systemctl restart bluetooth", "sudo -u root systemctl restart bluetooth", "sudo sudo paccache -r", "/tmp/systemctl restart bluetooth", "./pacman -S gimp", "systemctl restart bluetooth; rm -rf /", "systemctl restart bluetooth && reboot",
             "systemctl restart bluetooth\nreboot", "systemctl restart $(reboot)", "systemctl restart ../x", "systemctl restart -H host", "systemctl --root=/x restart bluetooth", "systemctl reboot", "systemctl poweroff", "systemctl start poweroff.target", "systemctl start systemd-poweroff", "systemctl isolate rescue.target", "systemctl edit bluetooth", "systemctl mask ufw",
-            "systemctl restart greetd", "systemctl restart systemd-logind", "systemctl start debug-shell", "systemctl restart user@1000", "systemctl restart polkit", "systemctl restart nothing", "systemctl restart", "systemctl stop ufw", "systemctl disable --now ufw", "systemctl enable sshd", "systemctl start smb", "systemctl restart smb", "systemctl stop NetworkManager", "systemctl stop systemd-resolved",
+            "systemctl restart greetd", "systemctl restart systemd-logind", "systemctl start debug-shell", "systemctl restart user@1000", "systemctl restart polkit", "systemctl restart nothing", "systemctl restart --", "systemctl restart -- --", "systemctl restart -- -H host", "systemctl restart", "systemctl stop ufw", "systemctl disable --now ufw", "systemctl enable sshd", "systemctl start smb", "systemctl restart smb", "systemctl stop NetworkManager", "systemctl stop systemd-resolved",
             "pacman -S", "pacman -Syu", "pacman -Sy gimp", "pacman -S /tmp/x.pkg.tar.zst", "pacman -U https://x/y.pkg.tar.zst", "pacman -S --overwrite '*' gimp", "pacman -S --config=/tmp/x gimp", "pacman -S extra/gimp", "pacman -S notthere", "pacman -S gimp --root /x", "pacman -Rdd gimp", "pacman -Rs linux", "pacman -Rs linux-zen", "pacman -Rs hyprland", "pacman -Rs efibootmgr", "pacman -Rs ripgrep", "pacman -Rsc gimp",
             "paccache -rk0", "paccache -rk2 -c /home", "paccache -ruk0", "journalctl --vacuum-size=1M", "journalctl --vacuum-size=", "journalctl --vacuum-time=1s", "journalctl --vacuum-time=1d", "journalctl --vacuum-size=500M -D /home", "journalctl --rotate",
             "sysctl -w a=b", "rm -rf /", "tee /etc/sudoers", "chmod 777 /etc", "usermod -aG wheel x", "curl https://x", "mount /dev/sda1 /mnt", "modprobe x",

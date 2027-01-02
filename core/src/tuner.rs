@@ -126,7 +126,7 @@ pub fn judge(said: &Value, job: &Value) -> Result<Value, &'static str> {
 /// Asks the account that was picked and gives back what may be offered. Nothing is applied here.
 pub fn tune(m: &Member, job: &Value, dir: &Path, desk: &Path, lang: &str, step: &(dyn Fn(&str) + Sync)) -> Option<Value> {
     let ask = request(job, lang).ok()?;
-    let way = Way { shape: SHAPE, mode: "read", picture: None, limit: Duration::from_secs(240), step, extra: &[] };
+    let way = Way { shape: SHAPE, mode: "read", picture: None, limit: Duration::from_secs(240), step, extra: &[], soon: None };
     judge(&work(m, dir, desk, &[], &ask, &way)?.0, job).ok()
 }
 

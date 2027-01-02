@@ -203,6 +203,7 @@ Item {
             Button { visible: row.job.state === "plan" && !row.moves.length && row.job.kind !== "sound"; strong: true; text: page.t("review"); onClicked: Quickshell.execDetached([Quickshell.env("HOME") + "/.local/bin/skerry-ask"]) }
             Button { visible: row.job.state === "plan" && row.moves.length > 0; strong: true; enabled: !doing.running; text: page.t("move").replace("%1", row.moves.length); onClicked: page.run(["do", row.job.id]) }
             Button { visible: row.job.state === "fixed" && (row.files.length > 0 || (row.job.back || []).length > 0 || (row.job.moved || []).length > 0); enabled: !doing.running; text: app.t("cr.undo"); onClicked: page.run(["undo", row.job.id]) }
+            Button { visible: row.job.state === "working" && row.job.kind === "ask" && !(row.job.parts || []).length && row.job.step !== "write"; enabled: !doing.running; text: page.t("now"); onClicked: page.run(["now", row.job.id]) }
             Button { visible: !row.over; enabled: !doing.running; text: page.t("cancel"); onClicked: page.run(["cancel", row.job.id]) }
             Press { tip: "remove"; visible: row.over; width: 34; height: 34; radius: 10; onClicked: page.run(["delete", row.job.id]); Glyph { anchors.centerIn: parent; text: "󰅖"; font.pixelSize: 14; color: Look.dim } }
           }

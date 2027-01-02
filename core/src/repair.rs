@@ -3,6 +3,7 @@
 use crate::team::{self, Member};
 use crate::guard::{self, words};
 use crate::root;
+use crate::hush::cover;
 use crate::util::{capture, home, hypr, out, read, save, which};
 use serde_json::{Value, json};
 use std::collections::BTreeSet;
@@ -305,16 +306,29 @@ pub(crate) fn held() -> bool {
 /// the web, "glance" only searches the web, "read" has nothing but what it was given), and what to look at.
 pub(crate) struct Way<'a> { pub shape: &'a str, pub mode: &'a str, pub picture: Option<PathBuf>, pub limit: Duration, pub step: &'a (dyn Fn(&str) + Sync),
     /// Words that go along for this task alone.
-    pub extra: &'a [String] }
+    pub extra: &'a [String],
+    /// Somebody is waiting: how long it may go on only looking before it has to answer with what it has.
+    pub soon: Option<Duration> }
 
+/// What a command is for, by the first word in it that says something.
+pub(crate) fn kind_of(command: &str) -> &'static str {
+    command.split(|c: char| !c.is_ascii_alphanumeric() && c != '-' && c != '_').find_map(|w| match w {
+        "du" | "df" | "find" | "fd" | "ncdu" | "btrfs" => Some("size"),
+        "journalctl" | "coredumpctl" | "dmesg" => Some("logs"),
+        "cat" | "head" | "tail" | "grep" | "rg" | "sed" | "ls" | "stat" => Some("files"),
+        _ => None,
+    }).unwrap_or("look")
+}
 /// What the agent is at, from one line of its log.
 fn step_of(line: &str) -> Option<&'static str> {
     let e: Value = serde_json::from_str(line).ok()?;
-    let listed = match e["item"]["type"].as_str().unwrap_or("") { "command_execution" | "tool_call" => Some("look"), "mcp_tool_call" => Some("service"), "file_change" => Some("change"), "web_search" => Some("web"), "reasoning" => Some("think"), "agent_message" => Some("write"), _ => None };
+    let listed = match e["item"]["type"].as_str().unwrap_or("") { "command_execution" => Some(kind_of(e["item"]["command"].as_str().unwrap_or(""))), "tool_call" => Some("look"), "mcp_tool_call" => Some("service"), "file_change" => Some("change"), "web_search" => Some("web"), "reasoning" => Some("think"), "agent_message" => Some("write"), _ => None };
     listed.or_else(|| e["message"]["content"].as_array()?.iter().rev().find_map(|c| match (c["type"].as_str()?, c["name"].as_str().unwrap_or("")) {
         ("tool_use", "Edit" | "Write") => Some("change"),
         ("tool_use", "WebSearch" | "WebFetch") => Some("web"),
         ("tool_use", "StructuredOutput") => Some("write"),
+        ("tool_use", "Read" | "Grep" | "Glob") => Some("files"),
+        ("tool_use", "Bash") => Some(kind_of(c["input"]["command"].as_str().unwrap_or(""))),
         ("tool_use", n) if n.starts_with("mcp__") => Some("service"),
         ("tool_use", _) => Some("look"),
         ("thinking", _) => Some("think"),
@@ -322,6 +336,16 @@ fn step_of(line: &str) -> Option<&'static str> {
     }))
 }
 
+/// A text to be read by a program: a file only this person can open, already gone from the folder when the program reads it.
+fn said(dir: &Path, text: &str) -> Option<std::fs::File> {
+    use std::{io::Write, os::unix::fs::OpenOptionsExt};
+    let p = dir.join("dito");
+    let _ = std::fs::remove_file(&p);
+    std::fs::OpenOptions::new().write(true).create_new(true).mode(0o600).open(&p).ok()?.write_all(text.as_bytes()).ok()?;
+    let f = std::fs::File::open(&p).ok();
+    let _ = std::fs::remove_file(&p);
+    f
+}
 /// Runs the agent and gives back its answer and the files its own log says it changed.
 pub(crate) fn work(who: &Member, dir: &Path, desk: &Path, all: &[PathBuf], ask: &str, way: &Way) -> Option<(Value, BTreeSet<PathBuf>)> {
     let shape = dir.join("shape.json");
@@ -360,19 +384,28 @@ pub(crate) fn work(who: &Member, dir: &Path, desk: &Path, all: &[PathBuf], ask: 
         c.arg("--add-dir").arg(r);
     }
     c.args(way.extra);
-    c.arg("--").arg(ask);
+    // What is asked goes in by the door of the program and not among its arguments, which anyone on this computer can read.
+    c.stdin(said(dir, ask)?);
     // Straight to a file, so that what was done is known even when the work is cut short.
-    c.stdin(std::process::Stdio::null()).stdout(std::fs::File::create(&log).ok()?).stderr(std::fs::File::create(dir.join("log.err")).ok()?);
+    c.stdout(std::fs::File::create(&log).ok()?).stderr(std::fs::File::create(dir.join("log.err")).ok()?);
     let mut child = c.spawn().ok()?;
-    let end = std::time::Instant::now() + way.limit;
-    let (mut seen, mut at, mut asked) = (0usize, "", 0usize);
+    let began = std::time::Instant::now();
+    let (end, mut heard) = (began + way.limit, began);
+    let (mut seen, mut at, mut asked, mut turn) = (0usize, "", 0usize, 0usize);
     // A small question that keeps asking is stopped with what it already has.
     let most = if way.mode == "link" { crate::assistant::calls(&who.size) + 4 } else { usize::MAX };
     loop {
         match child.try_wait() {
             Ok(Some(_)) => break,
-            Ok(None) if std::time::Instant::now() < end => std::thread::sleep(Duration::from_millis(700)),
-            _ => { let _ = child.kill(); let _ = child.wait(); return None; }
+            Ok(None) if std::time::Instant::now() < end && !now_please(dir) => std::thread::sleep(Duration::from_millis(700)),
+            _ => return late(&mut child, dir),
+        }
+        turn += 1;
+        if way.soon.is_some() && turn % 8 == 0 {
+            crate::running::rein(child.id(), false);
+            // Not a word for minutes and nothing running: the service stopped answering. What there is goes to a new try.
+            if heard.elapsed() > SILENT && !crate::running::busy(child.id()) { return late(&mut child, dir); }
+            if way.soon.is_some_and(|s| began.elapsed() > s) && crate::running::only_looked(&log) { return late(&mut child, dir); }
         }
         let size = std::fs::metadata(&log).map_or(0, |m| m.len() as usize);
         // Nothing that is worth reading is this long: it is talking to itself, or a file came out whole.
@@ -382,6 +415,7 @@ pub(crate) fn work(who: &Member, dir: &Path, desk: &Path, all: &[PathBuf], ask: 
             let now = new.lines().filter_map(step_of).last();
             asked += new.lines().filter(|l| l.contains("\"item.completed\"") && l.contains("\"mcp_tool_call\"") || l.contains("\"tool_use\"") && l.contains("\"mcp__")).count();
             seen = size;
+            heard = std::time::Instant::now();
             if asked > most { let _ = child.kill(); let _ = child.wait(); break; }
             if let Some(s) = now.filter(|s| *s != at) { at = s; (way.step)(s); }
         }
@@ -395,6 +429,19 @@ pub(crate) fn work(who: &Member, dir: &Path, desk: &Path, all: &[PathBuf], ask: 
     let mut files = touched(dir, desk, all);
     files.extend(v["files"].as_array().into_iter().flatten().filter_map(Value::as_str).map(|f| full(f, desk)));
     v.is_object().then_some((v, files))
+}
+
+/// How long an agent may go without writing a line while none of its commands runs.
+const SILENT: Duration = Duration::from_secs(240);
+/// The person asked for the answer with what there is.
+fn now_please(dir: &Path) -> bool { dir.join("now").exists() }
+/// The time is over. What it had found is still in its log, and whoever called can make the answer out of it.
+fn late<T>(child: &mut std::process::Child, dir: &Path) -> Option<T> {
+    crate::running::rein(child.id(), true);
+    let _ = child.kill();
+    let _ = child.wait();
+    let _ = std::fs::write(dir.join("cut"), "");
+    None
 }
 
 const LONGEST: usize = 128 << 20;
@@ -563,14 +610,14 @@ fn repair(job: &Value) {
     if std::fs::create_dir_all(&desk).is_err() { return give_up("folder"); }
     let _ = capture(Command::new("chmod").arg("700").arg(base()), Duration::from_secs(5));
     guard::note(&pid, json!({ "id": name, "state": "working", "agent": id, "name": by, "at": at }));
-    let _ = std::fs::write(desk.join("dossier.txt"), dossier(job, &dir));
+    let _ = std::fs::write(desk.join("dossier.txt"), cover(&dossier(job, &dir)));
     let all = roots(job);
     let _mine = hold();
     if !copy(&dir, &all) { return give_up("copy"); }
     tidy(&dir);
     let was = health();
     let lang = w.speaks();
-    let answer = work(&who, &dir, &desk, &all, &request(&all, lang), &Way { shape: SHAPE, mode: "write", picture: None, limit: Duration::from_secs(3000), step: &|_| (), extra: &[] });
+    let answer = work(&who, &dir, &desk, &all, &request(&all, lang), &Way { shape: SHAPE, mode: "write", picture: None, limit: Duration::from_secs(3000), step: &|_| (), extra: &[], soon: None });
     let mut done = load(&base().join("done.json"));
     if !done.is_object() { done = json!({}); }
     let key = mark(job);
@@ -657,5 +704,35 @@ pub fn run(args: &[String]) -> i32 {
         ["apply", id] => apply(id),
         ["agent"] => { println!("{}", agent(false).map(|m| m.key).unwrap_or_default()); 0 }
         _ => { eprintln!("usage: repair queue | ask <pid> <comm> <exe> <signal> | undo <id> | apply <id> | agent"); 2 }
+    }
+}
+
+#[cfg(test)]
+mod at_work {
+    use super::*;
+
+    #[test]
+    fn what_is_asked_is_not_among_the_arguments() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("skerry-dito-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let tool = dir.join("agent");
+        // Stands for an agent: it tells what came in and with what arguments it was called.
+        std::fs::write(&tool, "#!/bin/sh\nread -r l\nprintf '{\"type\":\"result\",\"structured_output\":{\"heard\":\"%s\",\"args\":\"%s\"}}\\n' \"$l\" \"$*\"\n").unwrap();
+        std::fs::set_permissions(&tool, std::fs::Permissions::from_mode(0o700)).unwrap();
+        let who = Member { provider: tool.to_string_lossy().into(), size: "light".into(), ..Default::default() };
+        let way = Way { shape: "{}", mode: "read", picture: None, limit: Duration::from_secs(20), step: &|_| {}, extra: &["--one".into()], soon: None };
+        let (v, _) = work(&who, &dir, &dir, &[], "where is the boat", &way).unwrap();
+        assert_eq!((v["heard"].as_str(), v["args"].as_str()), (Some("where is the boat"), Some("--one")));
+        assert!(!dir.join("dito").exists());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+    #[test]
+    fn a_command_says_what_it_is_for() {
+        for (c, k) in [("cd /home/x; mkdir -p /tmp/d; du -xh --max-depth=3 /home/x | sort -rh", "size"), ("/usr/bin/bash -lc 'journalctl -b -p err'", "logs"), ("cat facts.txt; echo; df -h", "files"), ("systemctl --user list-units", "look"), ("", "look")] {
+            assert_eq!(kind_of(c), k, "{c}");
+        }
+        assert_eq!(step_of(r#"{"message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"find / -size +1G"}}]}}"#), Some("size"));
+        assert_eq!(step_of(r#"{"item":{"type":"command_execution","command":"journalctl -b"}}"#), Some("logs"));
     }
 }

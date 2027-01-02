@@ -10,7 +10,7 @@ import "Kit"
 ShellRoot {
   id: app
   Words { id: strings; directory: Qt.resolvedUrl("i18n") }
-  function t(k) { return strings.t("s." + k) }
+  function t(k) { return strings.t("s." + (k === "links" ? "ag.as.links" : k)) }
   Renew { keep: ({ page: app.page }); busy: doing.running || dressing.running; onRestored: function(k) { app.page = k.page } }
   IpcHandler { target: "settings"; function go(to: string): void { app.page = to } }
   readonly property string home: Quickshell.env("HOME")
@@ -141,7 +141,7 @@ ShellRoot {
         x: 12 + 4 * fold.value; y: 98; width: root.tile; spacing: 2
         Repeater {
           id: tabs
-          model: [["look", "󰸌"], ["themes", "󰸉"], ["bar", "󰘮"], ["desktop", "󰍹"], ["screens", "󰍺"], ["sound", "󰕾"], ["lights", "󰌌"], ["files", "󰉖"], ["agents", "󰚩"], ["keys", "󰘳"], ["about", "󰋽"]]
+          model: [["look", "󰸌"], ["themes", "󰸉"], ["bar", "󰘮"], ["desktop", "󰍹"], ["screens", "󰍺"], ["sound", "󰕾"], ["lights", "󰌌"], ["files", "󰉖"], ["agents", "󰚩"], ["links", "󰌹"], ["keys", "󰘳"], ["about", "󰋽"]]
           Press {
             id: tab
             required property var modelData
@@ -186,7 +186,7 @@ ShellRoot {
           width: parent.width; height: childrenRect.height
           // Each page rises into place when it comes.
           Loader { id: leaf; width: parent.width; opacity: Math.min(1, rise.value * 1.3); transform: Translate { y: (1 - rise.value) * 20 } onItemChanged: { scroll.contentY = 0; rise.jump(0); rise.running = true } Spring { id: rise; target: 1; kind: Pace.open }
-            sourceComponent: ({ look: lookPage, themes: themesPage, bar: barPage, desktop: desktopPage, screens: screensPage, sound: soundPage, lights: lightsPage, files: filesPage, agents: agentsPage, keys: keysPage, about: aboutPage })[app.page] || lookPage }
+            sourceComponent: ({ look: lookPage, themes: themesPage, bar: barPage, desktop: desktopPage, screens: screensPage, sound: soundPage, lights: lightsPage, files: filesPage, agents: agentsPage, links: linksPage, keys: keysPage, about: aboutPage })[app.page] || lookPage }
         }
       }
 
@@ -358,7 +358,8 @@ ShellRoot {
       }
       Component { id: screensPage; Screens { wall: app.wall } }
       Component { id: soundPage; SoundPage {} }
-      Component { id: agentsPage; Agents {} }
+      Component { id: agentsPage; Agents { wheel: reel; onWanted: function(p) { app.page = p } } }
+      Component { id: linksPage; Agents { only: "links"; wheel: reel } }
       Component { id: lightsPage; LightsPage {} }
       Component {
         id: keysPage
