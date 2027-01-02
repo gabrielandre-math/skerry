@@ -9,7 +9,7 @@ Item {
   implicitHeight: all.height + 28
   readonly property var coming: Sense.coming.slice(0, 3).map(function(e) {
     var near = Sense.until(e), p = e.day.split("-")
-    return { near: near !== "", when: near || (!e.day ? e.said : e.day === Store.today ? e.time || Store.t("g.agenda.today") : Store.locale.toString(new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])), "ddd d") + (e.time ? "  " + e.time : "")), title: e.title, own: e.own, clash: !!Sense.clash && e.day === Sense.clash.day && e.time === Sense.clash.time }
+    return { near: near !== "", when: near || (!e.day ? e.said : e.day === Store.today ? e.time || Store.t("g.agenda.today") : Store.locale.toString(new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])), Store.numberForm) + (e.time ? "  " + e.time : "")), title: e.title, own: e.own, clash: !!Sense.clash && e.day === Sense.clash.day && e.time === Sense.clash.time }
   })
   readonly property var undone: Sense.todos.filter(function(e) { return !e.done }).slice(0, 3)
   component Head: Label { x: 14; height: 30; font.pixelSize: 12; font.weight: Font.DemiBold; color: Look.dim }

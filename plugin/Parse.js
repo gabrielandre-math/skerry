@@ -5,13 +5,24 @@ var weekdays = [
   ["thursday", "quinta"], ["friday", "sexta"], ["saturday", "sabado"]
 ]
 
-function plain(s) { return String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "") }
+// The letters without their marks, one for one: what was composed (Korean, Japanese) is composed again.
+function plain(s) { return String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[\u02bb\u02bc\u2018\u2019]/g, "'").normalize("NFC") }
 function pad(n) { return (n < 10 ? "0" : "") + n }
 function dayKey(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) }
 function addDays(d, n) { return new Date(d.getFullYear(), d.getMonth(), d.getDate() + n) }
 
+// A word of the language in use, with the small word before it and the ending it takes ("on friday", "в пятницу"). Where words are
+// not set apart, it is found anywhere.
+function called(name) {
+  var w = plain(name).trim().toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+  if (!w) return null
+  if (/[\u3040-\u9fff\uac00-\ud7af]/.test(w)) return new RegExp(w, "i")
+  return new RegExp("\\s(?:(?:am|an|de|den|el|en|i|il|kl|la|le|na|on|op|pa|u|um|v|ve|vo|w|we|в|во|на|у) )?" + (w.length > 4 ? w.slice(0, -1) + "\\S{0,3}" : w) + "(?=\\s)", "i")
+}
+
 // "dentist tomorrow at 3pm", "call bank friday 9:30", "lunch 12/01 13h"
-function event(text, now, fallbackDay) {
+// `words` are those of a third language: { today, tomorrow, days: [sunday, ...] }
+function event(text, now, fallbackDay, words) {
   var rest = " " + String(text || "").trim() + " "
   var flat = plain(rest)
   var day = fallbackDay || dayKey(now)
@@ -22,7 +33,9 @@ function event(text, now, fallbackDay) {
     flat = plain(rest)
   }
 
-  var m = /\s(?:as |at |a )?(\d{1,2})(?::(\d{2})|h(\d{2})?|\s?([ap]m))(?=\s)/i.exec(flat)
+  function find(name) { var r = called(name); return r ? r.exec(flat) : null }
+
+  var m = /\s(?:as |at |a )?(\d{1,2})(?::(\d{2})|h(\d{2})?|\s?([ap]m)|\s?uhr|[時点點시])(?=\s)/i.exec(flat)
   if (m) {
     var hour = Number(m[1]), minute = Number(m[2] || m[3] || 0)
     var half = (m[4] || "").toLowerCase()
@@ -39,9 +52,11 @@ function event(text, now, fallbackDay) {
     var d = new Date(now.getFullYear(), Number(m[2]) - 1, Number(m[1]))
     if (dayKey(d) < dayKey(now)) d = new Date(now.getFullYear() + 1, Number(m[2]) - 1, Number(m[1]))
     day = dayKey(d); cut(m)
-  } else {
+  } else if (words && (m = find(words.tomorrow))) { day = dayKey(addDays(now, 1)); cut(m) }
+  else if (words && (m = find(words.today))) { day = dayKey(now); cut(m) }
+  else {
     for (var i = 0; i < 7; i++) {
-      m = new RegExp("\\s(?:na |no |on )?(?:" + weekdays[i].join("|") + ")(?:-feira)?(?=\\s)", "i").exec(flat)
+      m = new RegExp("\\s(?:na |no |on )?(?:" + weekdays[i].join("|") + ")(?:-feira)?(?=\\s)", "i").exec(flat) || (words ? find(words.days[i]) : null)
       if (!m) continue
       day = dayKey(addDays(now, ((i - now.getDay() + 7) % 7) || 7)); cut(m)
       break

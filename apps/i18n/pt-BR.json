@@ -449,6 +449,9 @@
   "t.eq.step.read": "Juntando os fatos",
   "t.eq.step.look": "Olhando o sistema",
   "t.eq.step.web": "Pesquisando",
+  "t.eq.step.size": "Medindo pastas e arquivos",
+  "t.eq.step.logs": "Lendo os registros do sistema",
+  "t.eq.step.files": "Lendo arquivos",
   "t.eq.step.think": "Pensando",
   "t.eq.step.change": "Mudando arquivos",
   "t.eq.step.write": "Escrevendo a resposta",
@@ -467,6 +470,7 @@
   "t.eq.copied": "Copiado",
   "t.eq.move": "Mover %1 itens",
   "t.eq.cancel": "Cancelar",
+  "t.eq.now": "Responder agora",
   "t.eq.tried": "O que foi tentado",
   "t.eq.plan": "A proposta",
   "t.eq.did": "O que foi feito",
@@ -925,6 +929,7 @@
   "s.so.t.e.focus-off": "Desligar o silêncio",
   "s.so.t.e.theme": "Trocar de tema",
   "s.so.t.e.snap": "Encaixe",
+  "s.so.t.e.limit": "Chega ao fim",
   "s.so.t.e.volume": "Volume",
   "s.so.details": "Detalhes técnicos",
   "s.so.d.link": "Ligação",
@@ -1689,6 +1694,6 @@
   "t.fan": "Ventoinha %1",
   "t.noFans": "Nenhuma ventoinha ou sensor da placa responde neste computador.",
   "s.version": "Versão",
-  "s.version.note": "0.3.7, licença MIT",
-  "s.version.edition": "%1, com Skerry 0.3.7, feito a partir do Omarchy, licença MIT"
+  "s.version.note": "0.3.8, licença MIT",
+  "s.version.edition": "%1, com Skerry 0.3.8, feito a partir do Omarchy, licença MIT"
 }

@@ -63,7 +63,7 @@ QtObject {
 
   // ---- to-dos: a day written in one counts from when it was written
   function due(one) {
-    var e = one.day ? { day: one.day, time: one.time || "" } : Parse.event(one.text, new Date(one.id), "-")
+    var e = one.day ? { day: one.day, time: one.time || "" } : Parse.event(one.text, new Date(one.id), "-", Store.days)
     if (e.day === "-") { if (!e.time) return null; e.day = Parse.dayKey(new Date(one.id)) }
     return { day: e.day, time: e.time, late: e.day < Store.today || e.day === Store.today && e.time !== "" && e.time < hour, today: e.day === Store.today }
   }
@@ -73,7 +73,7 @@ QtObject {
     if (d.late) return Store.t("g.todos.late")
     if (d.day === Parse.dayKey(Parse.addDays(Store.now, 1))) return Store.t("g.todos.tomorrow")
     var p = d.day.split("-"), when = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]))
-    return Store.locale.toString(when, (when - Store.now) / 86400000 < 6 ? "ddd" : "d MMM")
+    return Store.locale.toString(when, (when - Store.now) / 86400000 < 6 ? "ddd" : Store.dateForm)
   }
   readonly property var todos: {
     var open = [], loose = [], done = []

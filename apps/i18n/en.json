@@ -449,6 +449,9 @@
   "t.eq.step.read": "Gathering the facts",
   "t.eq.step.look": "Looking at the system",
   "t.eq.step.web": "Searching the web",
+  "t.eq.step.size": "Measuring folders and files",
+  "t.eq.step.logs": "Reading the system logs",
+  "t.eq.step.files": "Reading files",
   "t.eq.step.think": "Thinking",
   "t.eq.step.change": "Changing files",
   "t.eq.step.write": "Writing the answer",
@@ -467,6 +470,7 @@
   "t.eq.copied": "Copied",
   "t.eq.move": "Move %1 items",
   "t.eq.cancel": "Cancel",
+  "t.eq.now": "Answer now",
   "t.eq.tried": "What was tried",
   "t.eq.plan": "The proposal",
   "t.eq.did": "What was done",
@@ -925,6 +929,7 @@
   "s.so.t.e.focus-off": "Silence off",
   "s.so.t.e.theme": "Change theme",
   "s.so.t.e.snap": "Falls into place",
+  "s.so.t.e.limit": "Reaches the end",
   "s.so.t.e.volume": "Volume",
   "s.so.details": "Technical details",
   "s.so.d.link": "Connection",
@@ -1689,6 +1694,6 @@
   "t.fan": "Fan %1",
   "t.noFans": "No fan or board sensor answers on this computer.",
   "s.version": "Version",
-  "s.version.note": "0.3.7, MIT license",
-  "s.version.edition": "%1, with Skerry 0.3.7, made from Omarchy, MIT license"
+  "s.version.note": "0.3.8, MIT license",
+  "s.version.edition": "%1, with Skerry 0.3.8, made from Omarchy, MIT license"
 }

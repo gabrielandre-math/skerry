@@ -12,7 +12,7 @@ Item {
     readonly property int blank: (first.getDay() - weekStart + 7) % 7
     readonly property int days: new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate()
     readonly property int day: Number(Store.today.split("-")[2])
-    Label { x: 3; height: 19; text: Store.locale.toString(month.first, "MMMM").toUpperCase(); font.pixelSize: 11; font.weight: Font.Bold; color: Look.crit }
+    Label { x: 3; height: 19; text: Store.monthName(month.first).toLocaleUpperCase(Store.locale); font.pixelSize: 11; font.weight: Font.Bold; color: Look.crit }
     Grid {
       columns: 7
       Repeater {

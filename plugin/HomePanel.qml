@@ -238,7 +238,7 @@ Sheet {
         Press {
           x: -4; height: 28; width: monthName.implicitWidth + 40; radius: 10
           onClicked: root.page(0, !root.month)
-          Shift { id: monthName; x: 8; height: parent.height; sideways: true; way: calendar.way; text: { var s = Store.locale.toString(calendar.first, "MMMM yyyy"); return s.charAt(0).toUpperCase() + s.slice(1) } font.pixelSize: 14; font.weight: Font.DemiBold }
+          Shift { id: monthName; x: 8; height: parent.height; sideways: true; way: calendar.way; text: { var s = Store.monthYear(calendar.first); return s.charAt(0).toUpperCase() + s.slice(1) } font.pixelSize: 14; font.weight: Font.DemiBold }
           Glyph { anchors.right: parent.right; anchors.rightMargin: 7; width: 16; height: parent.height; text: "󰅀"; font.pixelSize: 15; color: Look.dim; rotation: flip.value; Spring { id: flip; target: root.month ? 180 : 0; kind: Pace.move; rest: 0.1 } }
         }
         Row { anchors.right: parent.right; IconButton { tip: "month.previous"; height: 28; glyph: "󰅁"; onClicked: root.page(root.offset - 1, root.month) } IconButton { tip: "month.next"; height: 28; glyph: "󰅂"; onClicked: root.page(root.offset + 1, root.month) } }

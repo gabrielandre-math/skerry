@@ -39,7 +39,7 @@ Sheet {
 
     Item {
       width: parent.width; height: 32
-      Shift { x: 6; height: parent.height; width: parent.width - 180; sideways: true; travel: 16; way: root.way; text: root.big(Store.locale.toString(root.first, "MMMM yyyy")); font.family: Look.display; font.pixelSize: 19; font.weight: Font.DemiBold }
+      Shift { x: 6; height: parent.height; width: parent.width - 180; sideways: true; travel: 16; way: root.way; text: root.big(Store.monthYear(root.first)); font.family: Look.display; font.pixelSize: 19; font.weight: Font.DemiBold }
       Row {
         anchors.right: parent.right; spacing: 2
         Act { readonly property bool off: root.offset !== 0 || root.day !== Store.today; enabled: off; opacity: off ? 1 : 0; Behavior on opacity { NumberAnimation { duration: Pace.fade } } height: 32; pad: 24; size: 13; radius: 11; base: Look.fill; text: Store.t("cal.today"); onClicked: { root.page(0); root.day = Store.today } }

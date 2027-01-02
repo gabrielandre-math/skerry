@@ -47,7 +47,7 @@ SideIsland {
   component Big: Roll { size: 20 }
   Big { visible: !root.flat; text: Store.locale.toString(Store.now, "HH") }
   Big { visible: !root.flat; text: Store.locale.toString(Store.now, "mm") }
-  Shift { text: Store.locale.toString(Store.now, root.bare ? "ddd d MMM" : "ddd d"); font.pixelSize: root.flat ? 13 : 11; font.weight: root.bare ? Font.Medium : Font.Normal; color: root.inkDim }
+  Shift { text: Store.day(Store.now, root.bare ? Store.dayForm : Store.numberForm); font.pixelSize: root.flat ? 13 : 11; font.weight: root.bare ? Font.Medium : Font.Normal; color: root.inkDim }
   Roll { visible: root.flat; text: Store.locale.toString(Store.now, "HH:mm"); size: root.bare ? 13 : 14; weight: root.bare ? Font.Medium : Font.DemiBold; color: root.ink }
 
   Item {

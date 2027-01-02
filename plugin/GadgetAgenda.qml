@@ -10,11 +10,11 @@ Item {
   signal wantsKeys()
   readonly property var list: Sense.coming.slice(0, 4).map(function(e) {
     var near = Sense.until(e), p = e.day.split("-")
-    return { near: near !== "", when: near || (!e.day ? e.said : e.day === Store.today ? e.time || Store.t("g.agenda.today") : Store.locale.toString(new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])), "ddd d") + (e.time ? "  " + e.time : "")), title: e.title, own: e.own, id: e.id, clash: !!Sense.clash && (e.title === Sense.clash.title && e.day === Sense.clash.day) }
+    return { near: near !== "", when: near || (!e.day ? e.said : e.day === Store.today ? e.time || Store.t("g.agenda.today") : Store.locale.toString(new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2])), Store.numberForm) + (e.time ? "  " + e.time : "")), title: e.title, own: e.own, id: e.id, clash: !!Sense.clash && (e.title === Sense.clash.title && e.day === Sense.clash.day) }
   })
   implicitHeight: 48 + (list.length ? list.length * 32 : 40) + 56
   Label { x: 18; y: 15; text: Store.t("g.agenda"); font.pixelSize: 14; font.weight: Font.DemiBold }
-  Label { anchors.right: parent.right; anchors.rightMargin: 18; y: 17; font.pixelSize: 12; color: Sense.clash ? Sense.hot : Look.dim; text: Sense.clash ? Store.t("g.agenda.clash").replace("%1", Sense.clash.time) : Store.locale.toString(Store.now, "ddd d MMM") }
+  Label { anchors.right: parent.right; anchors.rightMargin: 18; y: 17; font.pixelSize: 12; color: Sense.clash ? Sense.hot : Look.dim; text: Sense.clash ? Store.t("g.agenda.clash").replace("%1", Sense.clash.time) : Store.day(Store.now, Store.dayForm) }
   Label { visible: !gadget.list.length; x: 18; y: 44; height: 40; width: parent.width - 36; text: Store.t("g.agenda.none"); color: Look.dim }
   Column {
     x: 18; y: 46; width: parent.width - 36

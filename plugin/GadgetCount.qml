@@ -25,7 +25,7 @@ Item {
     visible: !gadget.blank; anchors.fill: parent; opacity: turn.value; scale: 0.94 + 0.06 * turn.value
     Label { x: 17; y: 38; width: parent.width - 34; text: gadget.togo === 0 ? Store.t("g.agenda.today") : gadget.togo; font.family: Look.display; font.pixelSize: gadget.togo === 0 ? 34 : 52; font.weight: Font.Light; font.features: ({ tnum: 1 }); color: gadget.togo <= 3 ? Look.accent : Look.text }
     Label { visible: gadget.togo > 0; x: 18; y: 99; text: Store.t(gadget.togo === 1 ? "g.count.day" : "g.count.days"); font.pixelSize: 13; font.weight: Font.Medium }
-    Label { x: 18; y: 123; width: parent.width - 36 - dots.width; text: gadget.one ? Store.locale.toString(new Date(gadget.one.day + "T12:00"), gadget.one.day.slice(0, 4) === Store.today.slice(0, 4) ? "ddd d MMM" : "d MMM yyyy") : ""; font.pixelSize: 12; color: Look.dim }
+    Label { x: 18; y: 123; width: parent.width - 36 - dots.width; text: gadget.one ? Store.locale.toString(new Date(gadget.one.day + "T12:00"), gadget.one.day.slice(0, 4) === Store.today.slice(0, 4) ? Store.dayForm : Store.brief(Store.t("cal.full"))) : ""; font.pixelSize: 12; color: Look.dim }
   }
   Row { id: dots; visible: !gadget.blank && gadget.all.length > 1; anchors.right: parent.right; anchors.rightMargin: 18; y: 129; spacing: 4; Repeater { model: Math.min(5, gadget.all.length); Rectangle { required property int index; width: 5; height: 5; radius: 2.5; color: index === gadget.at % gadget.all.length ? Look.text : Look.faint } } }
   Label { visible: gadget.blank; x: 18; y: 40; width: parent.width - 36; height: 52; wrapMode: Text.WordWrap; verticalAlignment: Text.AlignTop; maximumLineCount: 3; text: Store.t("g.count.hint"); font.pixelSize: 12; color: Look.dim }
