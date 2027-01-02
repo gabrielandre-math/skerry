@@ -33,6 +33,7 @@ Island {
   }
   function forget(id) { if (wanted.indexOf(id) < 0) kept = kept.filter(function(k) { return k !== id }) }
   HoverHandler { id: near; onPointChanged: root.swell(); onHoveredChanged: root.swell() }
+  readonly property bool touched: near.hovered
   loose: true
 
   // ---- an icon kept in the dock is pulled to another place, and the others make room

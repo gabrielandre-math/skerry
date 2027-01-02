@@ -21,12 +21,17 @@ SideIsland {
   onClicked: Store.talk(root.shownCard || root.glass)
   Item {
     implicitWidth: 22; implicitHeight: 24; width: 22; height: 24
-    Sigil { anchors.centerIn: parent; size: root.bare ? 18 : 21; busy: Services.busy > 0; calling: Services.fresh > 0 || Services.waiting > 0 }
-    // Something came and was not seen, or waits for a yes.
-    Rectangle {
-      visible: scale > 0.02; x: parent.width - 6; y: -1; width: 8; height: 8; radius: 4; color: Services.waiting ? Look.warn : Look.accent
-      scale: come.value
-      Spring { id: come; target: Services.fresh > 0 || Services.waiting > 0 ? 1 : 0; kind: Pace.pop }
+    Sigil {
+      id: logo
+      anchors.centerIn: parent; size: root.bare ? 18 : 21; busy: Services.busy > 0; calling: Services.fresh > 0 || Services.waiting > 0
+      // Something came and was not seen, or waits for a yes.
+      wears: Component { Item {
+        Rectangle {
+          visible: scale > 0.02; x: logo.size / 2 + 5; y: logo.size / 2 - 13; width: 8; height: 8; radius: 4; color: Services.waiting ? Look.warn : Look.accent
+          scale: come.value
+          Spring { id: come; target: Services.fresh > 0 || Services.waiting > 0 ? 1 : 0; kind: Pace.pop }
+        }
+      } }
     }
   }
   Shift { visible: root.flat && root.away && root.host.screen.width > 1500; width: Math.min(150, implicitWidth); font.pixelSize: 12; color: root.ink; text: Services.task }
