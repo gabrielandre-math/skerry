@@ -24,6 +24,7 @@ mod gtk;
 mod guard;
 mod history;
 mod command;
+mod evidence;
 mod lights;
 mod machine;
 mod measure;
