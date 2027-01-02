@@ -16,7 +16,7 @@ SideIsland {
     else if (mouse.button === Qt.MiddleButton) Store.run("omarchy-shell shell toggle omarchy.weather")
     else panelOpen = !panelOpen
   }
-  onWheel: function(event) { Store.setVolume(Store.volume + (event.angleDelta.y > 0 ? 0.05 : -0.05)) }
+  onWheel: function(event) { var up = event.angleDelta.y > 0; if (up && Store.volume > 0.995) Knock.end(); Store.setVolume(Store.volume + (up ? 0.05 : -0.05)) }
   Connections {
     target: Store
     function onNearing(what) { if (Hyprland.focusedMonitor && Hyprland.focusedMonitor.name === root.host.screenName) { if (what === "quick") panel.warm(); else if (what === "weather") sky.warm() } }

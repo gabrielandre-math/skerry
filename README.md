@@ -388,7 +388,7 @@ These are the things that use the network:
 - The limits that choose the level are estimates. If the choice is wrong for your computer, change it in Settings and tell me.
 - The lights were tested on real hardware with an OpenRGB server, memory sticks and a board. Keyboards with open firmware, HID lighting and WLED were tested against simulated ones.
 - 7.1 and the adjustments of sound were measured on a bench, and not on every kind of device. Bluetooth and HDMI are the ones with the least use.
-- The interface is in English and Brazilian Portuguese.
+- The interface is in 40 languages and follows the one of Omarchy. The translations were not read by native speakers yet: if one is wrong, open an issue.
 - The buttons on the title bar need the package `omarchy-hyprland-titlebars`.
 
 ## Build and contribute

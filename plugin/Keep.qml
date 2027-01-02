@@ -72,7 +72,7 @@ Singleton {
   // ---- days until something
   readonly property var ahead: counts.filter(function(c) { return daysTo(c.day) >= 0 }).sort(function(a, b) { return a.day < b.day ? -1 : 1 })
   function addCount(text, day) {
-    var e = Parse.event(text, new Date(), ""), d = dayOk(day) || (e.title !== String(text).trim() ? e.day : ""); if (!e.title || !d || daysTo(d) < 0) return false
+    var e = Parse.event(text, new Date(), "", Store.days), d = dayOk(day) || (e.title !== String(text).trim() ? e.day : ""); if (!e.title || !d || daysTo(d) < 0) return false
     counts = counts.filter(function(c) { return flat(c.title) !== flat(e.title) && daysTo(c.day) >= -1 }).concat([{ id: Date.now(), title: e.title.slice(0, 60), day: d }]).slice(-20); save(); return true
   }
   function dropCount(id) { counts = counts.filter(function(c) { return c.id !== id }); save() }

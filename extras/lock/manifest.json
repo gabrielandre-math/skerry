@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "io.github.gabrielandre-math.skerry-lock",
   "name": "Skerry lock screen",
-  "version": "0.3.7",
+  "version": "0.3.8",
   "author": "Gabriel Andre",
   "description": "Omarchy's own lock screen, with the clock, the day and the music around the password",
   "kinds": ["service"],

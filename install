@@ -322,7 +322,7 @@ our_menu "$own/with.json" | write "$own/with.json"
 jq empty "$own/with.json" "$own/without.json" 2>/dev/null || die "The layout of the bar could not be written. Run skerry uninstall to go back."
 printf '%s\n' "${chosen[@]}" | put "$kept/parts"
 echo "${all[*]}" | put "$kept/known"
-echo "0.3.7" | put "$kept/version"
+echo "0.3.8" | put "$kept/version"
 if [[ -z $again || -n $was_on ]]; then
   if [[ -n $was_on ]]; then
     our_lock "$config/omarchy/shell.json" "$(wants lock && echo on)" | write "$config/omarchy/shell.json"
