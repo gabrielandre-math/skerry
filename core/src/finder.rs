@@ -74,7 +74,7 @@ pub fn find(m: &Member, words: &str, least: u32, dir: &Path, tell: &(dyn Fn(&str
         ("searches", assistant::many(assistant::object(&[("source", json!({ "type": "string", "enum": from })), ("words", assistant::word())]))),
         ("must", assistant::word()), ("apply", json!({ "type": "boolean" })),
     ]);
-    let lang = if guard::words().get("g.code") == "pt_BR" { "Brazilian Portuguese" } else { "English" };
+    let words_ = guard::words(); let lang = words_.speaks();
     let order = format!("Someone wants a wallpaper that moves (a video in a loop) for their desktop. Turn what they say into searches in libraries of free videos.\n\n<request>\n{words}\n</request>\n\nThe theme of the desktop now: {}\n\n- searches: three to five, in English, two to four plain words each, as somebody would title or describe the footage (\"foggy pine forest\", \"rain on window\"), from the most exact to the widest, different from each other. Sources: commons is Wikimedia Commons, with footage of nature, places, cities and science; nasa is only for space, the Earth from above, rockets and auroras; pexels and pixabay have everything.\n- must: in one sentence, what the picture has to show and the mood, colors and light that fit what was asked, and what would be wrong.\n- apply: true only when they ask to put it on, change or swap the wallpaper now, and not just to find or suggest.", theme());
     let plan = assistant::glance(m, &order, dir.join("search"), shape, None)?;
     let list: Vec<(String, String)> = plan["searches"].as_array()?.iter().map(|s| (text(s, "source"), text(s, "words"))).filter(|s| from.contains(&s.0) && !s.1.trim().is_empty()).take(5).collect();

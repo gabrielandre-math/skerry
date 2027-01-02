@@ -242,7 +242,6 @@
   "s.themes.used": "Em uso",
   "s.themes.dark": "Escuro",
   "s.themes.light": "Claro",
-  "g.code": "pt_BR",
   "g.bar": "A barra",
   "g.back": "%1 caiu e já voltou",
   "g.backAlone": "Reiniciou por conta própria",
@@ -1690,6 +1689,6 @@
   "t.fan": "Ventoinha %1",
   "t.noFans": "Nenhuma ventoinha ou sensor da placa responde neste computador.",
   "s.version": "Versão",
-  "s.version.note": "0.3.6, licença MIT",
-  "s.version.edition": "%1, com Skerry 0.3.6, feito a partir do Omarchy, licença MIT"
+  "s.version.note": "0.3.7, licença MIT",
+  "s.version.edition": "%1, com Skerry 0.3.7, feito a partir do Omarchy, licença MIT"
 }

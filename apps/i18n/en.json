@@ -242,7 +242,6 @@
   "s.themes.used": "In use",
   "s.themes.dark": "Dark",
   "s.themes.light": "Light",
-  "g.code": "en",
   "g.bar": "The bar",
   "g.back": "%1 crashed and is back",
   "g.backAlone": "It restarted by itself",
@@ -1690,6 +1689,6 @@
   "t.fan": "Fan %1",
   "t.noFans": "No fan or board sensor answers on this computer.",
   "s.version": "Version",
-  "s.version.note": "0.3.6, MIT license",
-  "s.version.edition": "%1, with Skerry 0.3.6, made from Omarchy, MIT license"
+  "s.version.note": "0.3.7, MIT license",
+  "s.version.edition": "%1, with Skerry 0.3.7, made from Omarchy, MIT license"
 }

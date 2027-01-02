@@ -195,7 +195,7 @@ ShellRoot {
         Column {
           spacing: 6
           Head { text: app.t("general") }
-          Card { title: app.t("lang"); note: app.t("lang.note"); Choice { options: [["", app.t("lang.system")], ["pt-BR", "Português"], ["en", "English"]]; value: Look.prefs.lang; onChosen: function(to) { Look.choose("lang", to) } } }
+          Languages { page: app }
           Card {
             title: app.t("power")
             readonly property bool auto: ["full", "light", "low"].indexOf(Look.prefs.power) < 0

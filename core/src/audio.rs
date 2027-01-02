@@ -492,7 +492,7 @@ fn room_file(b: &Book, l: &Look) -> Result<String, Fault> {
     let head = all.iter().find(|h| h["id"] == r["head"]).or(all.first()).ok_or("no-head")?;
     let g = graph::room(&graph::Room { sofa: text(head, "file"), gain: head["db"].as_f64().unwrap_or(0.0).clamp(-24.0, 12.0), boxes: boxes(&r["boxes"]) });
     let to = exit(&text(r, "to"), l)?;
-    let name = if std::env::var("LC_ALL").or_else(|_| std::env::var("LANG")).is_ok_and(|s| s.starts_with("pt")) { "Som em volta (7.1)" } else { "Surround (7.1)" }; // pt
+    let words = crate::guard::words(); let name = words.get("s.so.7");
     Ok(format!("context.properties = {{ log.level = 2 }}\ncontext.spa-libs = {{ audio.convert.* = audioconvert/libspa-audioconvert support.* = support/libspa-support }}\ncontext.modules = [\n  {{ name = libpipewire-module-rt args = {{ nice.level = -11 }} flags = [ ifexists nofail ] }}\n  {{ name = libpipewire-module-protocol-native }}\n  {{ name = libpipewire-module-client-node }}\n  {{ name = libpipewire-module-adapter }}\n  {{ name = libpipewire-module-filter-chain args = {{\n    node.description = {name} media.name = {name}\n    filter.graph = {g}\n    capture.props = {{ node.name = \"{ROOM}\" media.class = Audio/Sink audio.channels = 8 audio.position = [ {} ] priority.session = 100 }}\n    playback.props = {{ node.name = \"{ROOM}.out\" node.passive = true audio.channels = 2 audio.position = [ FL FR ] target.object = {} stream.dont-remix = true }}\n  }} }}\n]\n", graph::EIGHT.join(" "), json!(to.name), name = json!(name)))
 }
 fn room_stop() {
