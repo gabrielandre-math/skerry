@@ -252,8 +252,10 @@ Island {
   }
   Zone { screen: root.host.screen }
   Genie { id: genie; screen: root.host.screen; aim: root.spotOf; sideways: !root.flat; Component.onCompleted: Store.pourers[root.host.screenName] = genie; Component.onDestruction: { for (var s in Store.pourers) if (Store.pourers[s] === genie) delete Store.pourers[s] } onLanded: function(address) { if (address === "assistant" || address === "notice") { Store.received(root.host.screenName); return } var icon = root.iconOf(address); if (icon) icon.hop() } }
+  Recede { id: recede; screen: root.host.screen }
   Connections {
     target: Store
+    function onSinking(address, boxes, monitor) { if (monitor === root.host.screenName) recede.sink(boxes, function() { Store.sunk(address) }) }
     function onTucking(address, box, monitor) {
       if (monitor !== root.host.screenName) return
       preview.dismiss()
@@ -280,7 +282,7 @@ Island {
         if (screen !== root.host.screenName) return
         Hyprland.refreshToplevels()
         root.windowsOpen = true
-        if (what === "prev") Qt.callLater(function() { if (windows.item) windows.item.call(-2) })
+        if (what === "prev") Qt.callLater(function() { if (windows.item) windows.item.call(windows.item.using ? -2 : -1) })
       } else if (root.windowsOpen) { if (what === "done" && windows.item) windows.item.pick(windows.item.at); else root.windowsOpen = false }
     }
   }
@@ -332,7 +334,7 @@ Island {
         for (var i = 0; i < w.length; i++) if (w[i].activated && !Store.minimized(w[i])) at = i
         var up = w.filter(function(o) { return !Store.minimized(o) })
         if (up.length === 1) { Store.flip(up[0], root.host.screenName); return }
-        if (at < 0 || up.length < 2) Store.show(up[0] || w[0])
+        if (at < 0 || up.length < 2) Store.show(Store.latest(up.length ? up : w))
         else Store.show(up[(up.indexOf(w[at]) + 1) % up.length])
       }
     }
@@ -342,7 +344,7 @@ Island {
     id: pail
     // What was last done on the desktop, when it was throwing something away.
     readonly property var shelf: { menu.open; return Store.shelves[Store.homeScreen] || Store.shelves[root.host.screenName] || null }
-    readonly property var last: shelf && shelf.back.length ? shelf.back[shelf.back.length - 1] : null
+    readonly property var last: { var did = shelf && shelf.back || []; return did[did.length - 1] || null }
     readonly property var choices: [["󰏌", Store.t("app.open"), function() { pail.picked(Qt.LeftButton) }]].concat(last && last[0] === "restore" ? [["󰕌", Store.t("bin.back"), function() { shelf.undo() }]] : [],
       [["󰩺", Store.t("desk.empty"), function() { menu.turn("empty") }, true, !Pail.full, true], null, ["󰐄", Store.t("bin.off"), function() { Look.choose("bin", false) }]])
     host: root.host; quiet: root.busy; bin: true; gone: !root.binned

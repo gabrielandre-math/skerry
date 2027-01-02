@@ -47,6 +47,7 @@ Stage {
     var place = {}
     Hyprland.toplevels.values.forEach(function(h) { if (h.wayland && h.lastIpcObject) place[h.address] = h.lastIpcObject.focusHistoryID })
     var rank = function(w) { var h = Store.handleOf(w); var n = h ? place[h.address] : undefined; return n === undefined ? 999 : n }
+    using = ToplevelManager.toplevels.values.some(function(w) { return w.activated && !Store.minimized(w) })
     order = ToplevelManager.toplevels.values.slice().map(function(w, i) { return { w: w, r: w.activated ? -1 : rank(w), i: i } }).sort(function(a, b) { return a.r - b.r || a.i - b.i }).map(function(x) { return x.w })
   }
   function call(way) {
@@ -55,8 +56,10 @@ Stage {
     at = (at + way + shown.length) % shown.length
   }
   function pick(i) { var w = shown[i]; dismissed(); if (w) Store.show(w) }
+  // With a window in use the next one is chosen. With all of them minimized, the last one used.
+  property bool using: false
   // A quick tap changes window without showing anything.
-  onOpenChanged: if (!open) soon.stop(); else { held = true; lain = null; soon.restart(); filter = ""; gather(); at = Math.min(1, order.length - 1); spotX.jump(goal.x); spotY.jump(goal.y); spotW.jump(goal.width) }
+  onOpenChanged: if (!open) soon.stop(); else { held = true; lain = null; soon.restart(); filter = ""; gather(); at = Math.min(using ? 1 : 0, order.length - 1); spotX.jump(goal.x); spotY.jump(goal.y); spotW.jump(goal.width) }
   Connections { target: ToplevelManager.toplevels; enabled: sw.open; function onValuesChanged() { var v = ToplevelManager.toplevels.values; sw.order = sw.order.filter(function(w) { return v.indexOf(w) >= 0 }); if (!sw.order.length) sw.dismissed() } }
 
   readonly property rect goal: { var s = plan.spots[at]; return s ? Qt.rect(s.x, s.y, s.w, pic + 52) : Qt.rect(10, 10, 300, 200) }

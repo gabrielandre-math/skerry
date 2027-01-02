@@ -21,6 +21,17 @@ Singleton {
   Words { id: strings; directory: Qt.resolvedUrl("i18n") }
   function t(key) { return strings.t(key) }
   readonly property var locale: Qt.locale(strings.formats)
+  // How the days are called here, for what is written with one in it. English and Portuguese are always understood.
+  // A day in short, in the order of each language, made from the long forms its texts bring: with its weekday, without it, and only the number of it.
+  readonly property string dayForm: brief(t("cal.day")).replace(/^ddd, /, "ddd ")
+  readonly property string dateForm: brief(t("g.digital.date"))
+  readonly property string numberForm: dayForm.replace(/ ?MMM ?/, " ").replace(/M[月월] ?/, "").trim()
+  function brief(form) { return form.replace("dddd", "ddd").replace("MMMM", "MMM").replace(/ 'de' /g, " ") }
+  function day(d, form) { return locale.toString(d, form) }
+  // The name of a month by itself is not the one it has inside a date, and the year comes first for some.
+  function monthName(d) { return /M[月월]/.test(dateForm) ? locale.toString(d, dateForm.slice(0, 2)) : locale.standaloneMonthName(d.getMonth(), Locale.LongFormat) }
+  function monthYear(d) { var first = t("cal.full").match(/^yyyy[^Md]*/); return first ? locale.toString(d, first[0]) + monthName(d) : monthName(d) + " " + d.getFullYear() }
+  readonly property var days: ({ today: t("today"), tomorrow: t("clock.tomorrow"), days: [0, 1, 2, 3, 4, 5, 6].map(function(n) { return locale.standaloneDayName(n, Locale.LongFormat) }) })
   function bytes(n) { var u = ["B", "KB", "MB", "GB", "TB"], i = 0; n = Number(n) || 0; while (n >= 1000 && i < 4) { n /= 1000; i++ } return n.toLocaleString(locale, "f", i && n < 10 ? 1 : 0) + " " + u[i] }
 
   // ---- panels, opened by click or by key: omarchy-shell islands toggle start
@@ -61,7 +72,8 @@ Singleton {
       // A program asking for its own window to be minimized (a button it draws itself).
       if (e.name === "minimized" && /,1$/.test(e.data)) { Hyprland.dispatch("skerry_windows.minimize(\"" + e.data.split(",")[0].replace(/[^0-9a-fx]/gi, "") + "\")"); return }
       if (e.name === "openwindow") { var on = Hyprland.monitors.values.find(function(m) { return m.activeWorkspace && m.activeWorkspace.name === e.data.split(",")[1] }); if (on) store.windowCame(on.name) }
-      if (e.name === "closewindow") delete store.kept["0x" + e.data]
+      if (e.name === "closewindow") { delete store.kept["0x" + e.data]; delete store.lately["0x" + e.data] }
+      if (e.name === "activewindowv2" && e.data) store.lately["0x" + e.data] = ++store.turns
       if (e.name !== "custom" || e.data.indexOf("skerry:") !== 0) return
       var p = e.data.split(":"), screen = Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : ""
       if (p[1] === "windows") store.switching(p[2], screen)
@@ -76,6 +88,7 @@ Singleton {
       else if (p[1] === "desk" && p.length >= 5) store.pressedDesk(p[2], Number(p[3]), Number(p[4]))
       else if (p[1] === "back" && p[2]) { var back = ToplevelManager.toplevels.values.filter(function(w) { return store.addressOf(w) === p[2] })[0]; if (back) store.show(back) }
       else if (p[1] === "minimize" && p.length >= 8) store.tucking(p[2], Qt.rect(Number(p[3]), Number(p[4]), Number(p[5]), Number(p[6])), p.slice(7).join(":"))
+      else if (p[1] === "recede" && p.length >= 5) store.sinking(p[2], p[3].split(";").map(function(b) { var n = b.split(",").map(Number); return { x: n[0], y: n[1], width: n[2], height: n[3] } }), p.slice(4).join(":"))
     }
   }
 
@@ -397,12 +410,17 @@ Singleton {
   // ---- sound
   readonly property var sink: Pipewire.defaultAudioSink
   readonly property var source: Pipewire.defaultAudioSource
-  PwObjectTracker { objects: [store.sink, store.source].concat(store.captures).concat(store.streams).filter(Boolean) }
+  // A device made of a filter, such as the room of eight channels, is heard through another one: that one has the volume, as with the keys of the keyboard.
+  readonly property var spout: !sink || /^(alsa|bluez)_output\./.test(sink.name) ? null : (Pipewire.nodes ? Pipewire.nodes.values : []).filter(function(n) {
+    return n && n.isStream && n.type === PwNodeType.AudioOutStream && (n.name === sink.name.replace(/^effect_input\./, "effect_output.") || String(n.name).indexOf(sink.name + ".") === 0)
+  })[0] || null
+  readonly property var loud: { var l = spout && Pipewire.linkGroups ? Pipewire.linkGroups.values.filter(function(g) { return g && g.source === spout && g.target && g.target.isSink && !g.target.isStream })[0] : null; return l ? l.target : sink }
+  PwObjectTracker { objects: [store.sink, store.loud, store.source].concat(store.captures).concat(store.streams).filter(Boolean) }
   readonly property var streams: (Pipewire.nodes ? Pipewire.nodes.values : []).filter(function(n) { return n.isStream && n.type === PwNodeType.AudioOutStream && n.name !== "skerry-sound" })
   // The louder side is the volume. Set by the average, an uneven balance would push that side over the top.
-  readonly property var sides: sink && sink.audio ? Array.from(sink.audio.volumes) : []
+  readonly property var sides: loud && loud.audio ? Array.from(loud.audio.volumes) : []
   readonly property real volume: sides.length ? Math.max.apply(null, sides) : 0
-  readonly property bool muted: sink && sink.audio ? sink.audio.muted : false
+  readonly property bool muted: loud && loud.audio ? loud.audio.muted : false
   readonly property bool micMuted: source && source.audio ? source.audio.muted : true
   readonly property string sinkName: deviceName(sink)
   readonly property string sourceName: deviceName(source)
@@ -434,7 +452,7 @@ Singleton {
   }
   readonly property string volumeSymbol: muted || volume < 0.005 ? "muted" : volume < 0.34 ? "volume0" : volume < 0.67 ? "volume1" : "volume2"
   readonly property string volumeIcon: muted || volume < 0.005 ? "󰝟" : volume < 0.34 ? "󰕿" : volume < 0.67 ? "󰖀" : "󰕾"
-  function setVolume(v) { if (sink && sink.audio) { if (v > 0) sink.audio.muted = false; var to = Math.max(0, Math.min(1, v)), top = volume; sink.audio.volumes = sides.map(function(x) { return top > 0.0001 ? x / top * to : to }) } }
+  function setVolume(v) { if (loud && loud.audio) { if (v > 0) loud.audio.muted = false; var to = Math.max(0, Math.min(1, v)), top = volume; loud.audio.volumes = sides.map(function(x) { return top > 0.0001 ? x / top * to : to }) } }
   // Programs with sound going out right now, one line for each program.
   readonly property var voices: {
     var by = {}, order = []
@@ -449,7 +467,7 @@ Singleton {
     }
     return order.slice(0, 5).map(function(k) { return by[k] })
   }
-  function toggleMute() { if (sink && sink.audio) sink.audio.muted = !sink.audio.muted }
+  function toggleMute() { if (loud && loud.audio) loud.audio.muted = !loud.audio.muted }
 
   // Programs recording from a microphone. Meters and cava listen to the
   // speakers or to levels only, and are not somebody listening in.
@@ -537,7 +555,7 @@ Singleton {
     return events.filter(function(e) { return e.day === day }).sort(function(a, b) { return (a.time || "") < (b.time || "") ? -1 : 1 })
   }
   function addEvent(text, day) {
-    var e = Parse.event(text, new Date(), day)
+    var e = Parse.event(text, new Date(), day, days)
     if (!e.title) return null
     e.id = Date.now()
     events = events.concat([e]); save()
@@ -801,6 +819,10 @@ Singleton {
     for (var i = 0; i < list.length; i++) if (list[i].wayland === top) return list[i]
     return null
   }
+  // When each window last had the keyboard, to go back to the one that was being used.
+  property var lately: ({})
+  property int turns: 0
+  function latest(tops) { return tops.reduce(function(a, b) { return (store.lately[addressOf(b)] || 0) > (store.lately[addressOf(a)] || 0) ? b : a }) }
   function addressOf(top) { var h = handleOf(top); return h ? "0x" + h.address.replace(/^0x/, "") : "" }
   function minimized(top) {
     var h = handleOf(top)
@@ -820,6 +842,8 @@ Singleton {
   }
   Timer { id: sweep; interval: 2500; onTriggered: gc() }
   signal tucking(string address, rect box, string monitor)
+  // The windows that go behind the maximized one that was clicked.
+  signal sinking(string address, var boxes, string monitor)
   // A window dragged to an edge: where it would land, or no monitor when it is nowhere.
   signal zoning(string monitor, rect box)
   signal rising(string address, string monitor, var go)
@@ -828,6 +852,7 @@ Singleton {
   function stow(address) {
     if (/^0x[0-9a-f]+$/i.test(address)) Hyprland.dispatch("skerry_windows.hide(\"" + address + "\")")
   }
+  function sunk(address) { if (/^0x[0-9a-f]+$/i.test(address)) Hyprland.dispatch("skerry_windows.recede(\"" + address + "\")") }
   function show(top, seen) {
     var id = addressOf(top)
     if (seen && id) delete kept[id]
@@ -843,10 +868,7 @@ Singleton {
   function place(top) {
     var h = handleOf(top)
     if (h && /^(0x)?[0-9a-f]+$/i.test(h.address)) {
-      var target = "window = \"address:" + (h.address.indexOf("0x") === 0 ? "" : "0x") + h.address + "\""
-      if (minimized(top)) { Hyprland.dispatch("skerry_windows.give_back(\"" + addressOf(top) + "\")"); return }
-      Hyprland.dispatch("hl.dsp.focus({ " + target + " })")
-      Hyprland.dispatch("hl.dsp.window.bring_to_top()")
+      Hyprland.dispatch((minimized(top) ? "skerry_windows.give_back" : "skerry_windows.bring") + "(\"" + addressOf(top) + "\")")
     } else top.activate()
   }
   // Brings a window to a workspace and puts it in front.

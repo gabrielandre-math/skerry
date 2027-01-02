@@ -75,6 +75,7 @@ Words 1.0 Words.qml
 Haul 1.0 Haul.qml
 Glance 1.0 Glance.qml
 Genie 1.0 Genie.qml
+Recede 1.0 Recede.qml
 TileMenu 1.0 TileMenu.qml
 Steady 1.0 Steady.qml
 Tidy 1.0 Tidy.qml
@@ -96,6 +97,7 @@ singleton Lights 1.0 Lights.qml
 Sigil 1.0 Sigil.qml
 Aura 1.0 Aura.qml
 Beat 1.0 Beat.qml
+Doing 1.0 Doing.qml
 Chip 1.0 Chip.qml
 Link 1.0 Link.qml
 Said 1.0 Said.qml

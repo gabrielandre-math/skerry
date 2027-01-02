@@ -208,7 +208,7 @@ PanelWindow {
   }
   Timer { id: landing; interval: 70; onTriggered: if (loose.running) restart(); else org.dismissed() }
   function mode(to) { if (space) Store.arrange(space.id, to); dismissed() }
-  function pick(i) { var h = wins[i]; if (h) { front = i; Hyprland.dispatch("hl.dsp.focus({ window = \"address:0x" + h.address.replace(/^0x/, "") + "\" })"); Hyprland.dispatch("hl.dsp.window.bring_to_top()") } dismissed() }
+  function pick(i) { var h = wins[i]; if (h) { front = i; Hyprland.dispatch("skerry_windows.bring" + "(\"0x" + h.address.replace(/^0x/, "") + "\")") } dismissed() }
   property int front: -1
   property int at: 0
   function step(dx, dy) {
